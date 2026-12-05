@@ -2,11 +2,15 @@
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
-import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
+import {
+  TikTokLiveConnection,
+  WebcastEvent
+} from "tiktok-live-connector";
 
 const app = express();
 const httpServer = http.createServer(app);
 const io = new Server(httpServer);
+
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static("public"));
@@ -21,19 +25,40 @@ app.get("/health", (_req, res) => {
 
 let liveConnection = null;
 let activeHandle = null;
+let isConnecting = false;
+
+function sendStatus(state, message) {
+  io.emit("status", { state, message });
+}
+
+function stopConnection() {
+  if (liveConnection) {
+    try {
+      liveConnection.disconnect();
+    } catch (error) {
+      console.log("Disconnect:", error.message);
+    }
+  }
+
+  liveConnection = null;
+  activeHandle = null;
+  isConnecting = false;
+}
 
 io.on("connection", (socket) => {
   socket.emit("status", {
-    state: "idle",
-    message: "Siap dihubungkan."
+    state: liveConnection ? "connected" : "idle",
+    message: liveConnection
+      ? `Terhubung ke LIVE @${activeHandle}`
+      : "Siap dihubungkan."
   });
 
   socket.on("connect-live", async ({ handle } = {}) => {
-    const cleanHandle = String(handle || "")
+    const username = String(handle || "")
       .trim()
       .replace(/^@/, "");
 
-    if (!/^[A-Za-z0-9._]{2,24}$/.test(cleanHandle)) {
+    if (!/^[A-Za-z0-9._]{2,24}$/.test(username)) {
       socket.emit("status", {
         state: "error",
         message: "Username TikTok tidak valid."
@@ -41,27 +66,38 @@ io.on("connection", (socket) => {
       return;
     }
 
-    try {
-      if (liveConnection) {
-        try {
-          await liveConnection.disconnect();
-        } catch {}
-        liveConnection = null;
-      }
+    if (isConnecting) {
+      socket.emit("status", {
+        state: "error",
+        message: "Sedang mencoba menghubungkan. Tunggu sebentar."
+      });
+      return;
+    }
 
-      activeHandle = cleanHandle;
-      liveConnection = new TikTokLiveConnection(cleanHandle);
+    try {
+      stopConnection();
+      isConnecting = true;
+      activeHandle = username;
+
+      sendStatus("connecting", `Menghubungkan ke @${username}...`);
+
+      liveConnection = new TikTokLiveConnection(username, {
+        processInitialData: false,
+        fetchRoomInfoOnConnect: true,
+        enableExtendedGiftInfo: false
+      });
 
       liveConnection.on(WebcastEvent.MEMBER, (event) => {
         const user = event.user || {};
+        const name =
+          user.nickname ||
+          user.displayId ||
+          user.uniqueId ||
+          "Teman baru";
 
         io.emit("live-event", {
           type: "join",
-          name:
-            user.nickname ||
-            user.displayId ||
-            user.uniqueId ||
-            "Teman baru",
+          name,
           username: user.uniqueId || user.displayId || "",
           at: Date.now()
         });
@@ -69,13 +105,14 @@ io.on("connection", (socket) => {
 
       liveConnection.on(WebcastEvent.CHAT, (event) => {
         const user = event.user || {};
+        const name =
+          user.nickname ||
+          user.displayId ||
+          "Penonton";
 
         io.emit("live-event", {
           type: "comment",
-          name:
-            user.nickname ||
-            user.displayId ||
-            "Penonton",
+          name,
           username: user.uniqueId || user.displayId || "",
           comment: event.comment || event.content || "",
           at: Date.now()
@@ -83,58 +120,39 @@ io.on("connection", (socket) => {
       });
 
       liveConnection.on("disconnected", () => {
-        io.emit("status", {
-          state: "disconnected",
-          message: "Koneksi LIVE terputus."
-        });
+        sendStatus("disconnected", "Koneksi LIVE terputus.");
+        liveConnection = null;
+        activeHandle = null;
+        isConnecting = false;
       });
 
       await liveConnection.connect();
 
-      io.emit("status", {
-        state: "connected",
-        message: `Terhubung ke LIVE @${cleanHandle}.`
-      });
+      isConnecting = false;
+
+      sendStatus(
+        "connected",
+        `Berhasil terhubung ke LIVE @${username}!`
+      );
 
     } catch (error) {
-      io.emit("status", {
-        state: "error",
-        message: `Gagal terhubung: ${
-          error?.message || "Periksa username dan status LIVE."
-        }`
-      });
+      console.error("TikTok connection error:", error);
 
-      if (liveConnection) {
-        try {
-          await liveConnection.disconnect();
-        } catch {}
-        liveConnection = null;
-      }
+      stopConnection();
 
-      activeHandle = null;
+      sendStatus(
+        "error",
+        `Gagal terhubung: ${error?.message || "Kesalahan tidak diketahui"}`
+      );
     }
   });
 
-  socket.on("disconnect-live", async () => {
-    if (liveConnection) {
-      try {
-        await liveConnection.disconnect();
-      } catch {}
-
-      liveConnection = null;
-    }
-
-    activeHandle = null;
-
-    io.emit("status", {
-      state: "idle",
-      message: "Koneksi dihentikan."
-    });
+  socket.on("disconnect-live", () => {
+    stopConnection();
+    sendStatus("idle", "Koneksi LIVE dihentikan.");
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(
-    `TikTok Live Assistant berjalan di port ${PORT}`
-  );
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`TikTok Live Assistant berjalan di port ${PORT}`);
 });
