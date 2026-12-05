@@ -7,11 +7,27 @@
 <title>Unyil TikTok Live Assistant</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:15px;background:#10101b;color:white;font-family:Arial}
+body{
+ margin:0;padding:15px;color:white;font-family:Arial;
+ background:linear-gradient(135deg,#10101b,#302044);
+ background-size:cover;background-position:center;background-attachment:fixed;
+}
+body::before{
+ content:"";position:fixed;inset:0;
+ background:rgba(10,10,25,.72);z-index:-1;
+}
 .container{max-width:520px;margin:auto}
-h2{text-align:center;color:#ff3b69}
-.card{background:#202033;border:1px solid #383850;padding:16px;border-radius:15px;margin:14px 0}
-input,select,textarea,button{width:100%;padding:12px;margin:7px 0;border-radius:9px;border:0;font-size:15px}
+h2{text-align:center;color:#ff668b}
+.card{
+ background:rgba(32,32,51,.88);
+ border:1px solid #ffffff35;
+ backdrop-filter:blur(8px);
+ padding:16px;border-radius:15px;margin:14px 0;
+}
+input,select,textarea,button{
+ width:100%;padding:12px;margin:7px 0;
+ border-radius:9px;border:0;font-size:15px
+}
 input,select,textarea{background:#303047;color:white}
 button{background:#fe2c55;color:white;font-weight:bold;cursor:pointer}
 .secondary{background:#41415b}
@@ -20,17 +36,29 @@ label{display:block;margin-top:12px;font-size:14px}
 .check{display:flex;align-items:center;gap:10px}
 .check input{width:20px;height:20px}
 textarea{min-height:80px}
-small{color:#aaa}
+small{color:#ccc}
 #events{height:180px;overflow:auto;background:#11111c;padding:10px;border-radius:9px}
 .event{padding:8px;border-bottom:1px solid #333}
 #saved{color:#83ffad}
+#bgPreview{width:100%;max-height:170px;object-fit:cover;border-radius:10px;display:none}
 </style>
 </head>
 <body>
 <div class="container">
-
 <h2>🎤 UNYIL LIVE ASSISTANT</h2>
 <p style="text-align:center">TikTok LIVE • Auto Greeting • Voice Queue</p>
+
+<div class="card">
+<h3>🖼️ Pengaturan Background</h3>
+<label>Pilih foto dari galeri HP/PC</label>
+<input type="file" id="bgFile" accept="image/*">
+<img id="bgPreview" alt="Preview background">
+<label>Gelap background</label>
+<input type="range" id="bgDark" min="0" max="90" value="72">
+<small id="darkValue">72%</small>
+<button class="save" id="saveBg">SIMPAN BACKGROUND</button>
+<button class="secondary" id="removeBg">HAPUS BACKGROUND</button>
+</div>
 
 <div class="card">
 <h3>🔴 Koneksi TikTok LIVE</h3>
@@ -68,18 +96,13 @@ small{color:#aaa}
 <div class="card">
 <h3>⚙️ Pengaturan Suara</h3>
 <label>Pilih suara</label>
-<select id="voice">
-<option value="">Suara bawaan HP/PC</option>
-</select>
-
+<select id="voice"><option value="">Suara bawaan HP/PC</option></select>
 <label>Kecepatan bicara</label>
 <input type="range" id="speed" min="0.7" max="1.5" step="0.1">
 <small id="speedValue">1x</small>
-
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1">
 <small id="volumeValue">100%</small>
-
 <button class="secondary" id="testVoice">🔊 Tes Suara</button>
 <button class="secondary" id="stopVoice">⏹ Hentikan Semua Suara</button>
 </div>
@@ -101,247 +124,247 @@ small{color:#aaa}
 <div id="events">Menunggu aktivitas LIVE...</div>
 <button class="secondary" id="clear">Hapus Riwayat</button>
 </div>
-
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket=io();
 const $=id=>document.getElementById(id);
-
-let voices=[];
-let speechQueue=[];
-let speaking=false;
-let saveTimer=null;
+let voices=[],speechQueue=[],speaking=false,saveTimer=null;
+let bgData=null;
 
 const defaults={
  joinOn:true,
  joinText:"Halo {nama}, selamat datang di LIVE Unyil Printing! Terima kasih sudah bergabung.",
- chatOn:true,
- nameOn:true,
- voice:"",
- speed:1,
- volume:1
+ chatOn:true,nameOn:true,voice:"",speed:1,volume:1
 };
-
-function getSettings(){
- return {
-  joinOn:$("joinOn").checked,
-  joinText:$("joinText").value,
-  chatOn:$("chatOn").checked,
-  nameOn:$("nameOn").checked,
-  voice:$("voice").value,
-  speed:Number($("speed").value),
-  volume:Number($("volume").value)
- };
-}
 
 function applySettings(s){
  s={...defaults,...s};
- $("joinOn").checked=s.joinOn;
+ ["joinOn","chatOn","nameOn"].forEach(id=>$(id).checked=s[id]);
  $("joinText").value=s.joinText;
- $("chatOn").checked=s.chatOn;
- $("nameOn").checked=s.nameOn;
  $("speed").value=s.speed;
  $("volume").value=s.volume;
- $("speedValue").textContent=s.speed+"x";
- $("volumeValue").textContent=Math.round(s.volume*100)+"%";
  $("voice").value=s.voice;
+ updateSliders();
+}
+
+function getSettings(){
+ return {
+ joinOn:$("joinOn").checked,
+ joinText:$("joinText").value,
+ chatOn:$("chatOn").checked,
+ nameOn:$("nameOn").checked,
+ voice:$("voice").value,
+ speed:Number($("speed").value),
+ volume:Number($("volume").value)
+ };
 }
 
 function saveSettings(){
  try{
-  localStorage.setItem("unyil_tts_settings",JSON.stringify(getSettings()));
-  $("saved").textContent="✅ Pengaturan berhasil disimpan";
+ localStorage.setItem("unyil_tts_settings",JSON.stringify(getSettings()));
+ $("saved").textContent="✅ Pengaturan tersimpan";
  }catch(e){
-  $("saved").textContent="Gagal menyimpan pengaturan";
+ $("saved").textContent="Gagal menyimpan pengaturan";
  }
 }
 
 function loadSettings(){
  try{
-  const saved=localStorage.getItem("unyil_tts_settings");
-  applySettings(saved?JSON.parse(saved):defaults);
+ const s=localStorage.getItem("unyil_tts_settings");
+ applySettings(s?JSON.parse(s):defaults);
+ }catch(e){applySettings(defaults)}
+}
+
+function updateSliders(){
+ $("speedValue").textContent=$("speed").value+"x";
+ $("volumeValue").textContent=Math.round($("volume").value*100)+"%";
+ $("darkValue").textContent=$("bgDark").value+"%";
+}
+
+function saveBg(){
+ try{
+ if(bgData!==null) localStorage.setItem("unyil_bg",bgData);
+ localStorage.setItem("unyil_bg_dark",$("bgDark").value);
+ applyBg();
+ $("saved").textContent="✅ Background tersimpan";
  }catch(e){
-  applySettings(defaults);
+ $("saved").textContent="Foto terlalu besar. Coba foto lebih kecil.";
  }
 }
 
-function autoSave(){
- $("saved").textContent="Menyimpan...";
- clearTimeout(saveTimer);
- saveTimer=setTimeout(saveSettings,500);
+function applyBg(){
+ const saved=localStorage.getItem("unyil_bg");
+ const dark=localStorage.getItem("unyil_bg_dark")||"72";
+ $("bgDark").value=dark;
+ updateSliders();
+ if(saved){
+ bgData=saved;
+ document.body.style.backgroundImage=`url("${saved}")`;
+ $("bgPreview").src=saved;
+ $("bgPreview").style.display="block";
+ }else{
+ bgData=null;
+ document.body.style.backgroundImage="";
+ $("bgPreview").style.display="none";
+ }
+ document.body.style.setProperty("--dark",dark/100);
+ document.querySelector("body::before");
+ const overlay=document.querySelector("body");
+ overlay.style.backgroundColor="rgba(10,10,25,"+(dark/100)+")";
 }
+
+$("bgFile").onchange=e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ if(file.size>8*1024*1024){
+ alert("Foto maksimal 8 MB.");
+ e.target.value="";
+ return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+  const img=new Image();
+  img.onload=()=>{
+   const canvas=document.createElement("canvas");
+   const scale=Math.min(1,1200/img.width,1200/img.height);
+   canvas.width=Math.round(img.width*scale);
+   canvas.height=Math.round(img.height*scale);
+   canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+   bgData=canvas.toDataURL("image/jpeg",0.78);
+   $("bgPreview").src=bgData;
+   $("bgPreview").style.display="block";
+   document.body.style.backgroundImage=`url("${bgData}")`;
+  };
+  img.src=reader.result;
+ };
+ reader.readAsDataURL(file);
+};
+
+$("saveBg").onclick=saveBg;
+$("removeBg").onclick=()=>{
+ localStorage.removeItem("unyil_bg");
+ localStorage.removeItem("unyil_bg_dark");
+ bgData=null;
+ applyBg();
+ $("bgFile").value="";
+ $("saved").textContent="Background dihapus";
+};
+
+$("bgDark").oninput=()=>{
+ updateSliders();
+ const dark=Number($("bgDark").value)/100;
+ document.querySelector(".container").style.position="relative";
+ document.body.style.backgroundColor="rgba(10,10,25,"+dark+")";
+};
 
 function loadVoices(){
  voices=speechSynthesis.getVoices();
  const selected=$("voice").value;
  $("voice").innerHTML='<option value="">Suara bawaan HP/PC</option>';
-
  voices.forEach((v,i)=>{
-  const opt=document.createElement("option");
-  opt.value=String(i);
-  opt.textContent=v.name+" ("+v.lang+")";
-  $("voice").appendChild(opt);
+  const o=document.createElement("option");
+  o.value=String(i);o.textContent=v.name+" ("+v.lang+")";
+  $("voice").appendChild(o);
  });
-
- if(selected!=="" && voices[selected]){
-  $("voice").value=selected;
- }
+ if(selected!==""&&voices[selected])$("voice").value=selected;
 }
 
 function updateQueue(){
  $("queueStatus").textContent=speaking
- ? "Sedang berbicara • Menunggu "+speechQueue.length+" suara"
- : speechQueue.length
- ? "Menunggu "+speechQueue.length+" suara"
- : "Antrean kosong";
+ ?"Sedang berbicara • Menunggu "+speechQueue.length+" suara"
+ :speechQueue.length?"Menunggu "+speechQueue.length+" suara":"Antrean kosong";
 }
 
 function enqueue(text){
- if(!text || !text.trim()) return;
+ if(!text||!text.trim())return;
  speechQueue.push(text.trim());
- updateQueue();
- processQueue();
+ updateQueue();processQueue();
 }
 
 function processQueue(){
- if(speaking || speechQueue.length===0) return;
-
- if(!("speechSynthesis" in window)){
-  speechQueue=[];
-  updateQueue();
-  return;
- }
-
+ if(speaking||speechQueue.length===0)return;
  const text=speechQueue.shift();
- const utterance=new SpeechSynthesisUtterance(text);
- const index=$("voice").value;
-
- if(index!=="" && voices[index]){
-  utterance.voice=voices[index];
- }
-
- utterance.lang="id-ID";
- utterance.rate=Number($("speed").value);
- utterance.volume=Number($("volume").value);
-
- speaking=true;
- updateQueue();
-
- utterance.onend=()=>{
-  speaking=false;
-  updateQueue();
+ const u=new SpeechSynthesisUtterance(text);
+ const i=$("voice").value;
+ if(i!==""&&voices[i])u.voice=voices[i];
+ u.lang="id-ID";
+ u.rate=Number($("speed").value);
+ u.volume=Number($("volume").value);
+ speaking=true;updateQueue();
+ u.onend=()=>{
+  speaking=false;updateQueue();
   setTimeout(processQueue,200);
  };
-
- utterance.onerror=()=>{
-  speaking=false;
-  updateQueue();
+ u.onerror=()=>{
+  speaking=false;updateQueue();
   setTimeout(processQueue,300);
  };
-
- speechSynthesis.speak(utterance);
+ speechSynthesis.speak(u);
 }
 
 function stopAll(){
  speechQueue=[];
  speechSynthesis.cancel();
- speaking=false;
- updateQueue();
+ speaking=false;updateQueue();
 }
 
 function addEvent(text){
  const p=document.createElement("div");
- p.className="event";
- p.textContent=text;
+ p.className="event";p.textContent=text;
  $("events").prepend(p);
-
- while($("events").children.length>100){
-  $("events").lastChild.remove();
- }
+ while($("events").children.length>100)$("events").lastChild.remove();
 }
 
 loadSettings();
-
-if("speechSynthesis" in window){
- loadVoices();
- speechSynthesis.onvoiceschanged=loadVoices;
-}
+applyBg();
+loadVoices();
+speechSynthesis.onvoiceschanged=loadVoices;
 
 ["joinOn","joinText","chatOn","nameOn","voice","speed","volume"].forEach(id=>{
- $(id).addEventListener("input",autoSave);
- $(id).addEventListener("change",autoSave);
+ $(id).addEventListener("input",()=>{
+  updateSliders();
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveSettings,500);
+ });
+ $(id).addEventListener("change",saveSettings);
 });
-
-$("speed").oninput=()=>{
- $("speedValue").textContent=$("speed").value+"x";
-};
-
-$("volume").oninput=()=>{
- $("volumeValue").textContent=Math.round($("volume").value*100)+"%";
-};
 
 $("save").onclick=saveSettings;
-
 $("connect").onclick=()=>{
  const handle=$("username").value.trim().replace(/^@/,"");
- if(!handle){
-  alert("Masukkan username TikTok");
-  return;
- }
+ if(!handle)return alert("Masukkan username TikTok");
  socket.emit("connect-live",{handle});
 };
+$("disconnect").onclick=()=>socket.emit("disconnect-live");
 
-$("disconnect").onclick=()=>{
- socket.emit("disconnect-live");
-};
-
-socket.on("status",data=>{
- $("status").textContent=data.message;
- $("status").style.color=
-  data.state==="connected"?"#83ffad":"#ffb3c2";
+socket.on("status",d=>{
+ $("status").textContent=d.message;
+ $("status").style.color=d.state==="connected"?"#83ffad":"#ffb3c2";
 });
 
-socket.on("live-event",data=>{
- if(data.type==="join"){
-  const name=data.name||"Teman baru";
+socket.on("live-event",d=>{
+ if(d.type==="join"){
+  const name=d.name||"Teman baru";
   addEvent("👋 "+name+" bergabung");
-
-  if($("joinOn").checked){
-   enqueue($("joinText").value.replaceAll("{nama}",name));
-  }
+  if($("joinOn").checked)enqueue($("joinText").value.replaceAll("{nama}",name));
  }
-
- if(data.type==="comment"){
-  const name=data.name||"Penonton";
-  const comment=data.comment||"";
+ if(d.type==="comment"){
+  const name=d.name||"Penonton";
+  const comment=d.comment||"";
   addEvent("💬 "+name+": "+comment);
-
-  if($("chatOn").checked && comment){
-   enqueue(
-    ($("nameOn").checked?name+" berkata: ":"")+comment
-   );
-  }
+  if($("chatOn").checked&&comment)
+   enqueue(($("nameOn").checked?name+" berkata: ":"")+comment);
  }
 });
 
-$("testJoin").onclick=()=>{
- enqueue($("joinText").value.replaceAll("{nama}","Budi"));
-};
-
-$("testChat").onclick=()=>{
- enqueue("Budi berkata, halo Unyil Printing!");
-};
-
-$("testVoice").onclick=()=>{
- enqueue("Halo, selamat datang di LIVE Unyil Printing.");
-};
-
+$("testJoin").onclick=()=>enqueue($("joinText").value.replaceAll("{nama}","Budi"));
+$("testChat").onclick=()=>enqueue("Budi berkata, halo Unyil Printing!");
+$("testVoice").onclick=()=>enqueue("Halo, selamat datang di LIVE Unyil Printing.");
 $("stopVoice").onclick=stopAll;
 $("clearQueue").onclick=stopAll;
 $("clear").onclick=()=>$("events").innerHTML="";
-
 </script>
 </body>
 </html>
