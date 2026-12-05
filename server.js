@@ -8,7 +8,7 @@ const httpServer = http.createServer(app);
 const io = new Server(httpServer);
 const PORT = process.env.PORT || 3000;
 
-app.use(express.static("public"));app.use(express.static("public"));app.get("/", (_req, res) => {
+app.use(express.static("public"));app.get("/", (_req, res) => {
   res.sendFile(process.cwd() + "/public/index.html");
 });
 app.get("/health", (_req, res) => res.json({ ok: true }));
