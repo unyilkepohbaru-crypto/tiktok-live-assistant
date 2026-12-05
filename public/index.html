@@ -7,29 +7,29 @@
 <title>Unyil TikTok Live Assistant</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#10101b;color:white;font-family:Arial}
+body{margin:0;padding:15px;background:#10101b;color:white;font-family:Arial}
 .container{max-width:520px;margin:auto}
 h2{text-align:center;color:#ff3b69}
-.card{background:#202033;border:1px solid #383850;padding:17px;border-radius:15px;margin:14px 0}
+.card{background:#202033;border:1px solid #383850;padding:16px;border-radius:15px;margin:14px 0}
 input,select,textarea,button{width:100%;padding:12px;margin:7px 0;border-radius:9px;border:0;font-size:15px}
 input,select,textarea{background:#303047;color:white}
-button{background:#fe2c55;color:white;font-weight:bold;cursor:pointer}
+button{background:#fe2c55;color:white;font-weight:bold}
 .secondary{background:#41415b}
-.green{color:#83ffad}
+.save{background:#168c57}
 label{display:block;margin-top:12px;font-size:14px}
 .check{display:flex;align-items:center;gap:10px}
 .check input{width:20px;height:20px}
-textarea{min-height:75px;resize:vertical}
-#events{height:190px;overflow:auto;background:#11111c;padding:10px;border-radius:9px;font-size:14px}
-.event{padding:8px;border-bottom:1px solid #333}
+textarea{min-height:80px}
 small{color:#aaa}
+#events{height:180px;overflow:auto;background:#11111c;padding:10px;border-radius:9px}
+.event{padding:8px;border-bottom:1px solid #333}
+#saved{color:#83ffad;text-align:center}
 </style>
 </head>
 <body>
 <div class="container">
-
 <h2>🎤 UNYIL LIVE ASSISTANT</h2>
-<p style="text-align:center">TikTok Live • Auto Greeting • Text To Speech</p>
+<p style="text-align:center">TikTok LIVE • Auto Greeting • TTS</p>
 
 <div class="card">
 <h3>🔴 Koneksi TikTok LIVE</h3>
@@ -40,187 +40,221 @@ small{color:#aaa}
 </div>
 
 <div class="card">
-<h3>👋 Pengaturan Sapaan Penonton</h3>
+<h3>👋 Sapaan Penonton</h3>
 <div class="check">
-<input type="checkbox" id="joinOn" checked>
+<input type="checkbox" id="joinOn">
 <label for="joinOn">Aktifkan suara orang masuk</label>
 </div>
-<label>Isi ucapan otomatis</label>
-<textarea id="joinText">Selamat datang di LIVE Unyil Printing, terima kasih sudah bergabung!</textarea>
+<label>Ucapan otomatis</label>
+<textarea id="joinText"></textarea>
 <small>Gunakan {nama} untuk menyebut nama penonton.</small>
-<button class="secondary" id="testJoin">🔊 Tes Suara Sapaan</button>
+<button class="secondary" id="testJoin">🔊 Tes Sapaan</button>
 </div>
 
 <div class="card">
-<h3>💬 Pengaturan Baca Komentar</h3>
+<h3>💬 Pembaca Komentar</h3>
 <div class="check">
-<input type="checkbox" id="chatOn" checked>
-<label for="chatOn">Aktifkan pembaca komentar</label>
+<input type="checkbox" id="chatOn">
+<label for="chatOn">Aktifkan baca komentar</label>
 </div>
 <div class="check">
-<input type="checkbox" id="nameOn" checked>
+<input type="checkbox" id="nameOn">
 <label for="nameOn">Sebut nama pengirim komentar</label>
 </div>
-<button class="secondary" id="testChat">🔊 Tes Baca Komentar</button>
+<button class="secondary" id="testChat">🔊 Tes Komentar</button>
 </div>
 
 <div class="card">
 <h3>⚙️ Pengaturan Suara</h3>
-<label>Pilih jenis suara</label>
+<label>Pilih suara</label>
 <select id="voice">
 <option value="">Suara bawaan HP</option>
 </select>
 <label>Kecepatan bicara</label>
-<input type="range" id="speed" min="0.7" max="1.5" step="0.1" value="1">
-<small id="speedValue">1.0x</small>
+<input type="range" id="speed" min="0.7" max="1.5" step="0.1">
+<small id="speedValue"></small>
 <label>Volume</label>
-<input type="range" id="volume" min="0" max="1" step="0.1" value="1">
-<small id="volumeValue">100%</small>
+<input type="range" id="volume" min="0" max="1" step="0.1">
+<small id="volumeValue"></small>
 <button class="secondary" id="testVoice">🔊 Tes Suara</button>
 <button class="secondary" id="stopVoice">⏹ Hentikan Suara</button>
 </div>
 
 <div class="card">
-<h3>📋 Aktivitas LIVE</h3>
-<div id="events">
-<div class="event">Menunggu aktivitas TikTok LIVE...</div>
-</div>
-<button class="secondary" id="clear">Hapus Riwayat</button>
+<h3>💾 Simpan Pengaturan</h3>
+<button class="save" id="save">SIMPAN PENGATURAN</button>
+<p id="saved">Pengaturan belum diubah</p>
 </div>
 
+<div class="card">
+<h3>📋 Aktivitas LIVE</h3>
+<div id="events">Menunggu aktivitas LIVE...</div>
+<button class="secondary" id="clear">Hapus Riwayat</button>
+</div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const socket = io();
+const socket=io();
+const $=id=>document.getElementById(id);
+let voices=[];
+let saveTimer;
 
-const $ = id => document.getElementById(id);
-let voices = [];
+const defaults={
+ joinOn:true,
+ joinText:"Halo {nama}, selamat datang di LIVE Unyil Printing! Terima kasih sudah bergabung.",
+ chatOn:true,
+ nameOn:true,
+ voice:"",
+ speed:1,
+ volume:1
+};
 
-function loadVoices(){
- voices = speechSynthesis.getVoices();
- const select = $("voice");
- const old = select.value;
- select.innerHTML = '<option value="">Suara bawaan HP</option>';
-
- voices.forEach((v,i)=>{
-  const opt = document.createElement("option");
-  opt.value = i;
-  opt.textContent = v.name + " (" + v.lang + ")";
-  select.appendChild(opt);
- });
-
- if(old !== "") select.value = old;
+function getSettings(){
+ return {
+  joinOn:$("joinOn").checked,
+  joinText:$("joinText").value,
+  chatOn:$("chatOn").checked,
+  nameOn:$("nameOn").checked,
+  voice:$("voice").value,
+  speed:Number($("speed").value),
+  volume:Number($("volume").value)
+ };
 }
 
-loadVoices();
-speechSynthesis.onvoiceschanged = loadVoices;
+function applySettings(data){
+ const s={...defaults,...data};
+ $("joinOn").checked=s.joinOn;
+ $("joinText").value=s.joinText;
+ $("chatOn").checked=s.chatOn;
+ $("nameOn").checked=s.nameOn;
+ $("speed").value=s.speed;
+ $("volume").value=s.volume;
+ $("speedValue").textContent=s.speed+"x";
+ $("volumeValue").textContent=Math.round(s.volume*100)+"%";
+ $("voice").value=s.voice;
+}
+
+function saveSettings(show=true){
+ try{
+  localStorage.setItem("unyil_tts_settings",JSON.stringify(getSettings()));
+  if(show) $("saved").textContent="✅ Pengaturan berhasil disimpan!";
+ }catch(e){
+  $("saved").textContent="Gagal menyimpan pengaturan.";
+ }
+}
+
+function loadSettings(){
+ try{
+  const saved=localStorage.getItem("unyil_tts_settings");
+  applySettings(saved?JSON.parse(saved):defaults);
+ }catch(e){
+  applySettings(defaults);
+ }
+}
+
+function autoSave(){
+ $("saved").textContent="Menyimpan perubahan...";
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>saveSettings(),500);
+}
+
+function loadVoices(){
+ voices=speechSynthesis.getVoices();
+ const selected=$("voice").value;
+ $("voice").innerHTML='<option value="">Suara bawaan HP</option>';
+ voices.forEach((v,i)=>{
+  const opt=document.createElement("option");
+  opt.value=String(i);
+  opt.textContent=v.name+" ("+v.lang+")";
+  $("voice").appendChild(opt);
+ });
+ if(selected!=="" && voices[selected]) $("voice").value=selected;
+}
 
 function speak(text){
  if(!("speechSynthesis" in window)){
-  alert("Browser tidak mendukung suara TTS");
+  alert("Browser tidak mendukung TTS");
   return;
  }
-
  speechSynthesis.cancel();
-
- const utterance = new SpeechSynthesisUtterance(text);
- const index = $("voice").value;
-
- if(index !== "" && voices[index]){
-  utterance.voice = voices[index];
- }
-
- utterance.lang = "id-ID";
- utterance.rate = Number($("speed").value);
- utterance.volume = Number($("volume").value);
-
- speechSynthesis.speak(utterance);
+ const u=new SpeechSynthesisUtterance(text);
+ const i=$("voice").value;
+ if(i!=="" && voices[i]) u.voice=voices[i];
+ u.lang="id-ID";
+ u.rate=Number($("speed").value);
+ u.volume=Number($("volume").value);
+ speechSynthesis.speak(u);
 }
 
-function addEvent(message){
- const item = document.createElement("div");
- item.className = "event";
- item.textContent = message;
- $("events").prepend(item);
-
- while($("events").children.length > 100){
+function addEvent(text){
+ const p=document.createElement("div");
+ p.className="event";
+ p.textContent=text;
+ $("events").prepend(p);
+ while($("events").children.length>100){
   $("events").lastChild.remove();
  }
 }
 
-$("connect").onclick = ()=>{
- const handle = $("username").value.trim().replace(/^@/,"");
+loadSettings();
+loadVoices();
+speechSynthesis.onvoiceschanged=loadVoices;
 
- if(!handle){
-  alert("Masukkan username TikTok");
-  return;
- }
+$("save").onclick=()=>saveSettings();
+["joinOn","joinText","chatOn","nameOn","voice","speed","volume"].forEach(id=>{
+ $(id).addEventListener("input",autoSave);
+ $(id).addEventListener("change",autoSave);
+});
 
+$("speed").oninput=()=>{
+ $("speedValue").textContent=$("speed").value+"x";
+};
+$("volume").oninput=()=>{
+ $("volumeValue").textContent=Math.round($("volume").value*100)+"%";
+};
+
+$("connect").onclick=()=>{
+ const handle=$("username").value.trim().replace(/^@/,"");
+ if(!handle){alert("Masukkan username TikTok");return;}
  socket.emit("connect-live",{handle});
 };
-
-$("disconnect").onclick = ()=>{
- socket.emit("disconnect-live");
-};
+$("disconnect").onclick=()=>socket.emit("disconnect-live");
 
 socket.on("status",data=>{
- $("status").textContent = data.message;
- $("status").style.color =
-  data.state === "connected" ? "#83ffad" : "#ffb3c2";
+ $("status").textContent=data.message;
+ $("status").style.color=data.state==="connected"?"#83ffad":"#ffb3c2";
 });
 
 socket.on("live-event",data=>{
- if(data.type === "join"){
-  const name = data.name || "Teman baru";
-  addEvent("👋 " + name + " bergabung");
-
+ if(data.type==="join"){
+  const name=data.name||"Teman baru";
+  addEvent("👋 "+name+" bergabung");
   if($("joinOn").checked){
-   const text = $("joinText").value.replaceAll("{nama}",name);
-   speak(text);
+   speak($("joinText").value.replaceAll("{nama}",name));
   }
  }
-
- if(data.type === "comment"){
-  const name = data.name || "Penonton";
-  const comment = data.comment || "";
-
-  addEvent("💬 " + name + ": " + comment);
-
+ if(data.type==="comment"){
+  const name=data.name||"Penonton";
+  const comment=data.comment||"";
+  addEvent("💬 "+name+": "+comment);
   if($("chatOn").checked && comment){
-   speak(($("nameOn").checked ? name + " berkata: " : "") + comment);
+   speak(($("nameOn").checked?name+" berkata: ":"")+comment);
   }
  }
 });
 
-$("testJoin").onclick = ()=>{
- const name = "Teman";
- speak($("joinText").value.replaceAll("{nama}",name));
+$("testJoin").onclick=()=>{
+ speak($("joinText").value.replaceAll("{nama}","Budi"));
 };
-
-$("testChat").onclick = ()=>{
- speak("Unyil Printing, ini adalah tes membaca komentar TikTok.");
+$("testChat").onclick=()=>{
+ speak("Budi berkata, halo Unyil Printing!");
 };
-
-$("testVoice").onclick = ()=>{
+$("testVoice").onclick=()=>{
  speak("Halo, selamat datang di LIVE Unyil Printing.");
 };
-
-$("stopVoice").onclick = ()=>{
- speechSynthesis.cancel();
-};
-
-$("clear").onclick = ()=>{
- $("events").innerHTML = "";
-};
-
-$("speed").oninput = ()=>{
- $("speedValue").textContent = $("speed").value + "x";
-};
-
-$("volume").oninput = ()=>{
- $("volumeValue").textContent = Math.round($("volume").value*100)+"%";
-};
+$("stopVoice").onclick=()=>speechSynthesis.cancel();
+$("clear").onclick=()=>$("events").innerHTML="";
 </script>
 </body>
 </html>
