@@ -1,0 +1,99 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNYIL LIVE ASSISTANT</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;padding:18px}
+header{text-align:center;padding:20px;background:#1d2b40;border-radius:18px}
+h1{color:#35e0a1;margin:5px}
+p{color:#aab8ca}
+.card{background:#1d2b40;padding:18px;border-radius:15px;margin-top:16px}
+label{display:block;margin:12px 0 7px}
+input,textarea,select{width:100%;padding:13px;border:0;border-radius:9px;background:#f1f5f9;color:#111;font-size:16px}
+button{padding:13px;border:0;border-radius:9px;background:#20c98b;color:#071b16;font-weight:bold;font-size:15px;margin-top:12px;width:100%}
+.secondary{background:#33445d;color:white}
+.status{color:#35e0a1;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+<h1>UNYIL LIVE</h1>
+<p>LIVE ASSISTANT • TEXT TO SPEECH</p>
+<div class="status" id="status">● SIAP DIGUNAKAN</div>
+</header>
+
+<div class="card">
+<h3>🎤 Pengaturan Suara</h3>
+<label>Pilih suara</label>
+<select id="voice"></select>
+<label>Kecepatan suara</label>
+<input id="speed" type="range" min="0.7" max="1.5" step="0.1" value="1">
+<button onclick="testVoice()">TES SUARA</button>
+</div>
+
+<div class="card">
+<h3>👋 Sapa Penonton</h3>
+<label>Username penonton</label>
+<input id="username" placeholder="Masukkan username">
+<label>Pesan sapaan</label>
+<textarea id="greeting" rows="3">Halo {nama}, selamat datang di live UNYIL! Jangan lupa follow ya!</textarea>
+<button onclick="greet()">SAPA PENONTON</button>
+</div>
+
+<div class="card">
+<h3>💬 Baca Komentar</h3>
+<label>Tulis komentar untuk dites</label>
+<textarea id="comment" rows="3" placeholder="Masukkan komentar..."></textarea>
+<button onclick="readComment()">BACA KOMENTAR</button>
+</div>
+
+<div class="card">
+<h3>⚙️ Kontrol Suara</h3>
+<button class="secondary" onclick="speechSynthesis.cancel()">HENTIKAN SUARA</button>
+<p id="info">Mode uji suara aktif. Koneksi TikTok belum diaktifkan.</p>
+</div>
+
+<script>
+const voiceSelect=document.getElementById('voice');
+
+function loadVoices(){
+ const voices=speechSynthesis.getVoices();
+ voiceSelect.innerHTML='';
+ voices.forEach((v,i)=>{
+  const o=document.createElement('option');
+  o.value=i;o.textContent=v.name+' ('+v.lang+')';
+  voiceSelect.appendChild(o);
+ });
+}
+speechSynthesis.onvoiceschanged=loadVoices;
+loadVoices();
+
+function speak(text){
+ if(!text.trim())return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ const voices=speechSynthesis.getVoices();
+ u.voice=voices[Number(voiceSelect.value)]||null;
+ u.lang='id-ID';
+ u.rate=Number(document.getElementById('speed').value);
+ speechSynthesis.speak(u);
+}
+function testVoice(){
+ speak('Halo, selamat datang di UNYIL LIVE. Tes suara berhasil.');
+}
+function greet(){
+ const name=document.getElementById('username').value.trim();
+ if(!name){alert('Masukkan username dahulu');return;}
+ const msg=document.getElementById('greeting').value.replaceAll('{nama}',name);
+ speak(msg);
+}
+function readComment(){
+ speak(document.getElementById('comment').value);
+}
+</script>
+</body>
+</html>
