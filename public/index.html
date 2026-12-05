@@ -1,4 +1,109 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unyil TikTok Live Assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#10101b;color:white;font-family:Arial}
+.container{max-width:520px;margin:auto}
+h2{text-align:center;color:#ff3b69}
+.card{background:#202033;border:1px solid #383850;padding:16px;border-radius:15px;margin:14px 0}
+input,select,textarea,button{width:100%;padding:12px;margin:7px 0;border-radius:9px;border:0;font-size:15px}
+input,select,textarea{background:#303047;color:white}
+button{background:#fe2c55;color:white;font-weight:bold;cursor:pointer}
+.secondary{background:#41415b}
+.save{background:#168c57}
+label{display:block;margin-top:12px;font-size:14px}
+.check{display:flex;align-items:center;gap:10px}
+.check input{width:20px;height:20px}
+textarea{min-height:80px}
+small{color:#aaa}
+#events{height:180px;overflow:auto;background:#11111c;padding:10px;border-radius:9px}
+.event{padding:8px;border-bottom:1px solid #333}
+#saved{color:#83ffad}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h2>🎤 UNYIL LIVE ASSISTANT</h2>
+<p style="text-align:center">TikTok LIVE • Auto Greeting • Voice Queue</p>
+
+<div class="card">
+<h3>🔴 Koneksi TikTok LIVE</h3>
+<input id="username" placeholder="Username TikTok tanpa @">
+<button id="connect">HUBUNGKAN LIVE</button>
+<button class="secondary" id="disconnect">PUTUSKAN LIVE</button>
+<p id="status">Belum terhubung</p>
+</div>
+
+<div class="card">
+<h3>👋 Sapaan Penonton</h3>
+<div class="check">
+<input type="checkbox" id="joinOn">
+<label for="joinOn">Aktifkan suara orang masuk</label>
+</div>
+<label>Ucapan otomatis</label>
+<textarea id="joinText"></textarea>
+<small>Gunakan {nama} untuk menyebut nama penonton.</small>
+<button class="secondary" id="testJoin">🔊 Tes Sapaan</button>
+</div>
+
+<div class="card">
+<h3>💬 Pembaca Komentar</h3>
+<div class="check">
+<input type="checkbox" id="chatOn">
+<label for="chatOn">Aktifkan baca komentar</label>
+</div>
+<div class="check">
+<input type="checkbox" id="nameOn">
+<label for="nameOn">Sebut nama pengirim komentar</label>
+</div>
+<button class="secondary" id="testChat">🔊 Tes Komentar</button>
+</div>
+
+<div class="card">
+<h3>⚙️ Pengaturan Suara</h3>
+<label>Pilih suara</label>
+<select id="voice">
+<option value="">Suara bawaan HP/PC</option>
+</select>
+
+<label>Kecepatan bicara</label>
+<input type="range" id="speed" min="0.7" max="1.5" step="0.1">
+<small id="speedValue">1x</small>
+
+<label>Volume</label>
+<input type="range" id="volume" min="0" max="1" step="0.1">
+<small id="volumeValue">100%</small>
+
+<button class="secondary" id="testVoice">🔊 Tes Suara</button>
+<button class="secondary" id="stopVoice">⏹ Hentikan Semua Suara</button>
+</div>
+
+<div class="card">
+<h3>🔊 Antrean Suara</h3>
+<p id="queueStatus">Antrean kosong</p>
+<button class="secondary" id="clearQueue">Hapus Antrean</button>
+</div>
+
+<div class="card">
+<h3>💾 Simpan Pengaturan</h3>
+<button class="save" id="save">SIMPAN PENGATURAN</button>
+<p id="saved">Pengaturan siap digunakan</p>
+</div>
+
+<div class="card">
+<h3>📋 Aktivitas LIVE</h3>
+<div id="events">Menunggu aktivitas LIVE...</div>
+<button class="secondary" id="clear">Hapus Riwayat</button>
+</div>
+
+</div>
+
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket=io();
@@ -72,22 +177,25 @@ function loadVoices(){
  voices=speechSynthesis.getVoices();
  const selected=$("voice").value;
  $("voice").innerHTML='<option value="">Suara bawaan HP/PC</option>';
+
  voices.forEach((v,i)=>{
   const opt=document.createElement("option");
   opt.value=String(i);
   opt.textContent=v.name+" ("+v.lang+")";
   $("voice").appendChild(opt);
  });
- if(selected!=="" && voices[selected]) $("voice").value=selected;
+
+ if(selected!=="" && voices[selected]){
+  $("voice").value=selected;
+ }
 }
 
 function updateQueue(){
- $("queueStatus").textContent=
-  speaking
-  ? "Sedang berbicara • Menunggu: "+speechQueue.length
-  : speechQueue.length
-    ? "Menunggu: "+speechQueue.length+" suara"
-    : "Antrean kosong";
+ $("queueStatus").textContent=speaking
+ ? "Sedang berbicara • Menunggu "+speechQueue.length+" suara"
+ : speechQueue.length
+ ? "Menunggu "+speechQueue.length+" suara"
+ : "Antrean kosong";
 }
 
 function enqueue(text){
@@ -124,7 +232,7 @@ function processQueue(){
  utterance.onend=()=>{
   speaking=false;
   updateQueue();
-  setTimeout(processQueue,150);
+  setTimeout(processQueue,200);
  };
 
  utterance.onerror=()=>{
@@ -148,14 +256,18 @@ function addEvent(text){
  p.className="event";
  p.textContent=text;
  $("events").prepend(p);
+
  while($("events").children.length>100){
   $("events").lastChild.remove();
  }
 }
 
 loadSettings();
-loadVoices();
-speechSynthesis.onvoiceschanged=loadVoices;
+
+if("speechSynthesis" in window){
+ loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
+}
 
 ["joinOn","joinText","chatOn","nameOn","voice","speed","volume"].forEach(id=>{
  $(id).addEventListener("input",autoSave);
