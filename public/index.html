@@ -1,10 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNYIL ASISTEN</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial}
@@ -22,14 +22,26 @@ label{display:block;margin-top:12px;color:#dce8f5}
 .status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5}
+#activation{max-width:450px;margin:70px auto;padding:25px;background:#1d293b;border-radius:16px;text-align:center}
+#activation p{color:#b7c5d8;line-height:1.5}
+#activation input{text-align:center;letter-spacing:2px}
+#activationStatus{color:#ffcc66;font-size:14px;margin-top:12px}
+.hidden{display:none!important}
 </style>
 </head>
-
 <body>
-<main>
 
+<div id="activation">
+<h1>🔐 UNYIL ASISTEN</h1>
+<h3>AKTIVASI APLIKASI</h3>
+<p>Masukkan kode aktivasi untuk membuka aplikasi.</p>
+<input id="activationCode" type="text" placeholder="MASUKKAN KODE AKTIVASI">
+<button id="activationButton" onclick="aktivasiAplikasi()">AKTIFKAN APLIKASI</button>
+<div id="activationStatus">Aplikasi terkunci. Masukkan kode aktivasi.</div>
+</div>
+
+<main id="appUtama" class="hidden">
 <img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png" class="logo" alt="Logo">
-
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
 
@@ -39,7 +51,7 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <input id="username" placeholder="Masukkan username TikTok">
 <button onclick="connectLive()">HUBUNGKAN LIVE</button>
 <button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
-<div class="status" id="status">Belum terhubung</div>
+<div class="status" id="status">Menunggu koneksi server...</div>
 </div>
 
 <div class="panel">
@@ -73,26 +85,27 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <option value="id-ID">Bahasa Indonesia</option>
 <option value="en-US">English</option>
 </select>
-
 <label>Pilihan suara (untuk browser)</label>
-<select id="voiceSelect">
-<option value="">Otomatis dari perangkat</option>
-</select>
-
+<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
-
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
-
 <button onclick="testVoice()">🔊 TES SUARA</button>
 <button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
 <div class="small" id="voiceStatus">Memeriksa mesin suara...</div>
 </div>
 
 <div class="panel">
+<h3>📱 Overlay Android</h3>
+<button onclick="aktifkanOverlay()">AKTIFKAN OVERLAY</button>
+<button class="danger" onclick="hentikanOverlay()">MATIKAN OVERLAY</button>
+</div>
+
+<div class="panel">
 <h3>⚙️ Pengaturan</h3>
 <button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+<button class="secondary" onclick="keluarAkun()">KUNCI APLIKASI</button>
 </div>
 
 <div class="panel">
@@ -100,393 +113,301 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <div id="log">Belum ada aktivitas.</div>
 <button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
 </div>
-
 </main>
 
 <script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
 <script src="./tts-bridge.js"></script>
-
 <script>
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
-
-const socket=io(SERVER,{
-  transports:["polling","websocket"],
-  reconnection:true
-});
-
 const $=id=>document.getElementById(id);
+let socket=null,queue=[],speaking=false,voices=[],lastEvents={};
 
-let queue=[];
-let speaking=false;
-let voices=[];
-let lastEvents={};
+async function aktivasiAplikasi(){
+  const code=$("activationCode").value.trim();
+  if(!code){$("activationStatus").textContent="Masukkan kode aktivasi.";return;}
+  $("activationButton").disabled=true;
+  $("activationStatus").textContent="Memeriksa kode aktivasi...";
+  try{
+    const response=await fetch(SERVER+"/api/activate",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({code})
+    });
+    const result=await response.json();
+    if(!response.ok||!result.success||!result.token){
+      $("activationStatus").textContent=result.message||"Kode aktivasi salah.";
+      return;
+    }
+    localStorage.setItem("unyil_activation_token",result.token);
+    $("activationStatus").textContent="Aktivasi berhasil. Membuka aplikasi...";
+    mulaiAplikasi(result.token);
+  }catch(e){
+    $("activationStatus").textContent="Gagal menghubungi server. Periksa internet.";
+  }finally{$("activationButton").disabled=false;}
+}
+
+function mulaiAplikasi(token){
+  if(!token)return;
+  if(typeof io!=="function"){
+    $("activationStatus").textContent="Socket.IO gagal dimuat.";
+    return;
+  }
+  if(socket){socket.disconnect();socket=null;}
+  socket=io(SERVER,{
+    auth:{token},
+    transports:["polling","websocket"],
+    reconnection:true
+  });
+  pasangEventSocket();
+}
+
+function keluarAkun(){
+  if(!confirm("Kunci aplikasi pada perangkat ini?"))return;
+  localStorage.removeItem("unyil_activation_token");
+  if(socket){socket.disconnect();socket=null;}
+  $("appUtama").classList.add("hidden");
+  $("activation").classList.remove("hidden");
+  $("activationCode").value="";
+  $("activationStatus").textContent="Aplikasi terkunci.";
+}
 
 function log(msg){
   const d=document.createElement("div");
   d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
   $("log").prepend(d);
 }
-
-function clearLog(){
-  $("log").textContent="Aktivitas dibersihkan.";
-}
-
-// SISTEM SUARA
+function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
 
 function speak(message){
   message=String(message||"").trim();
   if(!message)return;
-
-  queue.push(message);
-  log("Masuk antrean suara: "+message);
-  playQueue();
+  queue.push(message);log("Masuk antrean suara: "+message);playQueue();
 }
 
 async function playQueue(){
   if(speaking||!queue.length)return;
-
   speaking=true;
   const message=queue.shift();
-
   try{
-    const native=
-      window.Capacitor?.isNativePlatform?.() &&
-      window.UnyilTTS;
-
+    const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
     if(native){
-
-      log("Memutar suara Android.");
-
       await Promise.race([
         window.UnyilTTS.speak({
-          text:message,
-          lang:$("language").value,
+          text:message,lang:$("language").value,
           rate:Number($("speed").value),
           volume:Number($("volume").value),
-          pitch:1,
-          queueStrategy:1
+          pitch:1,queueStrategy:1
         }),
         new Promise(resolve=>setTimeout(resolve,20000))
       ]);
-
     }else if("speechSynthesis" in window){
-
       await new Promise(resolve=>{
-
         const u=new SpeechSynthesisUtterance(message);
-
         u.lang=$("language").value;
         u.rate=Number($("speed").value);
         u.volume=Number($("volume").value);
-
         const v=voices.find(x=>x.name===$("voiceSelect").value);
         if(v)u.voice=v;
-
         let finished=false;
-
-        function done(){
-          if(finished)return;
-          finished=true;
-          resolve();
-        }
-
-        u.onend=done;
-        u.onerror=done;
-
+        function done(){if(finished)return;finished=true;resolve();}
+        u.onend=done;u.onerror=done;
         speechSynthesis.speak(u);
-
         setTimeout(done,30000);
       });
-
-    }else{
-      log("ERROR: Mesin suara tidak tersedia.");
-    }
-
+    }else{log("Mesin suara tidak tersedia.");}
   }catch(e){
-    console.error("TTS:",e);
-    log("ERROR SUARA: "+(e.message||e));
+    console.error(e);log("ERROR SUARA: "+(e.message||e));
     $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
   }
-
   speaking=false;
-
-  if(queue.length){
-    setTimeout(playQueue,200);
-  }
+  if(queue.length)setTimeout(playQueue,200);
 }
 
 async function stopSpeech(){
   queue=[];
-
-  if("speechSynthesis" in window){
-    speechSynthesis.cancel();
-  }
-
+  if("speechSynthesis" in window)speechSynthesis.cancel();
   try{
-    if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS){
+    if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS)
       await window.UnyilTTS.stop();
-    }
-  }catch(e){
-    console.error(e);
-  }
-
-  speaking=false;
-  log("Suara dihentikan");
+  }catch(e){console.error(e);}
+  speaking=false;log("Suara dihentikan");
 }
-
-// SUARA BROWSER
 
 function loadVoices(){
   if(!("speechSynthesis" in window))return;
-
   voices=speechSynthesis.getVoices();
   const selected=$("voiceSelect").value;
-
   $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
-
   voices.forEach(v=>{
     const o=document.createElement("option");
-    o.value=v.name;
-    o.textContent=v.name+" ("+v.lang+")";
+    o.value=v.name;o.textContent=v.name+" ("+v.lang+")";
     $("voiceSelect").appendChild(o);
   });
-
   $("voiceSelect").value=selected;
 }
-
 if("speechSynthesis" in window){
-  speechSynthesis.onvoiceschanged=loadVoices;
-  loadVoices();
+  speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
 }
 
-// TES SUARA
-
-function testVoice(){
-  speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");
-}
-
-function testJoin(){
-  speak($("joinText").value.replaceAll("{nama}","Budi"));
-}
-
+function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
+function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
 function testComment(){
-  const message=$("chatName").checked
+  speak($("chatName").checked
     ?"Budi berkomentar: Halo semuanya, apa kabar?"
-    :"Halo semuanya, apa kabar?";
-  speak(message);
+    :"Halo semuanya, apa kabar?");
 }
-
 function testGift(){
-  speak(
-    $("giftText").value
-      .replaceAll("{nama}","Teman")
-      .replaceAll("{gift}","Mawar")
-      .replaceAll("{jumlah}","1")
-  );
+  speak($("giftText").value.replaceAll("{nama}","Teman")
+    .replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
 }
-
-// KONEKSI LIVE
 
 function connectLive(){
+  if(!socket||!socket.connected){alert("Server belum terhubung.");return;}
   const handle=$("username").value.trim().replace(/^@/,"");
-
-  if(!handle){
-    alert("Masukkan username TikTok");
-    return;
-  }
-
+  if(!handle){alert("Masukkan username TikTok");return;}
   saveSettings(false);
   $("status").textContent="Menghubungkan...";
   socket.emit("connect-live",{handle});
 }
-
 function disconnectLive(){
+  if(!socket)return;
   socket.emit("disconnect-live");
   $("status").textContent="Memutuskan koneksi...";
 }
 
-// STATUS SERVER
-
-socket.on("connect",()=>{
-  $("status").textContent="Server terhubung. Silakan hubungkan TikTok LIVE.";
-  log("Server terhubung. Socket ID: "+socket.id);
-});
-
-socket.on("disconnect",()=>{
-  $("status").textContent="Server terputus";
-  log("Server terputus");
-});
-
-socket.on("connect_error",error=>{
-  log("Koneksi error: "+error.message);
-});
-
-socket.on("status",d=>{
-  const message=d?.message||d?.state||"Status berubah";
-  $("status").textContent=message;
-  log(message);
-});
-
-// MENERIMA EVENT LIVE
-
-socket.on("live-event",event=>{
-
-  if(!event){
-    log("Event kosong diterima.");
-    return;
-  }
-
-  const name=event.name||event.username||"Teman";
-  const type=String(event.type||"").toLowerCase();
-
-  log("EVENT DITERIMA: "+type);
-
-  // ORANG MASUK
-
-  if(type==="join"){
-
-    const key="join:"+name;
-
-    if(Date.now()-(lastEvents[key]||0)<60000)return;
-    lastEvents[key]=Date.now();
-
-    log("👋 ORANG MASUK: "+name);
-
-    if($("joinEnabled").checked){
-      const message=$("joinText").value.replaceAll("{nama}",name);
-      log("Perintah ucapan masuk: "+message);
-      speak(message);
-    }
-  }
-
-  // KOMENTAR
-
-  else if(type==="comment"||type==="chat"){
-
-    const comment=String(
-      event.comment||event.text||event.message||""
-    ).trim();
-
-    if(!comment){
-      log("Komentar kosong diterima.");
-      return;
-    }
-
-    log("💬 "+name+": "+comment);
-
-    const aktif=$("chatEnabled").checked;
-
-    $("chatStatus").textContent=
-      "STATUS PEMBACA KOMENTAR: "+aktif;
-
-    log("STATUS PEMBACA KOMENTAR: "+aktif);
-
-    if(aktif){
-
-      const message=$("chatName").checked
-        ?name+" berkomentar: "+comment
-        :comment;
-
-      log("🔊 PERINTAH MEMBACA KOMENTAR: "+message);
-
-      speak(message);
-
+function pasangEventSocket(){
+  socket.on("connect",()=>{
+    $("activation").classList.add("hidden");
+    $("appUtama").classList.remove("hidden");
+    $("status").textContent="Server terhubung. Silakan hubungkan TikTok LIVE.";
+    log("Server terhubung. Socket ID: "+socket.id);
+  });
+  socket.on("disconnect",()=>{
+    $("status").textContent="Server terputus";log("Server terputus");
+  });
+  socket.on("connect_error",error=>{
+    log("Koneksi error: "+error.message);
+    const pesan=String(error.message||"").toLowerCase();
+    if(pesan.includes("aktivasi")||pesan.includes("token")||pesan.includes("unauthorized")){
+      localStorage.removeItem("unyil_activation_token");
+      $("appUtama").classList.add("hidden");
+      $("activation").classList.remove("hidden");
+      $("activationStatus").textContent="Token aktivasi ditolak. Masukkan kode kembali.";
     }else{
-
-      log("⚠️ Pembaca komentar tidak aktif.");
+      $("status").textContent="Server tidak terhubung. Periksa internet atau Railway.";
     }
-  }
-
-  // GIFT
-
-  else if(type==="gift"){
-
-    const gift=event.giftName||event.gift||"Gift";
-    const count=Number(event.repeatCount||event.count||1);
-
-    log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
-
-    if($("giftEnabled").checked){
-
-      const message=$("giftText").value
-        .replaceAll("{nama}",name)
-        .replaceAll("{gift}",gift)
-        .replaceAll("{jumlah}",String(count));
-
-      log("Perintah membaca gift: "+message);
-      speak(message);
-    }
-  }
-});
-
-// SIMPAN PENGATURAN
-
-function saveSettings(show=true){
-
-  const ids=[
-    "username",
-    "joinEnabled",
-    "joinText",
-    "chatEnabled",
-    "chatName",
-    "giftEnabled",
-    "giftText",
-    "language",
-    "voiceSelect",
-    "speed",
-    "volume"
-  ];
-
-  const data={};
-
-  ids.forEach(id=>{
-    data[id]=$(id).type==="checkbox"
-      ?$(id).checked
-      :$(id).value;
+  });
+  socket.on("status",d=>{
+    const message=d?.message||d?.state||"Status berubah";
+    $("status").textContent=message;log(message);
   });
 
+  socket.on("live-event",event=>{
+    if(!event){log("Event kosong diterima.");return;}
+    const name=event.name||event.username||"Teman";
+    const type=String(event.type||"").toLowerCase();
+    log("EVENT DITERIMA: "+type);
+
+    if(type==="join"){
+      const key="join:"+name;
+      if(Date.now()-(lastEvents[key]||0)<60000)return;
+      lastEvents[key]=Date.now();
+      log("👋 ORANG MASUK: "+name);
+      if($("joinEnabled").checked)
+        speak($("joinText").value.replaceAll("{nama}",name));
+    }
+    else if(type==="comment"||type==="chat"){
+      const comment=String(event.comment||event.text||event.message||"").trim();
+      if(!comment){log("Komentar kosong diterima.");return;}
+      log("💬 "+name+": "+comment);
+      const aktif=$("chatEnabled").checked;
+      $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
+      if(aktif){
+        const message=$("chatName").checked?name+" berkomentar: "+comment:comment;
+        log("🔊 PERINTAH MEMBACA KOMENTAR: "+message);
+        speak(message);
+      }else{log("Pembaca komentar tidak aktif.");}
+    }
+    else if(type==="gift"){
+      const gift=event.giftName||event.gift||"Gift";
+      const count=Number(event.repeatCount||event.count||1);
+      log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+      if($("giftEnabled").checked){
+        const message=$("giftText").value.replaceAll("{nama}",name)
+          .replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count));
+        speak(message);
+      }
+    }
+  });
+}
+
+// OVERLAY ANDROID
+
+async function aktifkanOverlay(){
+  if(!window.Capacitor?.isNativePlatform?.()){
+    alert("Fitur overlay hanya tersedia di APK Android.");return;
+  }
+  try{
+    await window.Capacitor.Plugins.FloatingOverlay.show();
+    log("Overlay diaktifkan.");
+  }catch(e){alert("Overlay gagal: "+(e.message||e));}
+}
+async function hentikanOverlay(){
+  try{
+    if(window.Capacitor?.isNativePlatform?.()){
+      await window.Capacitor.Plugins.FloatingOverlay.hide();
+      log("Overlay dimatikan.");
+    }
+  }catch(e){alert("Overlay gagal dimatikan: "+(e.message||e));}
+}
+
+// PENGATURAN
+
+function saveSettings(show=true){
+  const ids=["username","joinEnabled","joinText","chatEnabled","chatName",
+    "giftEnabled","giftText","language","voiceSelect","speed","volume"];
+  const data={};
+  ids.forEach(id=>{
+    data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
+  });
   try{
     localStorage.setItem("unyilSettings",JSON.stringify(data));
     if(show)alert("Pengaturan disimpan.");
-  }catch(e){
-    console.error(e);
-    if(show)alert("Gagal menyimpan pengaturan.");
-  }
+  }catch(e){console.error(e);if(show)alert("Gagal menyimpan.");}
 }
-
 function loadSettings(){
-
   try{
     const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
-
     Object.keys(data).forEach(id=>{
       if($(id)){
-        if($(id).type==="checkbox"){
-          $(id).checked=data[id];
-        }else{
-          $(id).value=data[id];
-        }
+        if($(id).type==="checkbox")$(id).checked=data[id];
+        else $(id).value=data[id];
       }
     });
-
-  }catch(e){
-    console.error(e);
-  }
+  }catch(e){console.error(e);}
 }
 
 loadSettings();
-
 $("voiceStatus").textContent=
   window.Capacitor?.isNativePlatform?.()
   ?"Mode Android: mesin suara siap diperiksa."
   :"Mode browser: menggunakan suara perangkat.";
 
 $("chatEnabled").addEventListener("change",()=>{
-  $("chatStatus").textContent=
-    "Pembaca komentar: "+$("chatEnabled").checked;
+  $("chatStatus").textContent="Pembaca komentar: "+$("chatEnabled").checked;
   saveSettings(false);
 });
 
+// PERIKSA TOKEN TERSIMPAN
+
+const tokenTersimpan=localStorage.getItem("unyil_activation_token")||"";
+if(tokenTersimpan){
+  $("activationStatus").textContent="Memeriksa aktivasi tersimpan...";
+  mulaiAplikasi(tokenTersimpan);
+}else{
+  $("activation").classList.remove("hidden");
+  $("appUtama").classList.add("hidden");
+}
 </script>
 </body>
 </html>
