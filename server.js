@@ -10,10 +10,8 @@ import {
 
 const app = express();
 const httpServer = http.createServer(app);
-
 const PORT = process.env.PORT || 3000;
 
-// PENGATURAN AKTIVASI
 const ACTIVATION_CODE = process.env.ACTIVATION_CODE;
 const ACTIVATION_SECRET = process.env.ACTIVATION_SECRET;
 
@@ -21,7 +19,7 @@ if (!ACTIVATION_CODE || !ACTIVATION_SECRET) {
   throw new Error("ACTIVATION_CODE dan ACTIVATION_SECRET wajib diisi");
 }
 
-app.use(express.json());
+app.use(express.json({ limit: "10kb" }));
 app.use(express.static("public"));
 
 app.get("/", (_req, res) => {
@@ -32,11 +30,13 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok", app: "UNYIL ASISTEN" });
 });
 
-// MEMBUAT TOKEN AKTIVASI PERMANEN
+// TOKEN AKTIVASI BERLAKU 30 HARI
 function buatToken() {
-  const payload = Buffer.from(
-    JSON.stringify({ app: "UNYIL-ASISTEN", version: 1 })
-  ).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    app: "UNYIL-ASISTEN",
+    version: 1,
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+  })).toString("base64url");
 
   const signature = crypto
     .createHmac("sha256", ACTIVATION_SECRET)
@@ -46,7 +46,7 @@ function buatToken() {
   return payload + "." + signature;
 }
 
-// MEMERIKSA TOKEN
+// VALIDASI TOKEN
 function tokenValid(token) {
   if (typeof token !== "string") return false;
 
@@ -71,16 +71,17 @@ function tokenValid(token) {
   if (
     received.length !== expected.length ||
     !crypto.timingSafeEqual(received, expected)
-  ) {
-    return false;
-  }
+  ) return false;
 
   try {
     const data = JSON.parse(
       Buffer.from(payload, "base64url").toString()
     );
 
-    return data.app === "UNYIL-ASISTEN" && data.version === 1;
+    return data.app === "UNYIL-ASISTEN" &&
+      data.version === 1 &&
+      Number.isFinite(data.exp) &&
+      data.exp > Date.now();
   } catch {
     return false;
   }
@@ -92,14 +93,15 @@ const attempts = new Map();
 app.post("/api/activate", (req, res) => {
   const ip = req.ip || "unknown";
   const now = Date.now();
-  const record = attempts.get(ip) || { count: 0, time: now };
 
-  if (now - record.time > 10 * 60 * 1000) {
-    record.count = 0;
-    record.time = now;
+  let record = attempts.get(ip);
+
+  if (!record || now - record.time > 10 * 60 * 1000) {
+    record = { count: 0, time: now };
   }
 
   if (record.count >= 10) {
+    attempts.set(ip, record);
     return res.status(429).json({
       success: false,
       message: "Terlalu banyak percobaan. Coba lagi nanti."
@@ -110,12 +112,10 @@ app.post("/api/activate", (req, res) => {
   attempts.set(ip, record);
 
   const code = String(req.body?.code || "").trim();
-
   const input = Buffer.from(code);
   const correct = Buffer.from(ACTIVATION_CODE);
 
-  const benar =
-    input.length === correct.length &&
+  const benar = input.length === correct.length &&
     crypto.timingSafeEqual(input, correct);
 
   if (!benar) {
@@ -128,11 +128,11 @@ app.post("/api/activate", (req, res) => {
   return res.json({
     success: true,
     token: buatToken(),
-    message: "Aktivasi berhasil. UNYIL ASISTEN aktif selamanya."
+    message: "Aktivasi UNYIL ASISTEN berhasil."
   });
 });
 
-// SOCKET.IO HANYA UNTUK PENGGUNA AKTIF
+// SOCKET.IO
 const io = new Server(httpServer, {
   cors: {
     origin: "*",
@@ -143,6 +143,7 @@ const io = new Server(httpServer, {
   pingTimeout: 20000
 });
 
+// WAJIB TOKEN VALID
 io.use((socket, next) => {
   const token = socket.handshake.auth?.token;
 
@@ -153,7 +154,7 @@ io.use((socket, next) => {
   next();
 });
 
-// MEMBACA ISI KOMENTAR
+// MEMBACA KOMENTAR
 function ambilKomentar(event) {
   const kemungkinan = [
     event?.comment,
@@ -176,6 +177,7 @@ function ambilKomentar(event) {
   return "";
 }
 
+// KONEKSI PENGGUNA
 io.on("connection", (socket) => {
   let liveConnection = null;
   let isConnecting = false;
@@ -198,7 +200,6 @@ io.on("connection", (socket) => {
     isConnecting = false;
   }
 
-  // HUBUNGKAN TIKTOK LIVE
   socket.on("connect-live", async (data) => {
     const username = String(data?.handle || "")
       .trim()
