@@ -25,7 +25,6 @@ label{display:block;margin-top:12px;color:#dce8f5}
 </head>
 <body>
 <main>
-
 <img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png" class="logo" alt="Logo">
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
@@ -69,10 +68,8 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <option value="id-ID">Bahasa Indonesia</option>
 <option value="en-US">English</option>
 </select>
-<label>Pilihan suara</label>
-<select id="voiceSelect">
-<option value="">Otomatis dari Android</option>
-</select>
+<label>Pilihan suara (untuk browser)</label>
+<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
 <label>Volume</label>
@@ -92,12 +89,13 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <div id="log">Belum ada aktivitas.</div>
 <button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
 </div>
-
 </main>
 
 <script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
+<script src="./tts-bridge.js"></script>
 <script>
-const socket=io("https://tiktok-live-assistant-production-ba932767.up.railway.app");
+const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
+const socket=io(SERVER);
 const $=id=>document.getElementById(id);
 let queue=[];
 let speaking=false;
@@ -112,7 +110,7 @@ function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
 
 async function speak(message){
 if(!message)return;
-queue.push(message);
+queue.push(String(message));
 playQueue();
 }
 
@@ -121,16 +119,15 @@ if(speaking||!queue.length)return;
 speaking=true;
 const message=queue.shift();
 try{
-const cap=window.Capacitor;
-if(cap && cap.isNativePlatform && cap.isNativePlatform()){
-const plugin=cap.registerPlugin("TextToSpeech");
-await plugin.speak({
-text:String(message),
+const native=window.Capacitor?.isNativePlatform?.() && window.UnyilTTS;
+if(native){
+await window.UnyilTTS.speak({
+text:message,
 lang:$("language").value,
 rate:Number($("speed").value),
 volume:Number($("volume").value),
 pitch:1,
-category:"ambient"
+queueStrategy:1
 });
 }else if("speechSynthesis" in window){
 await new Promise(resolve=>{
@@ -149,21 +146,21 @@ $("voiceStatus").textContent="Mesin suara tidak tersedia.";
 }
 }catch(e){
 console.error(e);
-$("voiceStatus").textContent="Gagal memutar suara: "+e.message;
+$("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
 }
 speaking=false;
 setTimeout(playQueue,150);
 }
 
-function stopSpeech(){
+async function stopSpeech(){
 queue=[];
 if("speechSynthesis" in window)speechSynthesis.cancel();
-speaking=false;
 try{
-if(window.Capacitor?.isNativePlatform?.()){
-window.Capacitor.registerPlugin("TextToSpeech").stop();
+if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
+await window.UnyilTTS.stop();
 }
-}catch(e){}
+}catch(e){console.error(e);}
+speaking=false;
 log("Suara dihentikan");
 }
 
@@ -220,8 +217,7 @@ if(Date.now()-(lastEvents[key]||0)<60000)return;
 lastEvents[key]=Date.now();
 log("👋 ORANG MASUK: "+name);
 if($("joinEnabled").checked)speak($("joinText").value.replaceAll("{nama}",name));
-}
-else if(type==="comment"||type==="chat"){
+}else if(type==="comment"||type==="chat"){
 const comment=event.comment||event.text||event.message||"";
 if(!comment)return;
 const key="comment:"+name+":"+comment;
@@ -229,8 +225,7 @@ if(Date.now()-(lastEvents[key]||0)<3000)return;
 lastEvents[key]=Date.now();
 log("💬 "+name+": "+comment);
 if($("chatEnabled").checked)speak($("chatName").checked?name+" berkomentar: "+comment:comment);
-}
-else if(type==="gift"){
+}else if(type==="gift"){
 const gift=event.giftName||event.gift||"gift";
 const count=Number(event.repeatCount||event.count||1);
 log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
@@ -259,6 +254,10 @@ else $(id).value=data[id];
 }catch(e){}
 }
 loadSettings();
+
+$("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
+?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
+:"Mode browser: menggunakan suara perangkat.";
 </script>
 </body>
 </html>
