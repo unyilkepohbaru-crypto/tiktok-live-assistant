@@ -1,4 +1,54 @@
 
+name: Build Unyil Asisten APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Dependencies
+        run: |
+          npm install
+          npm install @capacitor/core@^8 @capacitor/android@^8
+          npm install @capacitor-community/text-to-speech@8.0.2
+          npm install --save-dev @capacitor/cli@^8 esbuild
+
+      - name: Prepare Web App
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          mkdir -p www/public
+          cp -r public/. www/public/
+          npx esbuild mobile-tts.js --bundle --format=iife --outfile=www/tts-bridge.js
+          npx esbuild mobile-overlay.js --bundle --format=iife --outfile=www/mobile-overlay.js
+
+      - name: Create Android Project
+        run: npx cap add android
+
+      - name: Copy Java Files
+        run: |
+          mkdir -p android/app/src/main/java/com/unyil/asisten
+          cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
+          cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
+          cp MainActivity.java android/app/src/main/java/com/unyil/asisten/
+
       - name: Configure Android Manifest
         run: |
           python3 - <<'PY'
@@ -30,3 +80,18 @@
           s = s.replace("</application>", service + "\n</application>", 1)
           p.write_text(s)
           PY
+
+      - name: Sync Android
+        run: npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unyil-Asisten-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
