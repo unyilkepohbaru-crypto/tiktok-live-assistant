@@ -28,25 +28,19 @@ jobs:
           npm install
           npm install @capacitor/core@^8 @capacitor/android@^8
           npm install @capacitor-community/text-to-speech@8.0.2
-          npm install --save-dev @capacitor/cli@^8 @capacitor/assets
+          npm install --save-dev @capacitor/cli@^8 esbuild
 
-      - name: Prepare Web Directory
+      - name: Prepare App
         run: |
           mkdir -p www
-          echo '<!DOCTYPE html><html><body>Unyil Asisten</body></html>' > www/index.html
+          cp index.html www/index.html
+          npx esbuild mobile-tts.js --bundle --format=iife --outfile=www/tts-bridge.js
 
       - name: Add Android
         run: npx cap add android
 
-      - name: Sync Plugins
+      - name: Sync Android
         run: npx cap sync android
-
-      - name: Prepare Logo
-        run: |
-          test -f public/logo.png
-          mkdir -p assets
-          cp public/logo.png assets/logo.png
-          npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
 
       - name: Build APK
         run: |
