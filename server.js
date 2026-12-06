@@ -29,11 +29,13 @@ app.get("/", (_req, res) => {
 });
 
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", app: "UNYIL ASISTEN" });
+  res.json({
+    status: "ok",
+    app: "UNYIL ASISTEN"
+  });
 });
 
-// AMBIL TEKS KOMENTAR DARI EVENT
-
+// MEMBACA ISI KOMENTAR
 function ambilKomentar(event) {
   const kemungkinan = [
     event?.comment,
@@ -57,7 +59,6 @@ function ambilKomentar(event) {
 }
 
 io.on("connection", (socket) => {
-
   let liveConnection = null;
   let isConnecting = false;
   const greetedUsers = new Map();
@@ -79,8 +80,8 @@ io.on("connection", (socket) => {
     isConnecting = false;
   }
 
+  // HUBUNGKAN TIKTOK LIVE
   socket.on("connect-live", async (data) => {
-
     const username = String(data?.handle || "")
       .trim()
       .replace(/^@/, "");
@@ -105,24 +106,17 @@ io.on("connection", (socket) => {
     const connection = new TikTokLiveConnection(username, {
       processInitialData: false,
       fetchRoomInfoOnConnect: true,
-      enableExtendedGiftInfo: true
+      enableExtendedGiftInfo: false
     });
 
     liveConnection = connection;
 
     // ORANG MASUK
-
     connection.on(WebcastEvent.MEMBER, (event) => {
-
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-
-      const name =
-        user.nickname ||
-        user.uniqueId ||
-        "Teman";
-
+      const name = user.nickname || user.uniqueId || "Teman";
       const userId = user.uniqueId || name;
       const now = Date.now();
 
@@ -140,28 +134,20 @@ io.on("connection", (socket) => {
       });
     });
 
-    // KOMENTAR TIKTOK
-
+    // KOMENTAR MASUK
     connection.on(WebcastEvent.CHAT, (event) => {
-
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-
-      const name =
-        user.nickname ||
-        user.uniqueId ||
-        "Teman";
-
+      const name = user.nickname || user.uniqueId || "Teman";
       const comment = ambilKomentar(event);
 
-      console.log("EVENT KOMENTAR TIKTOK:", JSON.stringify(event));
-
+      console.log("EVENT KOMENTAR:", JSON.stringify(event));
       console.log("NAMA:", name);
       console.log("ISI KOMENTAR:", comment);
 
       if (!comment) {
-        console.log("PERINGATAN: Isi komentar kosong.");
+        console.log("Komentar diterima tetapi teks tidak ditemukan.");
         return;
       }
 
@@ -174,13 +160,11 @@ io.on("connection", (socket) => {
         at: Date.now()
       });
 
-      console.log("Komentar berhasil dikirim ke aplikasi:", comment);
+      console.log("Komentar dikirim:", comment);
     });
 
-    // GIFT
-
+    // GIFT MASUK
     connection.on(WebcastEvent.GIFT, (event) => {
-
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
@@ -202,9 +186,7 @@ io.on("connection", (socket) => {
     });
 
     // ERROR TIKTOK
-
     connection.on("error", (error) => {
-
       if (liveConnection !== connection) return;
 
       console.log("TikTok error:", error);
@@ -215,10 +197,8 @@ io.on("connection", (socket) => {
       );
     });
 
-    // HUBUNGKAN LIVE
-
+    // PROSES KONEKSI
     try {
-
       await connection.connect();
 
       if (liveConnection !== connection) return;
@@ -227,8 +207,9 @@ io.on("connection", (socket) => {
 
       sendStatus("Berhasil terhubung ke @" + username);
 
-    } catch (error) {
+      console.log("Berhasil terhubung ke @" + username);
 
+    } catch (error) {
       if (liveConnection !== connection) return;
 
       console.log("Koneksi gagal:", error);
@@ -242,17 +223,15 @@ io.on("connection", (socket) => {
     }
   });
 
+  // PUTUSKAN LIVE
   socket.on("disconnect-live", () => {
-
     stopLive();
-
     sendStatus("TikTok LIVE diputuskan");
   });
 
+  // SOCKET TERPUTUS
   socket.on("disconnect", () => {
-
     stopLive();
-
     console.log("Pengguna terputus:", socket.id);
   });
 });
