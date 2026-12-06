@@ -1,25 +1,27 @@
 
-const Overlay = {
+import { registerPlugin, Capacitor } from '@capacitor/core';
+
+const FloatingOverlay = registerPlugin('FloatingOverlay');
+
+window.UnyilOverlay = {
   async aktifkan() {
-    if (!window.Capacitor?.isNativePlatform?.()) {
-      alert("Fitur hanya tersedia di APK Android.");
+    if (!Capacitor.isNativePlatform()) {
+      alert('Fitur hanya tersedia di APK Android.');
       return;
     }
 
     try {
-      await window.Capacitor.Plugins.FloatingOverlay.show();
+      await FloatingOverlay.show();
     } catch (e) {
-      alert("Overlay gagal: " + e.message);
+      alert('Overlay gagal: ' + e.message);
     }
   },
 
   async hentikan() {
     try {
-      await window.Capacitor.Plugins.FloatingOverlay.hide();
+      await FloatingOverlay.hide();
     } catch (e) {
-      console.error(e);
+      alert('Gagal menghentikan overlay: ' + e.message);
     }
   }
 };
-
-window.UnyilOverlay = Overlay;
