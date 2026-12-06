@@ -6,8 +6,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
-import android.graphics.BitmapFactory;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.view.Gravity;
@@ -25,7 +26,6 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-
         buatNotifikasi();
         tampilkanBubble();
     }
@@ -46,14 +46,29 @@ public class FloatingService extends Service {
             manager.createNotificationChannel(channel);
         }
 
-        Notification notification =
-            new Notification.Builder(this, channelId)
-                .setContentTitle("Unyil Asisten aktif")
-                .setContentText("Gelembung mengambang sedang berjalan")
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .build();
+        Notification.Builder builder;
 
-        startForeground(1, notification);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder = new Notification.Builder(this, channelId);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+
+        Notification notification = builder
+            .setContentTitle("Unyil Asisten aktif")
+            .setContentText("Gelembung mengambang sedang berjalan")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .build();
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                1,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
+        } else {
+            startForeground(1, notification);
+        }
     }
 
     private void tampilkanBubble() {
@@ -62,7 +77,13 @@ public class FloatingService extends Service {
         bubble = new ImageView(this);
         bubble.setImageResource(getApplicationInfo().icon);
         bubble.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bubble.setBackgroundColor(0xFF202A44);
+
+        GradientDrawable bentuk = new GradientDrawable();
+        bentuk.setShape(GradientDrawable.OVAL);
+        bentuk.setColor(0xFF202A44);
+
+        bubble.setBackground(bentuk);
+        bubble.setClipToOutline(true);
 
         int jenis = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -94,6 +115,15 @@ public class FloatingService extends Service {
                         awalSentuhY = event.getRawY();
                         return true;
 
+                    case MotionEvent.ACTION_MOVE:
+                        params.x = awalX +
+                            (int)(event.getRawX() - awalSentuhX);
+                        params.y = awalY +
+                            (int)(event.getRawY() - awalSentuhY);
+
+                        windowManager.updateViewLayout(bubble, params);
+                        return true;
+
                     case MotionEvent.ACTION_UP:
                         float dx = event.getRawX() - awalSentuhX;
                         float dy = event.getRawY() - awalSentuhY;
@@ -108,14 +138,8 @@ public class FloatingService extends Service {
                             }
                         }
                         return true;
-
-                    case MotionEvent.ACTION_MOVE:
-                        params.x = awalX + (int)(event.getRawX() - awalSentuhX);
-                        params.y = awalY + (int)(event.getRawY() - awalSentuhY);
-                        windowManager.updateViewLayout(bubble, params);
-                        return true;
                 }
-                return false;
+                return true;
             }
         });
 
@@ -124,12 +148,12 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
-
         if (bubble != null && windowManager != null) {
             windowManager.removeView(bubble);
             bubble = null;
         }
+
+        super.onDestroy();
     }
 
     @Override
