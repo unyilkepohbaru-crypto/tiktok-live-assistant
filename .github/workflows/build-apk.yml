@@ -1,3 +1,4 @@
+
 name: Build Unyil Asisten APK
 
 on:
@@ -14,7 +15,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -42,18 +43,14 @@ jobs:
       - name: Add Android
         run: npx cap add android
 
-      - name: Sync Android Plugins
+      - name: Sync Android
         run: npx cap sync android
 
       - name: Fix Android Permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-
-          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
-
-          grep -q 'android.permission.ACCESS_NETWORK_STATE' "$MANIFEST" || \
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' "$MANIFEST"
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          grep -q 'android.permission.ACCESS_NETWORK_STATE' "$MANIFEST" || sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' "$MANIFEST"
 
       - name: Prepare Logo
         run: |
@@ -69,7 +66,6 @@ jobs:
       - name: Fix Kotlin Version
         run: |
           cat >> android/build.gradle <<'EOF'
-
           subprojects {
               configurations.configureEach {
                   resolutionStrategy.eachDependency {
@@ -92,4 +88,3 @@ jobs:
         with:
           name: Unyil-Asisten-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
