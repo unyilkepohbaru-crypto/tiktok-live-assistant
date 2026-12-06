@@ -23,59 +23,30 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Capacitor and Voice Plugin
+      - name: Install Dependencies
         run: |
           npm install
           npm install @capacitor/core@^8 @capacitor/android@^8
           npm install @capacitor-community/text-to-speech@8.0.2
-          npm install --save-dev @capacitor/cli@^8
+          npm install --save-dev @capacitor/cli@^8 @capacitor/assets
 
       - name: Prepare Web Directory
         run: |
           mkdir -p www
-          echo '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>Unyil Asisten</body></html>' > www/index.html
-
-      - name: Check Capacitor Config
-        run: |
-          test -f capacitor.config.json
-          cat capacitor.config.json
+          echo '<!DOCTYPE html><html><body>Unyil Asisten</body></html>' > www/index.html
 
       - name: Add Android
         run: npx cap add android
 
-      - name: Sync Android
+      - name: Sync Plugins
         run: npx cap sync android
-
-      - name: Fix Android Permissions
-        run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'android.permission.INTERNET' "$MANIFEST" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
-          grep -q 'android.permission.ACCESS_NETWORK_STATE' "$MANIFEST" || sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' "$MANIFEST"
 
       - name: Prepare Logo
         run: |
           test -f public/logo.png
           mkdir -p assets
           cp public/logo.png assets/logo.png
-
-      - name: Generate App Icon
-        run: |
-          npm install --save-dev @capacitor/assets
           npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
-
-      - name: Fix Kotlin Version
-        run: |
-          cat >> android/build.gradle <<'EOF'
-          subprojects {
-              configurations.configureEach {
-                  resolutionStrategy.eachDependency {
-                      if (requested.group == "org.jetbrains.kotlin") {
-                          useVersion("1.8.22")
-                      }
-                  }
-              }
-          }
-          EOF
 
       - name: Build APK
         run: |
