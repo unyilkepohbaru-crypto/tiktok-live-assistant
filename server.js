@@ -1,6 +1,7 @@
 
 import express from "express";
 import http from "http";
+import crypto from "crypto";
 import { Server } from "socket.io";
 import {
   TikTokLiveConnection,
@@ -10,6 +11,128 @@ import {
 const app = express();
 const httpServer = http.createServer(app);
 
+const PORT = process.env.PORT || 3000;
+
+// PENGATURAN AKTIVASI
+const ACTIVATION_CODE = process.env.ACTIVATION_CODE;
+const ACTIVATION_SECRET = process.env.ACTIVATION_SECRET;
+
+if (!ACTIVATION_CODE || !ACTIVATION_SECRET) {
+  throw new Error("ACTIVATION_CODE dan ACTIVATION_SECRET wajib diisi");
+}
+
+app.use(express.json());
+app.use(express.static("public"));
+
+app.get("/", (_req, res) => {
+  res.sendFile(process.cwd() + "/public/index.html");
+});
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok", app: "UNYIL ASISTEN" });
+});
+
+// MEMBUAT TOKEN AKTIVASI PERMANEN
+function buatToken() {
+  const payload = Buffer.from(
+    JSON.stringify({ app: "UNYIL-ASISTEN", version: 1 })
+  ).toString("base64url");
+
+  const signature = crypto
+    .createHmac("sha256", ACTIVATION_SECRET)
+    .update(payload)
+    .digest("base64url");
+
+  return payload + "." + signature;
+}
+
+// MEMERIKSA TOKEN
+function tokenValid(token) {
+  if (typeof token !== "string") return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+
+  const [payload, signature] = parts;
+
+  const expected = crypto
+    .createHmac("sha256", ACTIVATION_SECRET)
+    .update(payload)
+    .digest();
+
+  let received;
+
+  try {
+    received = Buffer.from(signature, "base64url");
+  } catch {
+    return false;
+  }
+
+  if (
+    received.length !== expected.length ||
+    !crypto.timingSafeEqual(received, expected)
+  ) {
+    return false;
+  }
+
+  try {
+    const data = JSON.parse(
+      Buffer.from(payload, "base64url").toString()
+    );
+
+    return data.app === "UNYIL-ASISTEN" && data.version === 1;
+  } catch {
+    return false;
+  }
+}
+
+// PEMERIKSAAN KODE AKTIVASI
+const attempts = new Map();
+
+app.post("/api/activate", (req, res) => {
+  const ip = req.ip || "unknown";
+  const now = Date.now();
+  const record = attempts.get(ip) || { count: 0, time: now };
+
+  if (now - record.time > 10 * 60 * 1000) {
+    record.count = 0;
+    record.time = now;
+  }
+
+  if (record.count >= 10) {
+    return res.status(429).json({
+      success: false,
+      message: "Terlalu banyak percobaan. Coba lagi nanti."
+    });
+  }
+
+  record.count++;
+  attempts.set(ip, record);
+
+  const code = String(req.body?.code || "").trim();
+
+  const input = Buffer.from(code);
+  const correct = Buffer.from(ACTIVATION_CODE);
+
+  const benar =
+    input.length === correct.length &&
+    crypto.timingSafeEqual(input, correct);
+
+  if (!benar) {
+    return res.status(401).json({
+      success: false,
+      message: "Kode aktivasi salah!"
+    });
+  }
+
+  return res.json({
+    success: true,
+    token: buatToken(),
+    message: "Aktivasi berhasil. UNYIL ASISTEN aktif selamanya."
+  });
+});
+
+// SOCKET.IO HANYA UNTUK PENGGUNA AKTIF
 const io = new Server(httpServer, {
   cors: {
     origin: "*",
@@ -20,19 +143,14 @@ const io = new Server(httpServer, {
   pingTimeout: 20000
 });
 
-const PORT = process.env.PORT || 3000;
+io.use((socket, next) => {
+  const token = socket.handshake.auth?.token;
 
-app.use(express.static("public"));
+  if (!tokenValid(token)) {
+    return next(new Error("AKTIVASI_DIBUTUHKAN"));
+  }
 
-app.get("/", (_req, res) => {
-  res.sendFile(process.cwd() + "/public/index.html");
-});
-
-app.get("/health", (_req, res) => {
-  res.json({
-    status: "ok",
-    app: "UNYIL ASISTEN"
-  });
+  next();
 });
 
 // MEMBACA ISI KOMENTAR
@@ -98,7 +216,6 @@ io.on("connection", (socket) => {
 
     stopLive();
     greetedUsers.clear();
-
     isConnecting = true;
 
     sendStatus("Menghubungkan ke TikTok @" + username + "...");
@@ -111,7 +228,6 @@ io.on("connection", (socket) => {
 
     liveConnection = connection;
 
-    // ORANG MASUK
     connection.on(WebcastEvent.MEMBER, (event) => {
       if (liveConnection !== connection) return;
 
@@ -120,9 +236,7 @@ io.on("connection", (socket) => {
       const userId = user.uniqueId || name;
       const now = Date.now();
 
-      if (now - (greetedUsers.get(userId) || 0) < 60000) {
-        return;
-      }
+      if (now - (greetedUsers.get(userId) || 0) < 60000) return;
 
       greetedUsers.set(userId, now);
 
@@ -134,7 +248,6 @@ io.on("connection", (socket) => {
       });
     });
 
-    // KOMENTAR MASUK
     connection.on(WebcastEvent.CHAT, (event) => {
       if (liveConnection !== connection) return;
 
@@ -146,10 +259,7 @@ io.on("connection", (socket) => {
       console.log("NAMA:", name);
       console.log("ISI KOMENTAR:", comment);
 
-      if (!comment) {
-        console.log("Komentar diterima tetapi teks tidak ditemukan.");
-        return;
-      }
+      if (!comment) return;
 
       socket.emit("live-event", {
         type: "comment",
@@ -163,7 +273,6 @@ io.on("connection", (socket) => {
       console.log("Komentar dikirim:", comment);
     });
 
-    // GIFT MASUK
     connection.on(WebcastEvent.GIFT, (event) => {
       if (liveConnection !== connection) return;
 
@@ -185,7 +294,6 @@ io.on("connection", (socket) => {
       });
     });
 
-    // ERROR TIKTOK
     connection.on("error", (error) => {
       if (liveConnection !== connection) return;
 
@@ -197,14 +305,12 @@ io.on("connection", (socket) => {
       );
     });
 
-    // PROSES KONEKSI
     try {
       await connection.connect();
 
       if (liveConnection !== connection) return;
 
       isConnecting = false;
-
       sendStatus("Berhasil terhubung ke @" + username);
 
       console.log("Berhasil terhubung ke @" + username);
@@ -213,7 +319,6 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       console.log("Koneksi gagal:", error);
-
       stopLive();
 
       sendStatus(
@@ -223,13 +328,11 @@ io.on("connection", (socket) => {
     }
   });
 
-  // PUTUSKAN LIVE
   socket.on("disconnect-live", () => {
     stopLive();
     sendStatus("TikTok LIVE diputuskan");
   });
 
-  // SOCKET TERPUTUS
   socket.on("disconnect", () => {
     stopLive();
     console.log("Pengguna terputus:", socket.id);
