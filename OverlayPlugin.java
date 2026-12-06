@@ -3,6 +3,7 @@ package com.unyil.asisten;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 
 import com.getcapacitor.Plugin;
@@ -21,19 +22,33 @@ public class OverlayPlugin extends Plugin {
                 Uri.parse("package:" + getContext().getPackageName())
             );
             getActivity().startActivity(intent);
-            call.reject("Izinkan tampil di atas aplikasi lain, lalu coba lagi.");
+            call.reject("Izinkan tampil di atas aplikasi lain, lalu tekan aktifkan lagi.");
             return;
         }
 
-        Intent service = new Intent(getContext(), FloatingService.class);
-        getContext().startForegroundService(service);
-        call.resolve();
+        try {
+            Intent service = new Intent(getContext(), FloatingService.class);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getContext().startForegroundService(service);
+            } else {
+                getContext().startService(service);
+            }
+
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Gagal menjalankan overlay: " + e.getMessage());
+        }
     }
 
     @PluginMethod
     public void hide(PluginCall call) {
-        Intent service = new Intent(getContext(), FloatingService.class);
-        getContext().stopService(service);
-        call.resolve();
+        try {
+            Intent service = new Intent(getContext(), FloatingService.class);
+            getContext().stopService(service);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Gagal menghentikan overlay: " + e.getMessage());
+        }
     }
 }
