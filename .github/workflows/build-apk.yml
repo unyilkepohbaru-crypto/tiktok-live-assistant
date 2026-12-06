@@ -34,6 +34,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp -r public www/public
           npx esbuild mobile-tts.js --bundle --format=iife --outfile=www/tts-bridge.js
 
       - name: Add Android
