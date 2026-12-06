@@ -9,7 +9,16 @@ import {
 
 const app = express();
 const httpServer = http.createServer(app);
-const io = new Server(httpServer);
+
+const io = new Server(httpServer, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"]
+  },
+  transports: ["polling", "websocket"],
+  pingInterval: 25000,
+  pingTimeout: 20000
+});
 
 const PORT = process.env.PORT || 3000;
 
@@ -25,7 +34,6 @@ app.get("/health", (_req, res) => {
 
 io.on("connection", (socket) => {
   let liveConnection = null;
-  let activeHandle = "";
   let isConnecting = false;
   const greetedUsers = new Map();
 
@@ -43,14 +51,13 @@ io.on("connection", (socket) => {
     }
 
     liveConnection = null;
-    activeHandle = "";
     isConnecting = false;
   }
 
   socket.on("connect-live", async (data) => {
     const username = String(data?.handle || "")
       .trim()
-      .replace("@", "");
+      .replace(/^@/, "");
 
     if (!username) {
       sendStatus("Masukkan username TikTok terlebih dahulu");
@@ -66,8 +73,6 @@ io.on("connection", (socket) => {
     greetedUsers.clear();
 
     isConnecting = true;
-    activeHandle = username;
-
     sendStatus("Menghubungkan ke TikTok @" + username + "...");
 
     const connection = new TikTokLiveConnection(username, {
@@ -82,17 +87,11 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-      const name =
-        user.nickname ||
-        user.uniqueId ||
-        "Teman";
-
+      const name = user.nickname || user.uniqueId || "Teman";
       const userId = user.uniqueId || name;
       const now = Date.now();
 
-      if (now - (greetedUsers.get(userId) || 0) < 60000) {
-        return;
-      }
+      if (now - (greetedUsers.get(userId) || 0) < 60000) return;
 
       greetedUsers.set(userId, now);
 
@@ -108,15 +107,11 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-      const name =
-        user.nickname ||
-        user.uniqueId ||
-        "Teman";
 
       socket.emit("live-event", {
         type: "comment",
-        name,
-        username: user.uniqueId || name,
+        name: user.nickname || user.uniqueId || "Teman",
+        username: user.uniqueId || "Teman",
         comment: event.comment || "",
         at: Date.now()
       });
@@ -127,27 +122,12 @@ io.on("connection", (socket) => {
 
       const user = event.user || {};
 
-      const name =
-        user.nickname ||
-        user.uniqueId ||
-        "Teman";
-
-      const giftName =
-        event.giftDetails?.giftName ||
-        event.giftName ||
-        "Gift";
-
-      const repeatCount =
-        event.repeatCount ||
-        event.giftCount ||
-        1;
-
       socket.emit("live-event", {
         type: "gift",
-        name,
-        username: user.uniqueId || name,
-        giftName,
-        repeatCount,
+        name: user.nickname || user.uniqueId || "Teman",
+        username: user.uniqueId || "Teman",
+        giftName: event.giftDetails?.giftName || event.giftName || "Gift",
+        repeatCount: event.repeatCount || event.giftCount || 1,
         at: Date.now()
       });
     });
@@ -171,7 +151,6 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       console.log("Koneksi gagal:", error);
-
       stopLive();
 
       sendStatus(
