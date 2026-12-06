@@ -30,7 +30,7 @@ jobs:
           npm install @capacitor-community/text-to-speech@8.0.2
           npm install --save-dev @capacitor/cli@^8 esbuild
 
-      - name: Prepare App
+      - name: Prepare Web App
         run: |
           mkdir -p www
           cp index.html www/index.html
@@ -38,16 +38,41 @@ jobs:
           npx esbuild mobile-tts.js --bundle --format=iife --outfile=www/tts-bridge.js
           npx esbuild mobile-overlay.js --bundle --format=iife --outfile=www/mobile-overlay.js
 
-      - name: Add Android
+      - name: Create Android Project
         run: npx cap add android
 
-      - name: Sync Android
-        run: npx cap sync android
-
-      - name: Install Overlay Java Files
+      - name: Copy Overlay Files
         run: |
           mkdir -p android/app/src/main/java/com/unyil/asisten
           cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
+          cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
+          cp MainActivity.java android/app/src/main/java/com/unyil/asisten/
+
+      - name: Configure Android Manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace(
+              '<application',
+              '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n'
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+              '<application',
+              1
+          )
+          s = s.replace(
+              '</application>',
+              '<service android:name="com.unyil.asisten.FloatingService" '
+              'android:exported="false" />\n</application>',
+              1
+          )
+          p.write_text(s)
+          PY
+
+      - name: Sync Android
+        run: npx cap sync android
 
       - name: Build APK
         run: |
