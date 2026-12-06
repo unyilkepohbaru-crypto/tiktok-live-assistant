@@ -1,4 +1,3 @@
-
 {
   "appId": "com.unyil.asisten",
   "appName": "Unyil Asisten",
@@ -9,5 +8,9 @@
     "allowNavigation": [
       "tiktok-live-assistant-production-ba932767.up.railway.app"
     ]
+  },
+  "android": {
+    "allowMixedContent": false
   }
 }
+
