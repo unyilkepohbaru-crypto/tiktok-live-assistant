@@ -33,7 +33,7 @@ label{display:block;margin-top:12px;color:#dce8f5}
 
 <div class="panel">
 <h3>🔵 OVERLAY ANDROID</h3>
-<p class="small">Aktifkan gelembung UNYIL ASISTEN agar bisa tampil di atas aplikasi lain.</p>
+<p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
 <button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
 <button class="danger" onclick="hentikanOverlay()">HENTIKAN GELEMBUNG</button>
 <div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
@@ -62,6 +62,236 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <label><input type="checkbox" id="chatName" style="width:auto"> Sebut nama pengirim komentar</label>
 <button onclick="testComment()">TES SUARA KOMENTAR</button>
 </div>
+
+<div class="panel">
+<h3>🎁 Ucapan Pengirim Gift</h3>
+<label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
+<label>Kalimat ucapan gift</label>
+<textarea id="giftText" rows="3">Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!</textarea>
+<button class="secondary" onclick="testGift()">TES UCAPAN GIFT</button>
+</div>
+
+<div class="panel">
+<h3>🔊 Pengaturan Suara Android</h3>
+<label>Bahasa</label>
+<select id="language">
+<option value="id-ID">Bahasa Indonesia</option>
+<option value="en-US">English</option>
+</select>
+<label>Pilihan suara (untuk browser)</label>
+<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
+<label>Kecepatan suara</label>
+<input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
+<label>Volume</label>
+<input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+<button onclick="testVoice()">🔊 TES SUARA</button>
+<button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
+<div class="small" id="voiceStatus">Memeriksa mesin suara...</div>
+</div>
+
+<div class="panel">
+<h3>⚙️ Pengaturan</h3>
+<button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+</div>
+
+<div class="panel">
+<h3>📋 Aktivitas LIVE</h3>
+<div id="log">Belum ada aktivitas.</div>
+<button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
+</div>
+
 </main>
+
+<script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
+<script src="./tts-bridge.js"></script>
+<script src="./mobile-overlay.js"></script>
+
+<script>
+const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
+const socket=io(SERVER);
+const $=id=>document.getElementById(id);
+let queue=[];
+let speaking=false;
+let voices=[];
+
+async function aktifkanOverlay(){
+try{
+if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
+await window.UnyilOverlay.aktifkan();
+$("overlayStatus").textContent="Periksa izin tampil di atas aplikasi lain. Jika diminta, izinkan lalu coba lagi.";
+}catch(e){
+$("overlayStatus").textContent="Overlay gagal: "+e.message;
+}
+}
+
+async function hentikanOverlay(){
+try{
+if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
+await window.UnyilOverlay.hentikan();
+$("overlayStatus").textContent="Perintah menghentikan overlay dikirim.";
+}catch(e){
+$("overlayStatus").textContent="Gagal: "+e.message;
+}
+}
+
+function log(msg){
+const d=document.createElement("div");
+d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
+$("log").prepend(d);
+}
+function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
+
+async function speak(message){
+if(!message)return;
+queue.push(String(message));
+playQueue();
+}
+
+async function playQueue(){
+if(speaking||!queue.length)return;
+speaking=true;
+const message=queue.shift();
+try{
+const native=window.Capacitor?.isNativePlatform?.() && window.UnyilTTS;
+if(native){
+await window.UnyilTTS.speak({
+text:message,
+lang:$("language").value,
+rate:Number($("speed").value),
+volume:Number($("volume").value),
+pitch:1,
+queueStrategy:1
+});
+}else if("speechSynthesis" in window){
+await new Promise(resolve=>{
+const u=new SpeechSynthesisUtterance(message);
+u.lang=$("language").value;
+u.rate=Number($("speed").value);
+u.volume=Number($("volume").value);
+const v=voices.find(x=>x.name===$("voiceSelect").value);
+if(v)u.voice=v;
+u.onend=resolve;
+u.onerror=resolve;
+speechSynthesis.speak(u);
+});
+}else{
+$("voiceStatus").textContent="Mesin suara tidak tersedia.";
+}
+}catch(e){
+console.error(e);
+$("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
+}
+speaking=false;
+setTimeout(playQueue,150);
+}
+
+async function stopSpeech(){
+queue=[];
+if("speechSynthesis" in window)speechSynthesis.cancel();
+try{
+if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
+await window.UnyilTTS.stop();
+}
+}catch(e){console.error(e);}
+speaking=false;
+log("Suara dihentikan");
+}
+
+function loadVoices(){
+if(!("speechSynthesis" in window))return;
+voices=speechSynthesis.getVoices();
+$("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
+voices.forEach(v=>{
+const o=document.createElement("option");
+o.value=v.name;
+o.textContent=v.name+" ("+v.lang+")";
+$("voiceSelect").appendChild(o);
+});
+}
+if("speechSynthesis" in window){
+speechSynthesis.onvoiceschanged=loadVoices;
+loadVoices();
+}
+
+function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
+function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
+function testComment(){
+speak($("chatName").checked?"Budi berkomentar: Halo semuanya, apa kabar?":"Halo semuanya, apa kabar?");
+}
+function testGift(){
+speak($("giftText").value.replaceAll("{nama}","Teman").replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
+}
+
+function connectLive(){
+const handle=$("username").value.trim().replace("@","");
+if(!handle){alert("Masukkan username TikTok");return;}
+saveSettings(false);
+$("status").textContent="Menghubungkan...";
+socket.emit("connect-live",{handle});
+}
+function disconnectLive(){
+socket.emit("disconnect-live");
+$("status").textContent="Memutuskan koneksi...";
+}
+
+socket.on("connect",()=>$("status").textContent="Server terhubung");
+socket.on("disconnect",()=>$("status").textContent="Server terputus");
+socket.on("status",d=>$("status").textContent=d?.message||d?.state||"Status berubah");
+
+const lastEvents={};
+socket.on("live-event",event=>{
+if(!event)return;
+const name=event.name||event.username||"Teman";
+const type=String(event.type||"").toLowerCase();
+
+if(type==="join"){
+const key="join:"+name;
+if(Date.now()-(lastEvents[key]||0)<60000)return;
+lastEvents[key]=Date.now();
+log("👋 ORANG MASUK: "+name);
+if($("joinEnabled").checked)speak($("joinText").value.replaceAll("{nama}",name));
+}else if(type==="comment"||type==="chat"){
+const comment=event.comment||event.text||event.message||"";
+if(!comment)return;
+const key="comment:"+name+":"+comment;
+if(Date.now()-(lastEvents[key]||0)<3000)return;
+lastEvents[key]=Date.now();
+log("💬 "+name+": "+comment);
+if($("chatEnabled").checked)speak($("chatName").checked?name+" berkomentar: "+comment:comment);
+}else if(type==="gift"){
+const gift=event.giftName||event.gift||"gift";
+const count=Number(event.repeatCount||event.count||1);
+log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+if($("giftEnabled").checked){
+speak($("giftText").value.replaceAll("{nama}",name).replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count)));
+}
+}
+});
+
+function saveSettings(show=true){
+const ids=["username","joinEnabled","joinText","chatEnabled","chatName","giftEnabled","giftText","language","voiceSelect","speed","volume"];
+const data={};
+ids.forEach(id=>data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value);
+localStorage.setItem("unyilSettings",JSON.stringify(data));
+if(show)alert("Pengaturan disimpan.");
+}
+
+function loadSettings(){
+try{
+const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+Object.keys(data).forEach(id=>{
+if($(id)){
+if($(id).type==="checkbox")$(id).checked=data[id];
+else $(id).value=data[id];
+}
+});
+}catch(e){}
+}
+loadSettings();
+
+$("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
+?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
+:"Mode browser: menggunakan suara perangkat.";
+</script>
 </body>
 </html>
