@@ -1,0 +1,13 @@
+
+{
+  "appId": "com.unyil.asisten",
+  "appName": "Unyil Asisten",
+  "webDir": "www",
+  "server": {
+    "url": "https://tiktok-live-assistant-production-ba932767.up.railway.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "tiktok-live-assistant-production-ba932767.up.railway.app"
+    ]
+  }
+}
