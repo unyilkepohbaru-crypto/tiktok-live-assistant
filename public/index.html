@@ -6,161 +6,346 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNYIL ASISTEN</title>
 <link rel="icon" href="/logo.png">
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial,sans-serif}
+body{
+  margin:0;padding:18px;background:#101827;
+  color:white;font-family:Arial,sans-serif
+}
 main{max-width:650px;margin:auto}
-.panel{background:#1d293b;padding:16px;border-radius:14px;margin:14px 0}
-.logo{display:block;width:140px;height:140px;object-fit:contain;margin:5px auto}
+.panel{
+  background:#1d293b;padding:16px;
+  border-radius:14px;margin:14px 0
+}
+.logo{
+  display:block;width:140px;height:140px;
+  object-fit:contain;margin:5px auto
+}
 h1{text-align:center;color:#52d9ff;margin:5px}
 .sub{text-align:center;color:#b7c5d8;margin-bottom:20px}
-input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
-input,select,textarea{background:#fff;color:#111}
+input,select,textarea,button{
+  width:100%;padding:12px;margin:6px 0;
+  border:0;border-radius:8px;font-size:15px
+}
+input,select,textarea{background:white;color:#111}
 button{background:#08a9d6;color:white;font-weight:bold}
 button.secondary{background:#46556b}
 button.danger{background:#c74343}
 label{display:block;margin-top:12px;color:#dce8f5}
-.status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
-#log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
+.status{
+  padding:10px;background:#101827;
+  border-radius:8px;margin-top:10px
+}
+#log{
+  max-height:230px;overflow:auto;
+  font-size:14px;line-height:1.5
+}
 .small{font-size:12px;color:#aabbd0}
 </style>
 </head>
+
 <body>
 <main>
+
 <img src="/logo.png" class="logo" alt="Logo Unyil Asisten">
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
 
 <div class="panel">
 <h3>🔴 Koneksi TikTok LIVE</h3>
+
 <label>Username TikTok (tanpa @)</label>
 <input id="username" placeholder="Masukkan username TikTok">
+
 <button id="connectBtn" onclick="connectLive()">HUBUNGKAN LIVE</button>
 <button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
+
 <div class="status" id="status">Belum terhubung</div>
 </div>
 
 <div class="panel">
 <h3>👋 Ucapan Orang Masuk</h3>
-<label><input type="checkbox" id="joinEnabled" style="width:auto"> Aktifkan ucapan orang masuk</label>
+
+<label>
+<input type="checkbox" id="joinEnabled" style="width:auto">
+Aktifkan ucapan orang masuk
+</label>
+
 <label>Kalimat ucapan</label>
 <input id="joinText" value="Halo {nama}, selamat datang di live kami!">
+
+<button class="secondary" onclick="testJoin()">TES UCAPAN MASUK</button>
 </div>
 
 <div class="panel">
 <h3>💬 Pembaca Komentar</h3>
-<label><input type="checkbox" id="chatEnabled" style="width:auto"> Aktifkan pembaca komentar</label>
-<label><input type="checkbox" id="chatName" style="width:auto"> Sebut nama pengirim komentar</label>
+
+<label>
+<input type="checkbox" id="chatEnabled" style="width:auto">
+Aktifkan pembaca komentar
+</label>
+
+<label>
+<input type="checkbox" id="chatName" style="width:auto">
+Sebut nama pengirim komentar
+</label>
+
+<button onclick="testComment()">🔊 TES SUARA KOMENTAR</button>
+
+<p class="small">
+Aktifkan pembaca komentar, kemudian tekan tombol tes untuk mencoba suara.
+</p>
 </div>
 
 <div class="panel">
 <h3>🎁 Ucapan Pengirim Gift</h3>
-<label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
+
+<label>
+<input type="checkbox" id="giftEnabled" style="width:auto">
+Aktifkan ucapan gift otomatis
+</label>
+
 <label>Kalimat ucapan gift</label>
 <textarea id="giftText" rows="3">Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar dan sehat selalu!</textarea>
-<p class="small">Gunakan {nama} untuk nama pengirim dan {gift} untuk nama gift.</p>
+
+<p class="small">
+Gunakan {nama}, {gift}, dan {jumlah}.
+</p>
+
 <button class="secondary" onclick="testGift()">TES UCAPAN GIFT</button>
 </div>
 
 <div class="panel">
 <h3>🔊 Pengaturan Suara</h3>
+
 <label>Suara</label>
 <select id="voiceSelect"></select>
+
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.7" max="1.5" step="0.1" value="1">
+
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+
 <button class="secondary" onclick="testVoice()">TES SUARA</button>
 <button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
+
+<div class="small" id="voiceStatus">Menyiapkan suara...</div>
 </div>
 
 <div class="panel">
 <h3>⚙️ Pengaturan</h3>
+
 <button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+
 <label>Ganti latar belakang</label>
 <input type="file" id="backgroundFile" accept="image/*">
+
 <button class="secondary" onclick="removeBackground()">HAPUS LATAR BELAKANG</button>
 </div>
 
 <div class="panel">
 <h3>📋 Aktivitas LIVE</h3>
+
 <div id="log">Belum ada aktivitas.</div>
+
 <button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
 </div>
+
 </main>
 
 <script src="/socket.io/socket.io.js"></script>
+
 <script>
 const socket = io();
+
 let voices = [];
 let speechQueue = [];
 let speaking = false;
 let lastEvents = {};
+let currentUtterance = null;
 
 const $ = id => document.getElementById(id);
 
+// ===============================
+// PENGATURAN SUARA
+// ===============================
+
 function loadVoices(){
+  if(!("speechSynthesis" in window)){
+    $("voiceStatus").textContent =
+      "Browser tidak mendukung pembaca suara.";
+    return;
+  }
+
   voices = speechSynthesis.getVoices();
+
   const select = $("voiceSelect");
   const old = localStorage.getItem("voiceName");
+
   select.innerHTML = "";
-  voices.forEach((v,i)=>{
+
+  if(!voices.length){
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Suara bawaan perangkat";
+    select.appendChild(option);
+
+    $("voiceStatus").textContent =
+      "Menggunakan suara bawaan perangkat.";
+    return;
+  }
+
+  voices.forEach(v=>{
     const option = document.createElement("option");
     option.value = v.name;
     option.textContent = v.name + " (" + v.lang + ")";
     select.appendChild(option);
   });
-  if(old) select.value = old;
+
+  if(old && voices.some(v=>v.name===old)){
+    select.value = old;
+  }else{
+    const indonesia = voices.find(v=>
+      v.lang.toLowerCase().startsWith("id")
+    );
+
+    if(indonesia) select.value = indonesia.name;
+  }
+
+  $("voiceStatus").textContent =
+    voices.length + " suara tersedia.";
 }
-speechSynthesis.onvoiceschanged = loadVoices;
-loadVoices();
+
+if("speechSynthesis" in window){
+  speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+}
+
+// ===============================
+// ANTREAN SUARA
+// ===============================
 
 function speak(text){
   if(!text) return;
-  speechQueue.push(text);
+
+  if(!("speechSynthesis" in window)){
+    log("Browser tidak mendukung suara.");
+    return;
+  }
+
+  const cleanText = String(text).trim();
+
+  if(!cleanText) return;
+
+  speechQueue.push(cleanText);
+
   playQueue();
 }
 
 function playQueue(){
-  if(speaking || !speechQueue.length) return;
+
+  if(speaking || speechQueue.length===0) return;
+
+  if(!("speechSynthesis" in window)) return;
+
   speaking = true;
-  const utterance = new SpeechSynthesisUtterance(speechQueue.shift());
-  const voice = voices.find(v=>v.name === $("voiceSelect").value);
-  if(voice) utterance.voice = voice;
+
+  const text = speechQueue.shift();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  currentUtterance = utterance;
+
+  const voice = voices.find(v=>
+    v.name === $("voiceSelect").value
+  );
+
+  if(voice){
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+  }else{
+    utterance.lang = "id-ID";
+  }
+
   utterance.rate = Number($("speed").value);
   utterance.volume = Number($("volume").value);
-  utterance.lang = voice?.lang || "id-ID";
-  utterance.onend = ()=>{
+  utterance.pitch = 1;
+
+  let finished = false;
+
+  function finish(){
+    if(finished) return;
+
+    finished = true;
     speaking = false;
-    playQueue();
-  };
-  utterance.onerror = ()=>{
-    speaking = false;
-    playQueue();
-  };
-  speechSynthesis.speak(utterance);
+    currentUtterance = null;
+
+    setTimeout(playQueue,100);
+  }
+
+  utterance.onend = finish;
+  utterance.onerror = finish;
+
+  try{
+    speechSynthesis.resume();
+    speechSynthesis.speak(utterance);
+  }catch(error){
+    console.error("Gagal memutar suara:",error);
+    finish();
+  }
 }
 
 function stopSpeech(){
   speechQueue = [];
-  speechSynthesis.cancel();
+
+  if("speechSynthesis" in window){
+    speechSynthesis.cancel();
+  }
+
   speaking = false;
+  currentUtterance = null;
+
+  log("🔇 Suara dihentikan.");
 }
+
+// ===============================
+// LOG AKTIVITAS
+// ===============================
 
 function log(message){
   const item = document.createElement("div");
-  item.textContent = new Date().toLocaleTimeString("id-ID")+" - "+message;
+
+  item.textContent =
+    new Date().toLocaleTimeString("id-ID") +
+    " - " + message;
+
   $("log").prepend(item);
 }
 
+function clearLog(){
+  $("log").textContent = "Aktivitas dibersihkan.";
+}
+
+// ===============================
+// KONEKSI LIVE
+// ===============================
+
 function connectLive(){
-  const handle = $("username").value.trim().replace("@","");
+
+  const handle =
+    $("username").value.trim().replace("@","");
+
   if(!handle){
     alert("Masukkan username TikTok dahulu");
     return;
   }
-  saveSettings();
+
+  saveSettings(false);
+
   $("status").textContent = "Menghubungkan...";
+
   socket.emit("connect-live",{handle});
 }
 
@@ -178,113 +363,256 @@ socket.on("disconnect",()=>{
 });
 
 socket.on("status",data=>{
-  $("status").textContent = data?.message || data?.state || "Status berubah";
+  $("status").textContent =
+    data?.message || data?.state || "Status berubah";
 });
 
+// ===============================
+// MEMBACA AKTIVITAS LIVE
+// ===============================
+
 socket.on("live-event",event=>{
+
   if(!event) return;
 
-  const name = event.name || event.username || "Teman";
-  const type = String(event.type || "").toLowerCase();
+  const name =
+    event.name || event.username || "Teman";
+
+  const type =
+    String(event.type || "").toLowerCase();
+
+  // ORANG MASUK
 
   if(type === "join"){
+
     const key = "join:"+name;
+
     if(Date.now()-(lastEvents[key]||0)<60000) return;
+
     lastEvents[key] = Date.now();
+
     log("👋 ORANG MASUK: "+name);
+
     if($("joinEnabled").checked){
-      speak($("joinText").value.replaceAll("{nama}",name));
+
+      speak(
+        $("joinText").value.replaceAll("{nama}",name)
+      );
     }
   }
 
-  else if(type === "comment"){
-    const comment = event.comment || "";
+  // KOMENTAR
+
+  else if(type === "comment" || type === "chat"){
+
+    const comment =
+      event.comment || event.text || event.message || "";
+
+    if(!comment) return;
+
     const key = "comment:"+name+":"+comment;
+
     if(Date.now()-(lastEvents[key]||0)<3000) return;
+
     lastEvents[key] = Date.now();
+
     log("💬 "+name+": "+comment);
+
     if($("chatEnabled").checked){
-      speak($("chatName").checked ? name+" berkomentar: "+comment : comment);
+
+      const message = $("chatName").checked
+        ? name+" berkomentar: "+comment
+        : comment;
+
+      speak(message);
     }
   }
+
+  // GIFT
 
   else if(type === "gift"){
-    const gift = event.giftName || event.gift || "gift";
-    const count = Number(event.repeatCount || event.count || 1);
-    log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+
+    const gift =
+      event.giftName || event.gift || "gift";
+
+    const count =
+      Number(event.repeatCount || event.count || 1);
+
+    log(
+      "🎁 GIFT: "+name+" mengirim "+gift+" x"+count
+    );
+
     if($("giftEnabled").checked){
+
       let message = $("giftText").value;
+
       message = message.replaceAll("{nama}",name);
       message = message.replaceAll("{gift}",gift);
       message = message.replaceAll("{jumlah}",String(count));
+
       speak(message);
     }
   }
 });
 
+// ===============================
+// TES SUARA
+// ===============================
+
 function testVoice(){
-  speak("Halo, ini suara Unyil Asisten.");
+  speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");
 }
 
-function testGift(){
-  let message = $("giftText").value;
-  message = message.replaceAll("{nama}","Teman");
-  message = message.replaceAll("{gift}","Mawar");
-  message = message.replaceAll("{jumlah}","1");
+function testJoin(){
+
+  const name = "Budi";
+
+  const message =
+    $("joinText").value.replaceAll("{nama}",name);
+
   speak(message);
 }
 
-function saveSettings(){
-  const ids = ["username","joinEnabled","joinText","chatEnabled","chatName",
-    "giftEnabled","giftText","voiceSelect","speed","volume"];
+function testComment(){
+
+  const message = $("chatName").checked
+    ? "Budi berkomentar: Halo semuanya, apa kabar?"
+    : "Halo semuanya, apa kabar?";
+
+  speak(message);
+}
+
+function testGift(){
+
+  let message = $("giftText").value;
+
+  message = message.replaceAll("{nama}","Teman");
+  message = message.replaceAll("{gift}","Mawar");
+  message = message.replaceAll("{jumlah}","1");
+
+  speak(message);
+}
+
+// ===============================
+// SIMPAN PENGATURAN
+// ===============================
+
+function saveSettings(showMessage=true){
+
+  const ids = [
+    "username",
+    "joinEnabled",
+    "joinText",
+    "chatEnabled",
+    "chatName",
+    "giftEnabled",
+    "giftText",
+    "voiceSelect",
+    "speed",
+    "volume"
+  ];
+
   const data = {};
-  ids.forEach(id=>data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value);
-  localStorage.setItem("unyilSettings",JSON.stringify(data));
-  localStorage.setItem("voiceName",$("voiceSelect").value);
-  alert("Pengaturan berhasil disimpan");
+
+  ids.forEach(id=>{
+    data[id] = $(id).type==="checkbox"
+      ? $(id).checked
+      : $(id).value;
+  });
+
+  localStorage.setItem(
+    "unyilSettings",
+    JSON.stringify(data)
+  );
+
+  localStorage.setItem(
+    "voiceName",
+    $("voiceSelect").value
+  );
+
+  if(showMessage){
+    alert("Pengaturan berhasil disimpan");
+  }
 }
 
 function loadSettings(){
+
   try{
-    const data = JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+
+    const data = JSON.parse(
+      localStorage.getItem("unyilSettings") || "{}"
+    );
+
     Object.keys(data).forEach(id=>{
+
       if($(id)){
-        if($(id).type==="checkbox") $(id).checked=data[id];
-        else $(id).value=data[id];
+
+        if($(id).type==="checkbox"){
+          $(id).checked = data[id];
+        }else{
+          $(id).value = data[id];
+        }
       }
     });
-  }catch(e){}
+
+  }catch(error){
+    console.error(error);
+  }
 }
+
 loadSettings();
 
+// ===============================
+// LATAR BELAKANG
+// ===============================
+
 $("backgroundFile").addEventListener("change",e=>{
-  const file=e.target.files[0];
+
+  const file = e.target.files[0];
+
   if(!file) return;
-  const reader=new FileReader();
-  reader.onload=()=>{
-    localStorage.setItem("unyilBackground",reader.result);
-    document.body.style.backgroundImage=`url("${reader.result}")`;
-    document.body.style.backgroundSize="cover";
-    document.body.style.backgroundAttachment="fixed";
+
+  const reader = new FileReader();
+
+  reader.onload = ()=>{
+
+    localStorage.setItem(
+      "unyilBackground",
+      reader.result
+    );
+
+    applyBackground(reader.result);
   };
+
   reader.readAsDataURL(file);
 });
 
+function applyBackground(data){
+
+  document.body.style.backgroundImage =
+    `url("${data}")`;
+
+  document.body.style.backgroundSize = "cover";
+  document.body.style.backgroundAttachment = "fixed";
+  document.body.style.backgroundPosition = "center";
+}
+
 function removeBackground(){
+
   localStorage.removeItem("unyilBackground");
-  document.body.style.backgroundImage="";
+
+  document.body.style.backgroundImage = "";
+
+  $("backgroundFile").value = "";
 }
 
-const savedBackground=localStorage.getItem("unyilBackground");
+const savedBackground =
+  localStorage.getItem("unyilBackground");
+
 if(savedBackground){
-  document.body.style.backgroundImage=`url("${savedBackground}")`;
-  document.body.style.backgroundSize="cover";
-  document.body.style.backgroundAttachment="fixed";
+  applyBackground(savedBackground);
 }
 
-function clearLog(){
-  $("log").textContent="Aktivitas dibersihkan.";
-}
 </script>
 </body>
 </html>
