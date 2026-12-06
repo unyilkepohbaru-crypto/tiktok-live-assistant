@@ -27,6 +27,8 @@ let liveConnection = null;
 let activeHandle = null;
 let isConnecting = false;
 
+const greetedUsers = new Map();
+
 function sendStatus(state, message) {
   io.emit("status", { state, message });
 }
@@ -76,35 +78,59 @@ io.on("connection", (socket) => {
 
     try {
       stopConnection();
+      greetedUsers.clear();
+
       isConnecting = true;
       activeHandle = username;
 
       sendStatus("connecting", `Menghubungkan ke @${username}...`);
 
-      liveConnection = new TikTokLiveConnection(username, {
+      const connection = new TikTokLiveConnection(username, {
         processInitialData: false,
         fetchRoomInfoOnConnect: true,
         enableExtendedGiftInfo: false
       });
 
-      liveConnection.on(WebcastEvent.MEMBER, (event) => {
+      liveConnection = connection;
+
+      connection.on(WebcastEvent.MEMBER, (event) => {
+        if (liveConnection !== connection) return;
+
         const user = event.user || {};
+
         const name =
           user.nickname ||
           user.displayId ||
           user.uniqueId ||
           "Teman baru";
 
+        const id =
+          user.uniqueId ||
+          user.displayId ||
+          name;
+
+        const now = Date.now();
+        const lastGreeted = greetedUsers.get(id);
+
+        if (lastGreeted && now - lastGreeted < 60000) {
+          return;
+        }
+
+        greetedUsers.set(id, now);
+
         io.emit("live-event", {
           type: "join",
           name,
-          username: user.uniqueId || user.displayId || "",
-          at: Date.now()
+          username: id,
+          at: now
         });
       });
 
-      liveConnection.on(WebcastEvent.CHAT, (event) => {
+      connection.on(WebcastEvent.CHAT, (event) => {
+        if (liveConnection !== connection) return;
+
         const user = event.user || {};
+
         const name =
           user.nickname ||
           user.displayId ||
@@ -119,14 +145,16 @@ io.on("connection", (socket) => {
         });
       });
 
-      liveConnection.on("disconnected", () => {
+      connection.on("disconnected", () => {
+        if (liveConnection !== connection) return;
+
+        stopConnection();
         sendStatus("disconnected", "Koneksi LIVE terputus.");
-        liveConnection = null;
-        activeHandle = null;
-        isConnecting = false;
       });
 
-      await liveConnection.connect();
+      await connection.connect();
+
+      if (liveConnection !== connection) return;
 
       isConnecting = false;
 
@@ -137,6 +165,7 @@ io.on("connection", (socket) => {
 
     } catch (error) {
       console.error("TikTok connection error:", error);
+
       stopConnection();
 
       sendStatus(
@@ -148,6 +177,7 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect-live", () => {
     stopConnection();
+    greetedUsers.clear();
     sendStatus("idle", "Koneksi LIVE dihentikan.");
   });
 });
