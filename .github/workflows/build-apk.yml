@@ -31,6 +31,21 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Fix Kotlin Version
+        run: |
+          cat >> android/build.gradle <<'EOF'
+
+          subprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency {
+                      if (requested.group == "org.jetbrains.kotlin") {
+                          useVersion("1.8.22")
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
