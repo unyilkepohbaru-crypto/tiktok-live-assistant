@@ -3,117 +3,52 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unyil TikTok Live Assistant</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;padding:12px;color:white;font-family:Arial;
- background:linear-gradient(135deg,#10101b,#302044);
- background-size:cover;background-position:center;background-attachment:fixed
+ margin:0;padding:15px;color:white;font-family:Arial;
+ background:#10101b;background-size:cover;
+ background-position:center;background-attachment:fixed;
 }
-.container{max-width:650px;margin:auto;position:relative;z-index:2}
-h2{text-align:center;color:#ff668b}
+.container{max-width:520px;margin:auto}
+h2{text-align:center;color:#ff3b69}
 .card{
- background:rgba(32,32,51,.9);border:1px solid #ffffff35;
- backdrop-filter:blur(8px);padding:15px;border-radius:15px;margin:13px 0
+ background:rgba(32,32,51,.92);
+ border:1px solid #383850;
+ padding:16px;border-radius:15px;margin:14px 0
 }
 input,select,textarea,button{
- width:100%;padding:12px;margin:6px 0;border:0;border-radius:9px;font-size:15px
+ width:100%;padding:12px;margin:7px 0;
+ border-radius:9px;border:0;font-size:15px
 }
 input,select,textarea{background:#303047;color:white}
-button{background:#fe2c55;color:white;font-weight:bold}
+button{background:#fe2c55;color:white;font-weight:bold;cursor:pointer}
 .secondary{background:#41415b}
 .save{background:#168c57}
-label{display:block;margin-top:10px}
-.check{display:flex;align-items:center;gap:9px}
+label{display:block;margin-top:12px;font-size:14px}
+.check{display:flex;align-items:center;gap:10px}
 .check input{width:20px;height:20px}
-textarea{min-height:75px}
-small{color:#ccc}
-#events{height:150px;overflow:auto;background:#11111c;padding:10px;border-radius:9px}
-.event{padding:7px;border-bottom:1px solid #333}
-
-/* GAME BUBBLE */
-#game{
- height:520px;position:relative;overflow:hidden;
- border-radius:16px;border:2px solid #ffffff55;
- background:linear-gradient(160deg,#20134b99,#071c4099);
-}
-.bubble{
- position:absolute;width:112px;height:112px;border-radius:50%;
- display:flex;flex-direction:column;align-items:center;justify-content:center;
- text-align:center;padding:5px;
- background:radial-gradient(circle at 30% 25%,#fff,#8ceaff 25%,#5b68ff 65%,#25146b);
- border:4px solid white;box-shadow:0 0 18px #77eaff, inset 0 0 15px white;
- animation:float 4s ease-in-out infinite alternate;
- z-index:2;overflow:hidden;
-}
-.bubble img{
- width:48px;height:48px;object-fit:cover;border-radius:50%;
- border:2px solid white;margin-bottom:3px
-}
-.bubble strong{
- font-size:12px;color:#fff;text-shadow:1px 2px 3px #000;
- max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
-}
-.bubble.join{border-color:#8affd2}
-.bubble.gift{
- width:135px;height:135px;
- background:radial-gradient(circle at 30% 25%,#fff,#ffdf69 25%,#ff4a9a 65%,#7b16bb);
- box-shadow:0 0 28px #ffb72e,0 0 50px #ff3d9b
-}
-.bubble.gift img{width:55px;height:55px}
-.bubble.gift strong{font-size:14px}
-@keyframes float{
- from{transform:translate(0,0) rotate(-7deg)}
- to{transform:translate(20px,-35px) rotate(8deg)}
-}
-.explosion{
- position:absolute;z-index:5;pointer-events:none;
- font-size:38px;animation:explode 1s ease-out forwards
-}
-@keyframes explode{
- 0%{transform:scale(.2);opacity:1}
- 70%{transform:scale(2.5);opacity:1}
- 100%{transform:scale(3.5);opacity:0}
-}
-.gameTitle{
- position:absolute;top:12px;left:0;width:100%;
- text-align:center;font-weight:bold;color:#fff;
- text-shadow:0 2px 8px #000;z-index:1
-}
+textarea{min-height:80px}
+small{color:#aaa}
+#events{height:180px;overflow:auto;background:#11111c;padding:10px;border-radius:9px}
+.event{padding:8px;border-bottom:1px solid #333}
+#saved{color:#83ffad}
+#bgPreview{width:100%;max-height:160px;object-fit:cover;border-radius:9px;display:none}
 </style>
 </head>
 <body>
 <div class="container">
-<h2>🎤 UNYIL LIVE ASSISTANT</h2>
-<p style="text-align:center">TikTok LIVE • Bubble Game • Auto Greeting</p>
 
-<div class="card">
-<h3>🫧 GAME BUBBLE LIVE</h3>
-<div id="game">
- <div class="gameTitle">🎈 SELAMAT DATANG DI LIVE UNYIL 🎈</div>
-</div>
-<p id="bubbleInfo">Menunggu penonton masuk...</p>
-<label>Ukuran bubble</label>
-<input id="bubbleSize" type="range" min="80" max="180" value="112">
-<label>Durasi bubble (detik)</label>
-<input id="bubbleDuration" type="number" min="5" max="120" value="50">
-<div class="check">
-<input type="checkbox" id="bubbleJoin" checked>
-<label for="bubbleJoin">Bubble saat orang masuk</label>
-</div>
-<div class="check">
-<input type="checkbox" id="bubbleGift" checked>
-<label for="bubbleGift">Bubble meledak saat gift masuk</label>
-</div>
-<button class="secondary" id="testBubble">TES BUBBLE</button>
-<button class="secondary" id="clearBubbles">BERSIHKAN BUBBLE</button>
-</div>
+<h2>🎤 UNYIL LIVE ASSISTANT</h2>
+<p style="text-align:center">TikTok LIVE • Auto Greeting • Voice Queue</p>
 
 <div class="card">
 <h3>🖼️ Background</h3>
+<label>Pilih foto dari galeri HP/PC</label>
 <input type="file" id="bgFile" accept="image/*">
+<img id="bgPreview" alt="Preview background">
 <button class="save" id="saveBg">SIMPAN BACKGROUND</button>
 <button class="secondary" id="removeBg">HAPUS BACKGROUND</button>
 </div>
@@ -128,39 +63,56 @@ small{color:#ccc}
 
 <div class="card">
 <h3>👋 Sapaan Penonton</h3>
-<div class="check"><input type="checkbox" id="joinOn"><label for="joinOn">Aktifkan suara orang masuk</label></div>
+<div class="check">
+<input type="checkbox" id="joinOn">
+<label for="joinOn">Aktifkan suara orang masuk</label>
+</div>
+<label>Ucapan otomatis</label>
 <textarea id="joinText"></textarea>
 <small>Gunakan {nama} untuk menyebut nama penonton.</small>
-<button class="secondary" id="testJoin">TES SAPAAN</button>
+<button class="secondary" id="testJoin">🔊 Tes Sapaan</button>
 </div>
 
 <div class="card">
 <h3>💬 Pembaca Komentar</h3>
-<div class="check"><input type="checkbox" id="chatOn"><label for="chatOn">Aktifkan baca komentar</label></div>
-<div class="check"><input type="checkbox" id="nameOn"><label for="nameOn">Sebut nama pengirim komentar</label></div>
-<button class="secondary" id="testChat">TES KOMENTAR</button>
+<div class="check">
+<input type="checkbox" id="chatOn">
+<label for="chatOn">Aktifkan baca komentar</label>
+</div>
+<div class="check">
+<input type="checkbox" id="nameOn">
+<label for="nameOn">Sebut nama pengirim komentar</label>
+</div>
+<button class="secondary" id="testChat">🔊 Tes Komentar</button>
 </div>
 
 <div class="card">
 <h3>⚙️ Pengaturan Suara</h3>
 <label>Pilih suara</label>
-<select id="voice"><option value="">Suara bawaan HP/PC</option></select>
-<label>Kecepatan</label>
-<input type="range" id="speed" min=".7" max="1.5" step=".1" value="1">
+<select id="voice">
+<option value="">Suara bawaan HP/PC</option>
+</select>
+
+<label>Kecepatan bicara</label>
+<input type="range" id="speed" min="0.7" max="1.5" step="0.1">
+<small id="speedValue">1x</small>
+
 <label>Volume</label>
-<input type="range" id="volume" min="0" max="1" step=".1" value="1">
-<button class="secondary" id="testVoice">TES SUARA</button>
-<button class="secondary" id="stopVoice">HENTIKAN SUARA</button>
+<input type="range" id="volume" min="0" max="1" step="0.1">
+<small id="volumeValue">100%</small>
+
+<button class="secondary" id="testVoice">🔊 Tes Suara</button>
+<button class="secondary" id="stopVoice">⏹ Hentikan Semua Suara</button>
 </div>
 
 <div class="card">
 <h3>🔊 Antrean Suara</h3>
 <p id="queueStatus">Antrean kosong</p>
-<button class="secondary" id="clearQueue">HAPUS ANTREAN</button>
+<button class="secondary" id="clearQueue">Hapus Antrean</button>
 </div>
 
 <div class="card">
-<h3>💾 Pengaturan</h3>
+<h3>💾 Simpan Pengaturan</h3>
 <button class="save" id="save">SIMPAN PENGATURAN</button>
 <p id="saved">Pengaturan siap digunakan</p>
 </div>
@@ -168,29 +120,44 @@ small{color:#ccc}
 <div class="card">
 <h3>📋 Aktivitas LIVE</h3>
 <div id="events">Menunggu aktivitas LIVE...</div>
-<button class="secondary" id="clear">HAPUS RIWAYAT</button>
+<button class="secondary" id="clear">Hapus Riwayat</button>
 </div>
+
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket=io();
 const $=id=>document.getElementById(id);
-let voices=[],queue=[],speaking=false,bgData=null;
+
+let voices=[];
+let speechQueue=[];
+let speaking=false;
+let saveTimer=null;
+let bgData=null;
 
 const defaults={
  joinOn:true,
  joinText:"Halo {nama}, selamat datang di LIVE Unyil Printing! Terima kasih sudah bergabung.",
- chatOn:true,nameOn:true,voice:"",speed:1,volume:1
+ chatOn:true,
+ nameOn:true,
+ voice:"",
+ speed:1,
+ volume:1
 };
 
-function settings(){
+function getSettings(){
  return {
-  joinOn:$("joinOn").checked,joinText:$("joinText").value,
-  chatOn:$("chatOn").checked,nameOn:$("nameOn").checked,
-  voice:$("voice").value,speed:+$("speed").value,volume:+$("volume").value
+  joinOn:$("joinOn").checked,
+  joinText:$("joinText").value,
+  chatOn:$("chatOn").checked,
+  nameOn:$("nameOn").checked,
+  voice:$("voice").value,
+  speed:Number($("speed").value),
+  volume:Number($("volume").value)
  };
 }
+
 function applySettings(s){
  s={...defaults,...s};
  $("joinOn").checked=s.joinOn;
@@ -200,198 +167,227 @@ function applySettings(s){
  $("speed").value=s.speed;
  $("volume").value=s.volume;
  $("voice").value=s.voice;
+ updateSliders();
 }
+
+function updateSliders(){
+ $("speedValue").textContent=$("speed").value+"x";
+ $("volumeValue").textContent=Math.round($("volume").value*100)+"%";
+}
+
 function saveSettings(){
  try{
-  localStorage.setItem("unyil_tts_settings",JSON.stringify(settings()));
-  localStorage.setItem("unyil_bubble_size",$("bubbleSize").value);
-  localStorage.setItem("unyil_bubble_duration",$("bubbleDuration").value);
-  localStorage.setItem("unyil_bubble_join",$("bubbleJoin").checked);
-  localStorage.setItem("unyil_bubble_gift",$("bubbleGift").checked);
-  $("saved").textContent="✅ Pengaturan tersimpan";
- }catch(e){$("saved").textContent="Gagal menyimpan";}
+  localStorage.setItem("unyil_tts_settings",JSON.stringify(getSettings()));
+  $("saved").textContent="✅ Pengaturan berhasil disimpan";
+ }catch(e){
+  $("saved").textContent="Gagal menyimpan pengaturan";
+ }
 }
-try{
- applySettings(JSON.parse(localStorage.getItem("unyil_tts_settings")||"null")||defaults);
- $("bubbleSize").value=localStorage.getItem("unyil_bubble_size")||112;
- $("bubbleDuration").value=localStorage.getItem("unyil_bubble_duration")||50;
- $("bubbleJoin").checked=localStorage.getItem("unyil_bubble_join")!=="false";
- $("bubbleGift").checked=localStorage.getItem("unyil_bubble_gift")!=="false";
-}catch(e){applySettings(defaults)}
+
+function loadSettings(){
+ try{
+  const saved=localStorage.getItem("unyil_tts_settings");
+  applySettings(saved?JSON.parse(saved):defaults);
+ }catch(e){applySettings(defaults)}
+}
+
+function applyBg(){
+ bgData=localStorage.getItem("unyil_bg");
+ if(bgData){
+  document.body.style.backgroundImage=
+   "linear-gradient(rgba(10,10,25,.55),rgba(10,10,25,.75)),url('"+bgData+"')";
+  $("bgPreview").src=bgData;
+  $("bgPreview").style.display="block";
+ }else{
+  document.body.style.backgroundImage="";
+  $("bgPreview").style.display="none";
+ }
+}
+
+$("bgFile").onchange=e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ if(file.size>8*1024*1024){
+  alert("Foto maksimal 8 MB");
+  e.target.value="";
+  return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+  const img=new Image();
+  img.onload=()=>{
+   const canvas=document.createElement("canvas");
+   const scale=Math.min(1,1200/img.width,1200/img.height);
+   canvas.width=Math.round(img.width*scale);
+   canvas.height=Math.round(img.height*scale);
+   canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+   bgData=canvas.toDataURL("image/jpeg",.75);
+   $("bgPreview").src=bgData;
+   $("bgPreview").style.display="block";
+  };
+  img.src=reader.result;
+ };
+ reader.readAsDataURL(file);
+};
+
+$("saveBg").onclick=()=>{
+ if(!bgData)return alert("Pilih foto terlebih dahulu");
+ try{
+  localStorage.setItem("unyil_bg",bgData);
+  applyBg();
+  $("saved").textContent="✅ Background tersimpan";
+ }catch(e){alert("Foto terlalu besar. Coba foto lain.")}
+};
+
+$("removeBg").onclick=()=>{
+ localStorage.removeItem("unyil_bg");
+ bgData=null;
+ $("bgFile").value="";
+ applyBg();
+};
 
 function loadVoices(){
  voices=speechSynthesis.getVoices();
- const old=$("voice").value;
+ const selected=$("voice").value;
  $("voice").innerHTML='<option value="">Suara bawaan HP/PC</option>';
  voices.forEach((v,i)=>{
-  const o=document.createElement("option");
-  o.value=i;o.textContent=v.name+" ("+v.lang+")";
-  $("voice").appendChild(o);
+  const opt=document.createElement("option");
+  opt.value=String(i);
+  opt.textContent=v.name+" ("+v.lang+")";
+  $("voice").appendChild(opt);
  });
- if(voices[old])$("voice").value=old;
+ if(selected!==""&&voices[selected])$("voice").value=selected;
 }
-loadVoices();
-speechSynthesis.onvoiceschanged=loadVoices;
 
 function updateQueue(){
  $("queueStatus").textContent=speaking
- ?"Sedang berbicara • Menunggu "+queue.length
- :queue.length?"Menunggu "+queue.length+" suara":"Antrean kosong";
+ ?"Sedang berbicara • Menunggu "+speechQueue.length+" suara"
+ :speechQueue.length
+ ?"Menunggu "+speechQueue.length+" suara"
+ :"Antrean kosong";
 }
-function enqueue(t){
- if(!t||!t.trim())return;
- queue.push(t.trim());updateQueue();processQueue();
+
+function enqueue(text){
+ if(!text||!text.trim())return;
+ speechQueue.push(text.trim());
+ updateQueue();
+ processQueue();
 }
+
 function processQueue(){
- if(speaking||!queue.length)return;
- const u=new SpeechSynthesisUtterance(queue.shift());
- const v=$("voice").value;
- if(v!==""&&voices[v])u.voice=voices[v];
- u.lang="id-ID";u.rate=+$("speed").value;u.volume=+$("volume").value;
- speaking=true;updateQueue();
- u.onend=u.onerror=()=>{
-  speaking=false;updateQueue();setTimeout(processQueue,200);
+ if(speaking||speechQueue.length===0)return;
+ if(!("speechSynthesis" in window)){
+  speechQueue=[];
+  updateQueue();
+  return;
+ }
+ const text=speechQueue.shift();
+ const utterance=new SpeechSynthesisUtterance(text);
+ const index=$("voice").value;
+ if(index!==""&&voices[index])utterance.voice=voices[index];
+ utterance.lang="id-ID";
+ utterance.rate=Number($("speed").value);
+ utterance.volume=Number($("volume").value);
+ speaking=true;
+ updateQueue();
+ utterance.onend=()=>{
+  speaking=false;
+  updateQueue();
+  setTimeout(processQueue,200);
  };
- speechSynthesis.speak(u);
+ utterance.onerror=()=>{
+  speaking=false;
+  updateQueue();
+  setTimeout(processQueue,300);
+ };
+ speechSynthesis.speak(utterance);
 }
+
 function stopAll(){
- queue=[];speechSynthesis.cancel();speaking=false;updateQueue();
+ speechQueue=[];
+ speechSynthesis.cancel();
+ speaking=false;
+ updateQueue();
 }
 
-function addEvent(t){
+function addEvent(text){
  const p=document.createElement("div");
- p.className="event";p.textContent=t;
+ p.className="event";
+ p.textContent=text;
  $("events").prepend(p);
- while($("events").children.length>100)$("events").lastChild.remove();
+ while($("events").children.length>100){
+  $("events").lastChild.remove();
+ }
 }
 
-function addBubble(data){
- const game=$("game");
- const gift=data.type==="gift";
- const size=gift?Math.max(100,+$("bubbleSize").value+23):+$("bubbleSize").value;
- const el=document.createElement("div");
- el.className="bubble "+(gift?"gift":"join");
- el.style.width=size+"px";
- el.style.height=size+"px";
- el.style.left=Math.max(0,Math.random()*(game.clientWidth-size))+"px";
- el.style.top=(60+Math.random()*(game.clientHeight-size-65))+"px";
- el.style.animationDuration=(3+Math.random()*3)+"s";
+loadSettings();
+applyBg();
 
- if(data.avatar){
-  const img=document.createElement("img");
-  img.src=data.avatar;img.onerror=()=>img.remove();
-  el.appendChild(img);
- }else{
-  const face=document.createElement("div");
-  face.textContent=gift?"🎁":"👤";
-  face.style.fontSize="35px";
-  el.appendChild(face);
- }
-
- const name=document.createElement("strong");
- name.textContent=data.name||"Penonton";
- el.appendChild(name);
-
- if(gift){
-  const giftText=document.createElement("strong");
-  giftText.textContent="🎁 "+(data.giftName||"Gift")+" x"+(data.repeatCount||1);
-  el.appendChild(giftText);
- }
- game.appendChild(el);
-
- if(gift){
-  const boom=document.createElement("div");
-  boom.className="explosion";
-  boom.textContent="💥✨🎉";
-  boom.style.left=el.style.left;
-  boom.style.top=el.style.top;
-  game.appendChild(boom);
-  setTimeout(()=>boom.remove(),1100);
- }
- setTimeout(()=>el.remove(),Math.max(5,+$("bubbleDuration").value)*1000);
- $("bubbleInfo").textContent=gift
- ?"🎁 "+(data.name||"Penonton")+" mengirim "+(data.giftName||"Gift")
- :"👋 "+(data.name||"Penonton")+" bergabung!";
+if("speechSynthesis" in window){
+ loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
 }
 
-$("testBubble").onclick=()=>{
- addBubble({type:"join",name:"Budi"});
- addBubble({type:"gift",name:"Budi",giftName:"Rose",repeatCount:1});
-};
-$("clearBubbles").onclick=()=>{
- $("game").querySelectorAll(".bubble,.explosion").forEach(x=>x.remove());
- $("bubbleInfo").textContent="Bubble dibersihkan";
-};
-
-socket.on("status",d=>{
- $("status").textContent=d.message;
- $("status").style.color=d.state==="connected"?"#83ffad":"#ffb3c2";
-});
-socket.on("live-event",d=>{
- if(d.type==="join"){
-  addEvent("👋 "+d.name+" bergabung");
-  if($("bubbleJoin").checked)addBubble(d);
-  if($("joinOn").checked)enqueue($("joinText").value.replaceAll("{nama}",d.name||"Teman"));
- }
- if(d.type==="gift"){
-  addEvent("🎁 "+d.name+" mengirim "+d.giftName+" x"+d.repeatCount);
-  if($("bubbleGift").checked)addBubble(d);
- }
- if(d.type==="comment"){
-  addEvent("💬 "+d.name+": "+d.comment);
-  if($("chatOn").checked&&d.comment)
-   enqueue(($("nameOn").checked?d.name+" berkata: ":"")+d.comment);
- }
-});
-
-$("connect").onclick=()=>{
- const handle=$("username").value.trim().replace(/^@/,"");
- if(!handle)return alert("Masukkan username TikTok");
- socket.emit("connect-live",{handle});
-};
-$("disconnect").onclick=()=>socket.emit("disconnect-live");
-$("testJoin").onclick=()=>enqueue($("joinText").value.replaceAll("{nama}","Budi"));
-$("testChat").onclick=()=>enqueue("Budi berkata, halo Unyil Printing!");
-$("testVoice").onclick=()=>enqueue("Halo, selamat datang di LIVE Unyil Printing.");
-$("stopVoice").onclick=stopAll;
-$("clearQueue").onclick=stopAll;
-$("save").onclick=saveSettings;
-$("clear").onclick=()=>$("events").innerHTML="";
-
-["joinOn","joinText","chatOn","nameOn","voice","speed","volume",
- "bubbleSize","bubbleDuration","bubbleJoin","bubbleGift"].forEach(id=>{
+["joinOn","joinText","chatOn","nameOn","voice","speed","volume"].forEach(id=>{
+ $(id).addEventListener("input",()=>{
+  updateSliders();
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveSettings,500);
+ });
  $(id).addEventListener("change",saveSettings);
 });
 
-$("bgFile").onchange=e=>{
- const file=e.target.files[0];if(!file)return;
- if(file.size>8*1024*1024)return alert("Foto maksimal 8 MB");
- const r=new FileReader();
- r.onload=()=>{
-  const img=new Image();
-  img.onload=()=>{
-   const c=document.createElement("canvas");
-   const scale=Math.min(1,1200/img.width,1200/img.height);
-   c.width=img.width*scale;c.height=img.height*scale;
-   c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-   bgData=c.toDataURL("image/jpeg",.75);
-   document.body.style.backgroundImage=`url("${bgData}")`;
-  };
-  img.src=r.result;
- };
- r.readAsDataURL(file);
+$("save").onclick=saveSettings;
+
+$("connect").onclick=()=>{
+ const handle=$("username").value.trim().replace(/^@/,"");
+ if(!handle){
+  alert("Masukkan username TikTok");
+  return;
+ }
+ socket.emit("connect-live",{handle});
 };
-$("saveBg").onclick=()=>{
- if(!bgData)return alert("Pilih foto terlebih dahulu");
- try{localStorage.setItem("unyil_bg",bgData);alert("Background tersimpan");}
- catch(e){alert("Foto terlalu besar");}
+
+$("disconnect").onclick=()=>{
+ socket.emit("disconnect-live");
 };
-$("removeBg").onclick=()=>{
- localStorage.removeItem("unyil_bg");bgData=null;
- document.body.style.backgroundImage="";
+
+socket.on("status",data=>{
+ $("status").textContent=data.message;
+ $("status").style.color=
+  data.state==="connected"?"#83ffad":"#ffb3c2";
+});
+
+socket.on("live-event",data=>{
+ if(data.type==="join"){
+  const name=data.name||"Teman baru";
+  addEvent("👋 "+name+" bergabung");
+  if($("joinOn").checked){
+   enqueue($("joinText").value.replaceAll("{nama}",name));
+  }
+ }
+ if(data.type==="comment"){
+  const name=data.name||"Penonton";
+  const comment=data.comment||"";
+  addEvent("💬 "+name+": "+comment);
+  if($("chatOn").checked&&comment){
+   enqueue(($("nameOn").checked?name+" berkata: ":"")+comment);
+  }
+ }
+});
+
+$("testJoin").onclick=()=>{
+ enqueue($("joinText").value.replaceAll("{nama}","Budi"));
 };
-bgData=localStorage.getItem("unyil_bg");
-if(bgData)document.body.style.backgroundImage=`url("${bgData}")`;
+$("testChat").onclick=()=>{
+ enqueue("Budi berkata, halo Unyil Printing!");
+};
+$("testVoice").onclick=()=>{
+ enqueue("Halo, selamat datang di LIVE Unyil Printing.");
+};
+$("stopVoice").onclick=stopAll;
+$("clearQueue").onclick=stopAll;
+$("clear").onclick=()=>$("events").innerHTML="";
 </script>
 </body>
 </html>
