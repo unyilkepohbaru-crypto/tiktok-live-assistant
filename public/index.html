@@ -27,9 +27,9 @@ button:disabled{opacity:.5}
 .secondary{background:#344d6c}
 .danger{background:#bd3d52}
 label{display:block;margin-top:12px;color:#dcecff}
-.status{padding:10px;background:#09182d;border:1px solid #1d527c;border-radius:8px;margin-top:10px}
+.status{padding:10px;background:#09182d;border:1px solid #1d527c;border-radius:8px;margin-top:10px;overflow-wrap:anywhere}
 .small{font-size:12px;color:#aabbd0}
-#log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5}
+#log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 #activation{
  max-width:450px;margin:70px auto;padding:25px;
  background:linear-gradient(145deg,#173d65,#0c1b32);
@@ -38,7 +38,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 }
 #activation p{color:#b7d9f5;line-height:1.5}
 #activation input{text-align:center;letter-spacing:2px}
-#activationStatus{color:#ffcc66;font-size:14px;margin-top:12px}
+#activationStatus{color:#ffcc66;font-size:14px;margin-top:12px;overflow-wrap:anywhere}
 .hidden{display:none!important}
 </style>
 </head>
@@ -48,7 +48,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h1>🔐 UNYIL ASISTEN</h1>
 <h3>AKTIVASI APLIKASI</h3>
 <p>Masukkan kode aktivasi untuk membuka aplikasi.</p>
-<input id="activationCode" type="text" placeholder="MASUKKAN KODE AKTIVASI">
+<input id="activationCode" type="text" placeholder="MASUKKAN KODE AKTIVASI" autocomplete="off">
 <button id="activationButton" onclick="aktivasiAplikasi()">AKTIFKAN APLIKASI</button>
 <div id="activationStatus">Aplikasi terkunci. Masukkan kode aktivasi.</div>
 </div>
@@ -131,6 +131,8 @@ label{display:block;margin-top:12px;color:#dcecff}
 <script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
 <script src="./tts-bridge.js"></script>
 <script>
+"use strict";
+
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
 const $=id=>document.getElementById(id);
 let socket=null,queue=[],speaking=false,voices=[],lastEvents={};
@@ -142,7 +144,8 @@ async function aktivasiAplikasi(){
  $("activationStatus").textContent="Memeriksa kode aktivasi...";
  try{
   const response=await fetch(SERVER+"/api/activate",{
-   method:"POST",headers:{"Content-Type":"application/json"},
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
    body:JSON.stringify({code})
   });
   const result=await response.json();
@@ -151,22 +154,48 @@ async function aktivasiAplikasi(){
    return;
   }
   localStorage.setItem("unyil_activation_token",result.token);
-  $("activationStatus").textContent="Aktivasi berhasil. Membuka aplikasi...";
+  $("activationStatus").textContent="Aktivasi berhasil. Menghubungkan ke server...";
   mulaiAplikasi(result.token);
  }catch(e){
-  $("activationStatus").textContent="Gagal menghubungi server. Periksa internet.";
- }finally{$("activationButton").disabled=false;}
+  console.error("Aktivasi gagal:",e);
+  $("activationStatus").textContent="Gagal menghubungi server aktivasi. Periksa internet.";
+ }finally{
+  $("activationButton").disabled=false;
+ }
 }
 
+/* PERBAIKAN KONEKSI:
+   Socket dibuat tanpa auto-connect, event dipasang dahulu,
+   baru koneksi dimulai. */
 function mulaiAplikasi(token){
- if(!token)return;
- if(typeof io!=="function"){
-  $("activationStatus").textContent="Socket.IO gagal dimuat.";
+ if(!token){
+  $("activationStatus").textContent="Token aktivasi tidak ditemukan.";
   return;
  }
- if(socket){socket.disconnect();socket=null;}
- socket=io(SERVER,{auth:{token},transports:["polling","websocket"],reconnection:true});
+ if(typeof io!=="function"){
+  $("activationStatus").textContent="Library Socket.IO gagal dimuat. Periksa koneksi internet.";
+  return;
+ }
+ if(socket){
+  socket.removeAllListeners();
+  socket.disconnect();
+  socket=null;
+ }
+
+ $("status").textContent="Menghubungkan ke server...";
+ socket=io(SERVER,{
+  auth:{token:token},
+  transports:["polling","websocket"],
+  reconnection:true,
+  reconnectionAttempts:Infinity,
+  reconnectionDelay:2000,
+  reconnectionDelayMax:10000,
+  timeout:20000,
+  autoConnect:false
+ });
+
  pasangEventSocket();
+ socket.connect();
 }
 
 function keluarAkun(){
@@ -189,7 +218,9 @@ function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
 function speak(message){
  message=String(message||"").trim();
  if(!message)return;
- queue.push(message);log("Masuk antrean suara: "+message);playQueue();
+ queue.push(message);
+ log("Masuk antrean suara: "+message);
+ playQueue();
 }
 
 async function playQueue(){
@@ -221,9 +252,12 @@ async function playQueue(){
     speechSynthesis.speak(u);
     setTimeout(done,30000);
    });
-  }else{log("Mesin suara tidak tersedia.");}
+  }else{
+   log("Mesin suara tidak tersedia.");
+  }
  }catch(e){
-  console.error(e);log("ERROR SUARA: "+(e.message||e));
+  console.error(e);
+  log("ERROR SUARA: "+(e.message||e));
   $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
  }
  speaking=false;
@@ -237,7 +271,8 @@ async function stopSpeech(){
   if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS)
    await window.UnyilTTS.stop();
  }catch(e){console.error(e);}
- speaking=false;log("Suara dihentikan");
+ speaking=false;
+ log("Suara dihentikan");
 }
 
 function loadVoices(){
@@ -247,13 +282,15 @@ function loadVoices(){
  $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
  voices.forEach(v=>{
   const o=document.createElement("option");
-  o.value=v.name;o.textContent=v.name+" ("+v.lang+")";
+  o.value=v.name;
+  o.textContent=v.name+" ("+v.lang+")";
   $("voiceSelect").appendChild(o);
  });
  $("voiceSelect").value=selected;
 }
 if("speechSynthesis" in window){
- speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
+ loadVoices();
 }
 
 function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
@@ -269,17 +306,20 @@ function testGift(){
 }
 
 function connectLive(){
- if(!socket||!socket.connected){alert("Server belum terhubung.");return;}
+ if(!socket||!socket.connected){
+  alert("Server belum terhubung. Tunggu sampai status server terhubung.");
+  return;
+ }
  const handle=$("username").value.trim().replace(/^@/,"");
  if(!handle){alert("Masukkan username TikTok");return;}
  saveSettings(false);
- $("status").textContent="Menghubungkan...";
+ $("status").textContent="Menghubungkan ke TikTok LIVE...";
  socket.emit("connect-live",{handle});
 }
 function disconnectLive(){
  if(!socket)return;
  socket.emit("disconnect-live");
- $("status").textContent="Memutuskan koneksi...";
+ $("status").textContent="Memutuskan koneksi TikTok LIVE...";
 }
 
 function pasangEventSocket(){
@@ -289,30 +329,38 @@ function pasangEventSocket(){
   $("status").textContent="Server terhubung. Silakan hubungkan TikTok LIVE.";
   log("Server terhubung. Socket ID: "+socket.id);
  });
- socket.on("disconnect",()=>{
-  $("status").textContent="Server terputus";log("Server terputus");
+
+ socket.on("disconnect",reason=>{
+  $("status").textContent="Server terputus: "+reason;
+  log("Server terputus: "+reason);
  });
+
  socket.on("connect_error",error=>{
-  log("Koneksi error: "+error.message);
-  const pesan=String(error.message||"").toLowerCase();
-  if(pesan.includes("aktivasi")||pesan.includes("token")||pesan.includes("unauthorized")){
+  const msg=error?.message||"Kesalahan tidak diketahui";
+  log("Koneksi error: "+msg);
+  $("status").textContent="Koneksi server gagal: "+msg;
+  const pesan=String(msg).toLowerCase();
+  if(pesan.includes("aktivasi")||pesan.includes("token")||
+     pesan.includes("unauthorized")||pesan.includes("forbidden")){
    localStorage.removeItem("unyil_activation_token");
    $("appUtama").classList.add("hidden");
    $("activation").classList.remove("hidden");
-   $("activationStatus").textContent="Token aktivasi ditolak. Masukkan kode kembali.";
-  }else{
-   $("status").textContent="Server tidak terhubung. Periksa internet atau Railway.";
+   $("activationStatus").textContent="Token aktivasi ditolak. Masukkan kode aktivasi kembali.";
   }
  });
+
  socket.on("status",d=>{
   const message=d?.message||d?.state||"Status berubah";
-  $("status").textContent=message;log(message);
+  $("status").textContent=message;
+  log(message);
  });
+
  socket.on("live-event",event=>{
   if(!event){log("Event kosong diterima.");return;}
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
   log("EVENT DITERIMA: "+type);
+
   if(type==="join"){
    const key="join:"+name;
    if(Date.now()-(lastEvents[key]||0)<60000)return;
@@ -330,7 +378,9 @@ function pasangEventSocket(){
     const message=$("chatName").checked?name+" berkomentar: "+comment:comment;
     log("🔊 PERINTAH MEMBACA KOMENTAR: "+message);
     speak(message);
-   }else{log("Pembaca komentar tidak aktif.");}
+   }else{
+    log("Pembaca komentar tidak aktif.");
+   }
   }else if(type==="gift"){
    const gift=event.giftName||event.gift||"Gift";
    const count=Number(event.repeatCount||event.count||1);
@@ -347,12 +397,15 @@ function pasangEventSocket(){
 // OVERLAY ANDROID
 async function aktifkanOverlay(){
  if(!window.Capacitor?.isNativePlatform?.()){
-  alert("Fitur overlay hanya tersedia di APK Android.");return;
+  alert("Fitur overlay hanya tersedia di APK Android.");
+  return;
  }
  try{
   await window.Capacitor.Plugins.FloatingOverlay.show();
   log("Overlay diaktifkan.");
- }catch(e){alert("Overlay gagal: "+(e.message||e));}
+ }catch(e){
+  alert("Overlay gagal: "+(e.message||e));
+ }
 }
 async function hentikanOverlay(){
  try{
@@ -360,7 +413,9 @@ async function hentikanOverlay(){
    await window.Capacitor.Plugins.FloatingOverlay.hide();
    log("Overlay dimatikan.");
   }
- }catch(e){alert("Overlay gagal dimatikan: "+(e.message||e));}
+ }catch(e){
+  alert("Overlay gagal dimatikan: "+(e.message||e));
+ }
 }
 
 // PENGATURAN
@@ -374,7 +429,10 @@ function saveSettings(show=true){
  try{
   localStorage.setItem("unyilSettings",JSON.stringify(data));
   if(show)alert("Pengaturan disimpan.");
- }catch(e){console.error(e);if(show)alert("Gagal menyimpan.");}
+ }catch(e){
+  console.error(e);
+  if(show)alert("Gagal menyimpan.");
+ }
 }
 function loadSettings(){
  try{
