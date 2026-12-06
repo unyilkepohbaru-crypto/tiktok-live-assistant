@@ -20,64 +20,55 @@ app.get("/", (_req, res) => {
 });
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true });
+  res.json({ status: "ok", app: "UNYIL ASISTEN" });
 });
 
-// Setiap pengguna memiliki koneksi TikTok sendiri
 io.on("connection", (socket) => {
   let liveConnection = null;
-  let activeHandle = null;
+  let activeHandle = "";
   let isConnecting = false;
-
   const greetedUsers = new Map();
 
-  function sendStatus(state, message) {
-    socket.emit("status", { state, message });
+  function sendStatus(message) {
+    socket.emit("status", { message });
   }
 
-  function stopConnection() {
-    const oldConnection = liveConnection;
-
-    liveConnection = null;
-    activeHandle = null;
-    isConnecting = false;
-    greetedUsers.clear();
-
-    if (oldConnection) {
+  function stopLive() {
+    if (liveConnection) {
       try {
-        oldConnection.disconnect();
+        liveConnection.disconnect();
       } catch (error) {
         console.log("Disconnect:", error.message);
       }
     }
+
+    liveConnection = null;
+    activeHandle = "";
+    isConnecting = false;
   }
 
-  socket.emit("status", {
-    state: "idle",
-    message: "Siap dihubungkan."
-  });
-
-  socket.on("connect-live", async ({ handle } = {}) => {
-    const username = String(handle || "")
+  socket.on("connect-live", async (data) => {
+    const username = String(data?.handle || "")
       .trim()
-      .replace(/^@/, "");
+      .replace("@", "");
 
-    if (!/^[A-Za-z0-9._]{2,24}$/.test(username)) {
-      sendStatus("error", "Username TikTok tidak valid.");
+    if (!username) {
+      sendStatus("Masukkan username TikTok terlebih dahulu");
       return;
     }
 
     if (isConnecting) {
-      sendStatus("error", "Sedang menghubungkan. Tunggu sebentar.");
+      sendStatus("Sedang menghubungkan...");
       return;
     }
 
-    stopConnection();
+    stopLive();
+    greetedUsers.clear();
 
     isConnecting = true;
     activeHandle = username;
 
-    sendStatus("connecting", `Menghubungkan ke @${username}...`);
+    sendStatus("Menghubungkan ke TikTok @" + username + "...");
 
     const connection = new TikTokLiveConnection(username, {
       processInitialData: false,
@@ -91,30 +82,24 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-
       const name =
         user.nickname ||
-        user.displayId ||
         user.uniqueId ||
-        "Teman baru";
+        "Teman";
 
-      const id =
-        user.uniqueId ||
-        user.displayId ||
-        name;
-
+      const userId = user.uniqueId || name;
       const now = Date.now();
-      const previous = greetedUsers.get(id);
 
-      if (previous && now - previous < 60000) return;
+      if (now - (greetedUsers.get(userId) || 0) < 60000) {
+        return;
+      }
 
-      greetedUsers.set(id, now);
+      greetedUsers.set(userId, now);
 
-      // Aktivitas hanya dikirim ke pemilik koneksi ini
       socket.emit("live-event", {
         type: "join",
         name,
-        username: id,
+        username: userId,
         at: now
       });
     });
@@ -123,29 +108,55 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       const user = event.user || {};
-
       const name =
         user.nickname ||
-        user.displayId ||
-        "Penonton";
+        user.uniqueId ||
+        "Teman";
 
       socket.emit("live-event", {
         type: "comment",
         name,
-        username: user.uniqueId || user.displayId || "",
-        comment: event.comment || event.content || "",
+        username: user.uniqueId || name,
+        comment: event.comment || "",
         at: Date.now()
       });
     });
 
-    connection.on("disconnected", () => {
+    connection.on(WebcastEvent.GIFT, (event) => {
       if (liveConnection !== connection) return;
 
-      liveConnection = null;
-      activeHandle = null;
-      isConnecting = false;
+      const user = event.user || {};
 
-      sendStatus("disconnected", "Koneksi LIVE terputus.");
+      const name =
+        user.nickname ||
+        user.uniqueId ||
+        "Teman";
+
+      const giftName =
+        event.giftDetails?.giftName ||
+        event.giftName ||
+        "Gift";
+
+      const repeatCount =
+        event.repeatCount ||
+        event.giftCount ||
+        1;
+
+      socket.emit("live-event", {
+        type: "gift",
+        name,
+        username: user.uniqueId || name,
+        giftName,
+        repeatCount,
+        at: Date.now()
+      });
+    });
+
+    connection.on("error", (error) => {
+      if (liveConnection !== connection) return;
+
+      console.log("TikTok error:", error);
+      sendStatus("Kesalahan TikTok: " + (error?.message || "Tidak diketahui"));
     });
 
     try {
@@ -154,36 +165,33 @@ io.on("connection", (socket) => {
       if (liveConnection !== connection) return;
 
       isConnecting = false;
+      sendStatus("Berhasil terhubung ke @" + username);
 
-      sendStatus(
-        "connected",
-        `Berhasil terhubung ke LIVE @${username}!`
-      );
     } catch (error) {
-      console.error("TikTok connection error:", error);
+      if (liveConnection !== connection) return;
 
-      if (liveConnection === connection) {
-        stopConnection();
-      }
+      console.log("Koneksi gagal:", error);
+
+      stopLive();
 
       sendStatus(
-        "error",
-        `Gagal terhubung: ${error?.message || "Kesalahan tidak diketahui"}`
+        "Gagal terhubung: " +
+        (error?.message || "Periksa username dan koneksi TikTok")
       );
     }
   });
 
   socket.on("disconnect-live", () => {
-    stopConnection();
-    sendStatus("idle", "Koneksi LIVE dihentikan.");
+    stopLive();
+    sendStatus("TikTok LIVE diputuskan");
   });
 
-  // Tutup koneksi TikTok ketika pengguna menutup website
   socket.on("disconnect", () => {
-    stopConnection();
+    stopLive();
+    console.log("Pengguna terputus:", socket.id);
   });
 });
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`TikTok Live Assistant berjalan di port ${PORT}`);
+  console.log("UNYIL ASISTEN berjalan di port " + PORT);
 });
