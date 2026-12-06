@@ -36,12 +36,18 @@ jobs:
           cp index.html www/index.html
           cp -r public www/public
           npx esbuild mobile-tts.js --bundle --format=iife --outfile=www/tts-bridge.js
+          npx esbuild mobile-overlay.js --bundle --format=iife --outfile=www/mobile-overlay.js
 
       - name: Add Android
         run: npx cap add android
 
       - name: Sync Android
         run: npx cap sync android
+
+      - name: Install Overlay Java Files
+        run: |
+          mkdir -p android/app/src/main/java/com/unyil/asisten
+          cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
 
       - name: Build APK
         run: |
