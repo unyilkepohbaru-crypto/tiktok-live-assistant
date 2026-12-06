@@ -31,6 +31,17 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Prepare Logo
+        run: |
+          test -f public/logo.png
+          mkdir -p assets
+          cp public/logo.png assets/logo.png
+
+      - name: Generate App Icon
+        run: |
+          npm install --save-dev @capacitor/assets
+          npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+
       - name: Fix Kotlin Version
         run: |
           cat >> android/build.gradle <<'EOF'
