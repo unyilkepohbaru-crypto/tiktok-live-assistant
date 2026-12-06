@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -7,23 +6,37 @@
 <title>UNYIL ASISTEN</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial}
+body{
+ margin:0;padding:18px;color:#fff;font-family:Arial,sans-serif;min-height:100vh;
+ background:radial-gradient(ellipse at top,#123d68 0%,#101c35 48%,#070d1b 100%);
+}
 main{max-width:650px;margin:auto}
-.panel{background:#1d293b;padding:16px;border-radius:14px;margin:14px 0}
-.logo{display:block;width:140px;height:140px;object-fit:contain;margin:5px auto}
-h1{text-align:center;color:#52d9ff}
-.sub{text-align:center;color:#b7c5d8}
-input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
-input,select,textarea{background:white;color:#111}
-button{background:#08a9d6;color:white;font-weight:bold}
-.secondary{background:#46556b}
-.danger{background:#c74343}
-label{display:block;margin-top:12px;color:#dce8f5}
-.status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
+.panel{
+ background:linear-gradient(145deg,rgba(24,53,85,.97),rgba(13,27,49,.99));
+ border:1px solid rgba(67,190,255,.25);
+ box-shadow:0 5px 22px rgba(0,153,255,.09);
+ padding:16px;border-radius:16px;margin:14px 0
+}
+.logo{display:block;width:140px;height:140px;object-fit:contain;margin:5px auto;filter:drop-shadow(0 0 15px #00bfff)}
+h1{text-align:center;color:#55dfff;text-shadow:0 0 15px #008cff}
+.sub{text-align:center;color:#b7d9f5}
+input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:9px;font-size:15px}
+input,select,textarea{background:#eef7ff;color:#111}
+button{background:linear-gradient(90deg,#087dcc,#04bce8);color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#344d6c}
+.danger{background:#bd3d52}
+label{display:block;margin-top:12px;color:#dcecff}
+.status{padding:10px;background:#09182d;border:1px solid #1d527c;border-radius:8px;margin-top:10px}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5}
-#activation{max-width:450px;margin:70px auto;padding:25px;background:#1d293b;border-radius:16px;text-align:center}
-#activation p{color:#b7c5d8;line-height:1.5}
+#activation{
+ max-width:450px;margin:70px auto;padding:25px;
+ background:linear-gradient(145deg,#173d65,#0c1b32);
+ border:1px solid #168dce;border-radius:18px;text-align:center;
+ box-shadow:0 0 30px rgba(0,153,255,.2)
+}
+#activation p{color:#b7d9f5;line-height:1.5}
 #activation input{text-align:center;letter-spacing:2px}
 #activationStatus{color:#ffcc66;font-size:14px;margin-top:12px}
 .hidden{display:none!important}
@@ -123,290 +136,277 @@ const $=id=>document.getElementById(id);
 let socket=null,queue=[],speaking=false,voices=[],lastEvents={};
 
 async function aktivasiAplikasi(){
-  const code=$("activationCode").value.trim();
-  if(!code){$("activationStatus").textContent="Masukkan kode aktivasi.";return;}
-  $("activationButton").disabled=true;
-  $("activationStatus").textContent="Memeriksa kode aktivasi...";
-  try{
-    const response=await fetch(SERVER+"/api/activate",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({code})
-    });
-    const result=await response.json();
-    if(!response.ok||!result.success||!result.token){
-      $("activationStatus").textContent=result.message||"Kode aktivasi salah.";
-      return;
-    }
-    localStorage.setItem("unyil_activation_token",result.token);
-    $("activationStatus").textContent="Aktivasi berhasil. Membuka aplikasi...";
-    mulaiAplikasi(result.token);
-  }catch(e){
-    $("activationStatus").textContent="Gagal menghubungi server. Periksa internet.";
-  }finally{$("activationButton").disabled=false;}
+ const code=$("activationCode").value.trim();
+ if(!code){$("activationStatus").textContent="Masukkan kode aktivasi.";return;}
+ $("activationButton").disabled=true;
+ $("activationStatus").textContent="Memeriksa kode aktivasi...";
+ try{
+  const response=await fetch(SERVER+"/api/activate",{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({code})
+  });
+  const result=await response.json();
+  if(!response.ok||!result.success||!result.token){
+   $("activationStatus").textContent=result.message||"Kode aktivasi salah.";
+   return;
+  }
+  localStorage.setItem("unyil_activation_token",result.token);
+  $("activationStatus").textContent="Aktivasi berhasil. Membuka aplikasi...";
+  mulaiAplikasi(result.token);
+ }catch(e){
+  $("activationStatus").textContent="Gagal menghubungi server. Periksa internet.";
+ }finally{$("activationButton").disabled=false;}
 }
 
 function mulaiAplikasi(token){
-  if(!token)return;
-  if(typeof io!=="function"){
-    $("activationStatus").textContent="Socket.IO gagal dimuat.";
-    return;
-  }
-  if(socket){socket.disconnect();socket=null;}
-  socket=io(SERVER,{
-    auth:{token},
-    transports:["polling","websocket"],
-    reconnection:true
-  });
-  pasangEventSocket();
+ if(!token)return;
+ if(typeof io!=="function"){
+  $("activationStatus").textContent="Socket.IO gagal dimuat.";
+  return;
+ }
+ if(socket){socket.disconnect();socket=null;}
+ socket=io(SERVER,{auth:{token},transports:["polling","websocket"],reconnection:true});
+ pasangEventSocket();
 }
 
 function keluarAkun(){
-  if(!confirm("Kunci aplikasi pada perangkat ini?"))return;
-  localStorage.removeItem("unyil_activation_token");
-  if(socket){socket.disconnect();socket=null;}
-  $("appUtama").classList.add("hidden");
-  $("activation").classList.remove("hidden");
-  $("activationCode").value="";
-  $("activationStatus").textContent="Aplikasi terkunci.";
+ if(!confirm("Kunci aplikasi pada perangkat ini?"))return;
+ localStorage.removeItem("unyil_activation_token");
+ if(socket){socket.disconnect();socket=null;}
+ $("appUtama").classList.add("hidden");
+ $("activation").classList.remove("hidden");
+ $("activationCode").value="";
+ $("activationStatus").textContent="Aplikasi terkunci.";
 }
 
 function log(msg){
-  const d=document.createElement("div");
-  d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
-  $("log").prepend(d);
+ const d=document.createElement("div");
+ d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
+ $("log").prepend(d);
 }
 function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
 
 function speak(message){
-  message=String(message||"").trim();
-  if(!message)return;
-  queue.push(message);log("Masuk antrean suara: "+message);playQueue();
+ message=String(message||"").trim();
+ if(!message)return;
+ queue.push(message);log("Masuk antrean suara: "+message);playQueue();
 }
 
 async function playQueue(){
-  if(speaking||!queue.length)return;
-  speaking=true;
-  const message=queue.shift();
-  try{
-    const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
-    if(native){
-      await Promise.race([
-        window.UnyilTTS.speak({
-          text:message,lang:$("language").value,
-          rate:Number($("speed").value),
-          volume:Number($("volume").value),
-          pitch:1,queueStrategy:1
-        }),
-        new Promise(resolve=>setTimeout(resolve,20000))
-      ]);
-    }else if("speechSynthesis" in window){
-      await new Promise(resolve=>{
-        const u=new SpeechSynthesisUtterance(message);
-        u.lang=$("language").value;
-        u.rate=Number($("speed").value);
-        u.volume=Number($("volume").value);
-        const v=voices.find(x=>x.name===$("voiceSelect").value);
-        if(v)u.voice=v;
-        let finished=false;
-        function done(){if(finished)return;finished=true;resolve();}
-        u.onend=done;u.onerror=done;
-        speechSynthesis.speak(u);
-        setTimeout(done,30000);
-      });
-    }else{log("Mesin suara tidak tersedia.");}
-  }catch(e){
-    console.error(e);log("ERROR SUARA: "+(e.message||e));
-    $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
-  }
-  speaking=false;
-  if(queue.length)setTimeout(playQueue,200);
+ if(speaking||!queue.length)return;
+ speaking=true;
+ const message=queue.shift();
+ try{
+  const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
+  if(native){
+   await Promise.race([
+    window.UnyilTTS.speak({
+     text:message,lang:$("language").value,
+     rate:Number($("speed").value),volume:Number($("volume").value),
+     pitch:1,queueStrategy:1
+    }),
+    new Promise(resolve=>setTimeout(resolve,20000))
+   ]);
+  }else if("speechSynthesis" in window){
+   await new Promise(resolve=>{
+    const u=new SpeechSynthesisUtterance(message);
+    u.lang=$("language").value;
+    u.rate=Number($("speed").value);
+    u.volume=Number($("volume").value);
+    const v=voices.find(x=>x.name===$("voiceSelect").value);
+    if(v)u.voice=v;
+    let finished=false;
+    function done(){if(finished)return;finished=true;resolve();}
+    u.onend=done;u.onerror=done;
+    speechSynthesis.speak(u);
+    setTimeout(done,30000);
+   });
+  }else{log("Mesin suara tidak tersedia.");}
+ }catch(e){
+  console.error(e);log("ERROR SUARA: "+(e.message||e));
+  $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
+ }
+ speaking=false;
+ if(queue.length)setTimeout(playQueue,200);
 }
 
 async function stopSpeech(){
-  queue=[];
-  if("speechSynthesis" in window)speechSynthesis.cancel();
-  try{
-    if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS)
-      await window.UnyilTTS.stop();
-  }catch(e){console.error(e);}
-  speaking=false;log("Suara dihentikan");
+ queue=[];
+ if("speechSynthesis" in window)speechSynthesis.cancel();
+ try{
+  if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS)
+   await window.UnyilTTS.stop();
+ }catch(e){console.error(e);}
+ speaking=false;log("Suara dihentikan");
 }
 
 function loadVoices(){
-  if(!("speechSynthesis" in window))return;
-  voices=speechSynthesis.getVoices();
-  const selected=$("voiceSelect").value;
-  $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
-  voices.forEach(v=>{
-    const o=document.createElement("option");
-    o.value=v.name;o.textContent=v.name+" ("+v.lang+")";
-    $("voiceSelect").appendChild(o);
-  });
-  $("voiceSelect").value=selected;
+ if(!("speechSynthesis" in window))return;
+ voices=speechSynthesis.getVoices();
+ const selected=$("voiceSelect").value;
+ $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
+ voices.forEach(v=>{
+  const o=document.createElement("option");
+  o.value=v.name;o.textContent=v.name+" ("+v.lang+")";
+  $("voiceSelect").appendChild(o);
+ });
+ $("voiceSelect").value=selected;
 }
 if("speechSynthesis" in window){
-  speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
 }
 
 function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
 function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
 function testComment(){
-  speak($("chatName").checked
-    ?"Budi berkomentar: Halo semuanya, apa kabar?"
-    :"Halo semuanya, apa kabar?");
+ speak($("chatName").checked
+  ?"Budi berkomentar: Halo semuanya, apa kabar?"
+  :"Halo semuanya, apa kabar?");
 }
 function testGift(){
-  speak($("giftText").value.replaceAll("{nama}","Teman")
-    .replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
+ speak($("giftText").value.replaceAll("{nama}","Teman")
+  .replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
 }
 
 function connectLive(){
-  if(!socket||!socket.connected){alert("Server belum terhubung.");return;}
-  const handle=$("username").value.trim().replace(/^@/,"");
-  if(!handle){alert("Masukkan username TikTok");return;}
-  saveSettings(false);
-  $("status").textContent="Menghubungkan...";
-  socket.emit("connect-live",{handle});
+ if(!socket||!socket.connected){alert("Server belum terhubung.");return;}
+ const handle=$("username").value.trim().replace(/^@/,"");
+ if(!handle){alert("Masukkan username TikTok");return;}
+ saveSettings(false);
+ $("status").textContent="Menghubungkan...";
+ socket.emit("connect-live",{handle});
 }
 function disconnectLive(){
-  if(!socket)return;
-  socket.emit("disconnect-live");
-  $("status").textContent="Memutuskan koneksi...";
+ if(!socket)return;
+ socket.emit("disconnect-live");
+ $("status").textContent="Memutuskan koneksi...";
 }
 
 function pasangEventSocket(){
-  socket.on("connect",()=>{
-    $("activation").classList.add("hidden");
-    $("appUtama").classList.remove("hidden");
-    $("status").textContent="Server terhubung. Silakan hubungkan TikTok LIVE.";
-    log("Server terhubung. Socket ID: "+socket.id);
-  });
-  socket.on("disconnect",()=>{
-    $("status").textContent="Server terputus";log("Server terputus");
-  });
-  socket.on("connect_error",error=>{
-    log("Koneksi error: "+error.message);
-    const pesan=String(error.message||"").toLowerCase();
-    if(pesan.includes("aktivasi")||pesan.includes("token")||pesan.includes("unauthorized")){
-      localStorage.removeItem("unyil_activation_token");
-      $("appUtama").classList.add("hidden");
-      $("activation").classList.remove("hidden");
-      $("activationStatus").textContent="Token aktivasi ditolak. Masukkan kode kembali.";
-    }else{
-      $("status").textContent="Server tidak terhubung. Periksa internet atau Railway.";
-    }
-  });
-  socket.on("status",d=>{
-    const message=d?.message||d?.state||"Status berubah";
-    $("status").textContent=message;log(message);
-  });
-
-  socket.on("live-event",event=>{
-    if(!event){log("Event kosong diterima.");return;}
-    const name=event.name||event.username||"Teman";
-    const type=String(event.type||"").toLowerCase();
-    log("EVENT DITERIMA: "+type);
-
-    if(type==="join"){
-      const key="join:"+name;
-      if(Date.now()-(lastEvents[key]||0)<60000)return;
-      lastEvents[key]=Date.now();
-      log("👋 ORANG MASUK: "+name);
-      if($("joinEnabled").checked)
-        speak($("joinText").value.replaceAll("{nama}",name));
-    }
-    else if(type==="comment"||type==="chat"){
-      const comment=String(event.comment||event.text||event.message||"").trim();
-      if(!comment){log("Komentar kosong diterima.");return;}
-      log("💬 "+name+": "+comment);
-      const aktif=$("chatEnabled").checked;
-      $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
-      if(aktif){
-        const message=$("chatName").checked?name+" berkomentar: "+comment:comment;
-        log("🔊 PERINTAH MEMBACA KOMENTAR: "+message);
-        speak(message);
-      }else{log("Pembaca komentar tidak aktif.");}
-    }
-    else if(type==="gift"){
-      const gift=event.giftName||event.gift||"Gift";
-      const count=Number(event.repeatCount||event.count||1);
-      log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
-      if($("giftEnabled").checked){
-        const message=$("giftText").value.replaceAll("{nama}",name)
-          .replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count));
-        speak(message);
-      }
-    }
-  });
+ socket.on("connect",()=>{
+  $("activation").classList.add("hidden");
+  $("appUtama").classList.remove("hidden");
+  $("status").textContent="Server terhubung. Silakan hubungkan TikTok LIVE.";
+  log("Server terhubung. Socket ID: "+socket.id);
+ });
+ socket.on("disconnect",()=>{
+  $("status").textContent="Server terputus";log("Server terputus");
+ });
+ socket.on("connect_error",error=>{
+  log("Koneksi error: "+error.message);
+  const pesan=String(error.message||"").toLowerCase();
+  if(pesan.includes("aktivasi")||pesan.includes("token")||pesan.includes("unauthorized")){
+   localStorage.removeItem("unyil_activation_token");
+   $("appUtama").classList.add("hidden");
+   $("activation").classList.remove("hidden");
+   $("activationStatus").textContent="Token aktivasi ditolak. Masukkan kode kembali.";
+  }else{
+   $("status").textContent="Server tidak terhubung. Periksa internet atau Railway.";
+  }
+ });
+ socket.on("status",d=>{
+  const message=d?.message||d?.state||"Status berubah";
+  $("status").textContent=message;log(message);
+ });
+ socket.on("live-event",event=>{
+  if(!event){log("Event kosong diterima.");return;}
+  const name=event.name||event.username||"Teman";
+  const type=String(event.type||"").toLowerCase();
+  log("EVENT DITERIMA: "+type);
+  if(type==="join"){
+   const key="join:"+name;
+   if(Date.now()-(lastEvents[key]||0)<60000)return;
+   lastEvents[key]=Date.now();
+   log("👋 ORANG MASUK: "+name);
+   if($("joinEnabled").checked)
+    speak($("joinText").value.replaceAll("{nama}",name));
+  }else if(type==="comment"||type==="chat"){
+   const comment=String(event.comment||event.text||event.message||"").trim();
+   if(!comment){log("Komentar kosong diterima.");return;}
+   log("💬 "+name+": "+comment);
+   const aktif=$("chatEnabled").checked;
+   $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
+   if(aktif){
+    const message=$("chatName").checked?name+" berkomentar: "+comment:comment;
+    log("🔊 PERINTAH MEMBACA KOMENTAR: "+message);
+    speak(message);
+   }else{log("Pembaca komentar tidak aktif.");}
+  }else if(type==="gift"){
+   const gift=event.giftName||event.gift||"Gift";
+   const count=Number(event.repeatCount||event.count||1);
+   log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+   if($("giftEnabled").checked){
+    const message=$("giftText").value.replaceAll("{nama}",name)
+     .replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count));
+    speak(message);
+   }
+  }
+ });
 }
 
 // OVERLAY ANDROID
-
 async function aktifkanOverlay(){
-  if(!window.Capacitor?.isNativePlatform?.()){
-    alert("Fitur overlay hanya tersedia di APK Android.");return;
-  }
-  try{
-    await window.Capacitor.Plugins.FloatingOverlay.show();
-    log("Overlay diaktifkan.");
-  }catch(e){alert("Overlay gagal: "+(e.message||e));}
+ if(!window.Capacitor?.isNativePlatform?.()){
+  alert("Fitur overlay hanya tersedia di APK Android.");return;
+ }
+ try{
+  await window.Capacitor.Plugins.FloatingOverlay.show();
+  log("Overlay diaktifkan.");
+ }catch(e){alert("Overlay gagal: "+(e.message||e));}
 }
 async function hentikanOverlay(){
-  try{
-    if(window.Capacitor?.isNativePlatform?.()){
-      await window.Capacitor.Plugins.FloatingOverlay.hide();
-      log("Overlay dimatikan.");
-    }
-  }catch(e){alert("Overlay gagal dimatikan: "+(e.message||e));}
+ try{
+  if(window.Capacitor?.isNativePlatform?.()){
+   await window.Capacitor.Plugins.FloatingOverlay.hide();
+   log("Overlay dimatikan.");
+  }
+ }catch(e){alert("Overlay gagal dimatikan: "+(e.message||e));}
 }
 
 // PENGATURAN
-
 function saveSettings(show=true){
-  const ids=["username","joinEnabled","joinText","chatEnabled","chatName",
-    "giftEnabled","giftText","language","voiceSelect","speed","volume"];
-  const data={};
-  ids.forEach(id=>{
-    data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
-  });
-  try{
-    localStorage.setItem("unyilSettings",JSON.stringify(data));
-    if(show)alert("Pengaturan disimpan.");
-  }catch(e){console.error(e);if(show)alert("Gagal menyimpan.");}
+ const ids=["username","joinEnabled","joinText","chatEnabled","chatName",
+  "giftEnabled","giftText","language","voiceSelect","speed","volume"];
+ const data={};
+ ids.forEach(id=>{
+  data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
+ });
+ try{
+  localStorage.setItem("unyilSettings",JSON.stringify(data));
+  if(show)alert("Pengaturan disimpan.");
+ }catch(e){console.error(e);if(show)alert("Gagal menyimpan.");}
 }
 function loadSettings(){
-  try{
-    const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
-    Object.keys(data).forEach(id=>{
-      if($(id)){
-        if($(id).type==="checkbox")$(id).checked=data[id];
-        else $(id).value=data[id];
-      }
-    });
-  }catch(e){console.error(e);}
+ try{
+  const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+  Object.keys(data).forEach(id=>{
+   if($(id)){
+    if($(id).type==="checkbox")$(id).checked=data[id];
+    else $(id).value=data[id];
+   }
+  });
+ }catch(e){console.error(e);}
 }
 
 loadSettings();
 $("voiceStatus").textContent=
-  window.Capacitor?.isNativePlatform?.()
-  ?"Mode Android: mesin suara siap diperiksa."
-  :"Mode browser: menggunakan suara perangkat.";
+ window.Capacitor?.isNativePlatform?.()
+ ?"Mode Android: mesin suara siap diperiksa."
+ :"Mode browser: menggunakan suara perangkat.";
 
 $("chatEnabled").addEventListener("change",()=>{
-  $("chatStatus").textContent="Pembaca komentar: "+$("chatEnabled").checked;
-  saveSettings(false);
+ $("chatStatus").textContent="Pembaca komentar: "+$("chatEnabled").checked;
+ saveSettings(false);
 });
 
 // PERIKSA TOKEN TERSIMPAN
-
 const tokenTersimpan=localStorage.getItem("unyil_activation_token")||"";
 if(tokenTersimpan){
-  $("activationStatus").textContent="Memeriksa aktivasi tersimpan...";
-  mulaiAplikasi(tokenTersimpan);
+ $("activationStatus").textContent="Memeriksa aktivasi tersimpan...";
+ mulaiAplikasi(tokenTersimpan);
 }else{
-  $("activation").classList.remove("hidden");
-  $("appUtama").classList.add("hidden");
+ $("activation").classList.remove("hidden");
+ $("appUtama").classList.add("hidden");
 }
 </script>
 </body>
