@@ -22,14 +22,36 @@ jobs:
           npm install
           npm install @capacitor/core @capacitor/android
           npm install --save-dev @capacitor/cli
+
+      - name: Prepare Web Directory
+        run: |
           mkdir -p www
-          echo '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>Unyil Asisten</body></html>' > www/index.html
+          if [ ! -f www/index.html ]; then
+            echo '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>Unyil Asisten</body></html>' > www/index.html
+          fi
+
+      - name: Check Capacitor Config
+        run: |
+          cat capacitor.config.json
+          test -f capacitor.config.json
 
       - name: Add Android
         run: npx cap add android
 
       - name: Sync Android
         run: npx cap sync android
+
+      - name: Fix Android Internet Permission
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          fi
+
+          if ! grep -q 'android.permission.ACCESS_NETWORK_STATE' "$MANIFEST"; then
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' "$MANIFEST"
+          fi
 
       - name: Prepare Logo
         run: |
