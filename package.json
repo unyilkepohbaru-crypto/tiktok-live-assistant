@@ -11,6 +11,7 @@
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@capacitor/cli": "^7.4.3",
+    "@capacitor-community/text-to-speech": "^6.1.0",
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
     "tiktok-live-connector": "^2.1.0"
