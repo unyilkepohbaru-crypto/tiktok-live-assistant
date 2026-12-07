@@ -8,6 +8,9 @@ on:
       - "www/**"
       - "package.json"
       - "capacitor.config.json"
+      - "MainActivity.java"
+      - "OverlayPlugin.java"
+      - "FloatingService.java"
       - ".github/workflows/build-apk.yml"
 
 jobs:
@@ -32,11 +35,74 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Proses plugin suara dan overlay
+        run: |
+          npx --yes esbuild@0.25.5 www/mobile-tts.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-tts.bundle.js
+          cp /tmp/mobile-tts.bundle.js www/mobile-tts.js
+
+          npx --yes esbuild@0.25.5 www/mobile-overlay.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-overlay.bundle.js
+          cp /tmp/mobile-overlay.bundle.js www/mobile-overlay.js
+
       - name: Buat folder Android
         run: npx cap add android
 
       - name: Sinkronisasi aplikasi
         run: npx cap sync android
+
+      - name: Pasang file Java UNYIL
+        run: |
+          mkdir -p android/app/src/main/java/com/unyil/asisten
+          cp MainActivity.java android/app/src/main/java/com/unyil/asisten/
+          cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
+          cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
+
+      - name: Atur izin Android dan service overlay
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          m = p.read_text()
+
+          permissions = [
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+          ]
+
+          if not re.search(r'<manifest\b[^>]*>', m):
+              raise SystemExit("Tag manifest tidak ditemukan")
+
+          for permission in permissions:
+              if f'android:name="{permission}"' not in m:
+                  m = re.sub(
+                      r'(<manifest\b[^>]*>)',
+                      lambda x: x.group(1) +
+                      f'\n    <uses-permission android:name="{permission}" />',
+                      m,
+                      count=1
+                  )
+
+          service = """
+              <service
+                  android:name="com.unyil.asisten.FloatingService"
+                  android:enabled="true"
+                  android:exported="false"
+                  android:foregroundServiceType="specialUse">
+                  <property
+                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Unyil Asisten floating overlay bubble" />
+              </service>
+          """
+
+          if "com.unyil.asisten.FloatingService" not in m:
+              if "</application>" not in m:
+                  raise SystemExit("Tag application tidak ditemukan")
+              m = m.replace("</application>", service + "\n</application>", 1)
+
+          p.write_text(m)
+          PY
 
       - name: Build APK
         run: |
