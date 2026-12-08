@@ -103,18 +103,15 @@ function hentikanSession(session) {
   kirimStatus(session, "TikTok LIVE diputuskan");
 }
 
-async function mulaiLive(username) {
+async function mulaiLive(username, ownerSocketId) {
   const key = username.toLowerCase();
   const room = roomUsername(username);
-
-  const lama = liveSessions.get(key);
-
-  if (lama) return lama;
 
   const session = {
     key,
     username,
     room,
+    ownerSocketId,
     connection: null,
     connecting: true,
     connected: false,
@@ -142,7 +139,6 @@ async function mulaiLive(username) {
 
   session.connection = connection;
 
-  // Sambutan hanya untuk orang yang masuk setelah LIVE terhubung.
   connection.on(WebcastEvent.MEMBER, (event) => {
     if (
       liveSessions.get(key) !== session ||
@@ -170,7 +166,6 @@ async function mulaiLive(username) {
     });
   });
 
-  // Komentar lama sebelum koneksi berhasil akan diabaikan.
   connection.on(WebcastEvent.CHAT, (event) => {
     if (
       liveSessions.get(key) !== session ||
@@ -192,8 +187,6 @@ async function mulaiLive(username) {
       event.messageId ||
       event.common?.msgId;
 
-    // Dedup hanya memakai ID pesan yang benar-benar tersedia.
-    // Komentar sama yang dikirim berulang tetap bisa dibaca.
     if (commentId) {
       const commentKey = "id:" + commentId;
 
@@ -217,7 +210,6 @@ async function mulaiLive(username) {
     console.log("Komentar baru:", name, comment);
   });
 
-  // Gift juga hanya diproses setelah LIVE terhubung.
   connection.on(WebcastEvent.GIFT, (event) => {
     if (
       liveSessions.get(key) !== session ||
@@ -264,7 +256,6 @@ async function mulaiLive(username) {
       session.generation !== myGeneration
     ) return session;
 
-    // Mulai menerima komentar dan ucapan sejak titik ini.
     session.connecting = false;
     session.connected = true;
     session.connectedAt = Date.now();
@@ -274,7 +265,11 @@ async function mulaiLive(username) {
       "Berhasil terhubung ke @" + username
     );
 
-    console.log("LIVE terhubung:", username);
+    console.log(
+      "LIVE terhubung dengan sesi baru:",
+      username,
+      session.connectedAt
+    );
 
   } catch (error) {
     if (
@@ -327,25 +322,31 @@ io.on("connection", (socket) => {
     socket.data.liveKey = key;
     socket.data.liveUsername = username;
 
-    const session = liveSessions.get(key);
+    let session = liveSessions.get(key);
 
-    if (session) {
+    // Jika socket sama, pertahankan sesi yang sedang aktif.
+    if (session && session.ownerSocketId === socket.id) {
       socket.emit("status", {
         message: session.message,
         connected: session.connected,
         at: Date.now()
       });
-
-      console.log(
-        "Perangkat bergabung ke LIVE yang sudah berjalan:",
-        username
-      );
-
       return;
     }
 
+    // Jika socket baru tersambung kembali,
+    // hentikan sesi lama dan buang seluruh riwayatnya.
+    if (session) {
+      console.log(
+        "Memulai ulang sesi LIVE:",
+        username
+      );
+
+      hentikanSession(session);
+    }
+
     try {
-      await mulaiLive(username);
+      await mulaiLive(username, socket.id);
     } catch (error) {
       console.log("Kesalahan mulai LIVE:", error);
 
@@ -361,16 +362,12 @@ io.on("connection", (socket) => {
       data?.handle || socket.data.liveUsername || ""
     ).trim().replace(/^@/, "");
 
-    if (!requested) {
-      socket.emit("status", {
-        message: "Username LIVE tidak ditemukan"
-      });
-      return;
-    }
+    if (!requested) return;
 
     const session = liveSessions.get(requested.toLowerCase());
 
-    if (session) {
+    // Hanya pemilik sesi yang boleh memutus LIVE tersebut.
+    if (session && session.ownerSocketId === socket.id) {
       hentikanSession(session);
     }
   });
@@ -380,7 +377,7 @@ io.on("connection", (socket) => {
       "Perangkat terputus:",
       socket.id,
       reason,
-      "- koneksi LIVE server tetap berjalan."
+      "- sesi lama akan diganti saat tersambung kembali."
     );
   });
 });
