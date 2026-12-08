@@ -1,7 +1,10 @@
 
 package com.unyil.asisten;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -9,10 +12,60 @@ import android.provider.Settings;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "FloatingOverlay")
 public class OverlayPlugin extends Plugin {
+
+    public static final String ACTION_CONNECT =
+        "com.unyil.asisten.CONNECT_LIVE";
+
+    public static final String ACTION_DISCONNECT =
+        "com.unyil.asisten.DISCONNECT_LIVE";
+
+    public static final String ACTION_STATUS =
+        "com.unyil.asisten.LIVE_STATUS";
+
+    private BroadcastReceiver receiver;
+
+    @Override
+    public void load() {
+        super.load();
+
+        receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String action = intent.getAction();
+
+                if (ACTION_CONNECT.equals(action)) {
+                    notifyListeners("connectRequested", new JSObject());
+                } else if (ACTION_DISCONNECT.equals(action)) {
+                    notifyListeners("disconnectRequested", new JSObject());
+                } else if (ACTION_STATUS.equals(action)) {
+                    JSObject data = new JSObject();
+                    data.put("connected",
+                        intent.getBooleanExtra("connected", false));
+                    data.put("message",
+                        intent.getStringExtra("message"));
+                    notifyListeners("statusChanged", data);
+                }
+            }
+        };
+
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ACTION_CONNECT);
+        filter.addAction(ACTION_DISCONNECT);
+        filter.addAction(ACTION_STATUS);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            getContext().registerReceiver(
+                receiver, filter, Context.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            getContext().registerReceiver(receiver, filter);
+        }
+    }
 
     @PluginMethod
     public void show(PluginCall call) {
@@ -49,6 +102,27 @@ public class OverlayPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Gagal menghentikan overlay: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void updateStatus(PluginCall call) {
+        try {
+            Intent intent = new Intent(ACTION_STATUS);
+            intent.setPackage(getContext().getPackageName());
+            intent.putExtra(
+                "connected",
+                call.getBoolean("connected", false)
+            );
+            intent.putExtra(
+                "message",
+                call.getString("message", "Belum terhubung")
+            );
+
+            getContext().sendBroadcast(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Gagal memperbarui status: " + e.getMessage());
         }
     }
 }
