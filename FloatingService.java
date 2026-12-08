@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -37,6 +38,8 @@ public class FloatingService extends Service {
     private TextView statusText;
     private TextView bubbleStatusText;
     private EditText usernameInput;
+
+    private ImageView bubbleLogo;
 
     private boolean connected = false;
     private int jenis;
@@ -58,12 +61,10 @@ public class FloatingService extends Service {
                     currentMessage = message;
                 }
 
-                // Jangan hapus username jika data yang diterima kosong.
                 if (handle != null && !handle.trim().isEmpty()) {
                     currentHandle = handle.replace("@", "").trim();
                 }
 
-                // Jika username belum dikirim, ambil dari pesan server.
                 if (currentHandle.isEmpty() && message != null) {
                     Matcher matcher = Pattern
                         .compile("@([a-zA-Z0-9._]+)")
@@ -224,9 +225,36 @@ public class FloatingService extends Service {
         if (bubble != null) return;
 
         LinearLayout wadah = new LinearLayout(this);
-        wadah.setGravity(Gravity.CENTER);
+        wadah.setOrientation(LinearLayout.HORIZONTAL);
+        wadah.setGravity(Gravity.CENTER_VERTICAL);
         wadah.setPadding(dp(10), dp(6), dp(10), dp(6));
 
+        // LOGO DI SEBELAH KIRI
+        bubbleLogo = new ImageView(this);
+        bubbleLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        bubbleLogo.setPadding(dp(2), dp(2), dp(2), dp(2));
+
+        int logoId = getResources().getIdentifier(
+            "unyil_logo",
+            "drawable",
+            getPackageName()
+        );
+
+        // Jika logo khusus tidak ditemukan, gunakan ikon aplikasi.
+        if (logoId != 0) {
+            bubbleLogo.setImageResource(logoId);
+        } else {
+            bubbleLogo.setImageResource(
+                getApplicationInfo().icon
+            );
+        }
+
+        wadah.addView(
+            bubbleLogo,
+            new LinearLayout.LayoutParams(dp(44), dp(44))
+        );
+
+        // TULISAN STATUS DI SEBELAH KANAN
         bubbleStatusText = new TextView(this);
         bubbleStatusText.setTextSize(12);
         bubbleStatusText.setTypeface(null, 1);
@@ -235,15 +263,21 @@ public class FloatingService extends Service {
         bubbleStatusText.setMaxLines(2);
         bubbleStatusText.setEllipsize(TextUtils.TruncateAt.END);
 
-        wadah.addView(
-            bubbleStatusText,
-            new LinearLayout.LayoutParams(-1, -1)
-        );
+        LinearLayout.LayoutParams teksParams =
+            new LinearLayout.LayoutParams(
+                0,
+                -1,
+                1
+            );
+
+        teksParams.leftMargin = dp(5);
+
+        wadah.addView(bubbleStatusText, teksParams);
 
         bubble = wadah;
         perbaruiBubble();
 
-        params = buatParams(dp(230), dp(68));
+        params = buatParams(dp(260), dp(68));
 
         wadah.setOnTouchListener(
             new View.OnTouchListener() {
@@ -299,6 +333,7 @@ public class FloatingService extends Service {
             wm.removeView(bubble);
             bubble = null;
             bubbleStatusText = null;
+            bubbleLogo = null;
         }
     }
 
