@@ -655,7 +655,6 @@ public class FloatingService extends Service {
         return p;
     }
 
-    // Membaca logo dari aset APK.
     private Bitmap loadUnyilLogo() {
         String[] paths = {
             "public/unyil_logo.png",
@@ -708,7 +707,8 @@ public class FloatingService extends Service {
             );
         }
 
-        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // Logo ditampilkan utuh, tidak dipotong.
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setBackground(background(0xFF087FA8, 30));
         logo.setClipToOutline(true);
 
