@@ -29,7 +29,6 @@ const io = new Server(httpServer, {
   pingTimeout: 20000
 });
 
-// Koneksi LIVE disimpan di server, bukan di halaman APK.
 const liveSessions = new Map();
 
 function ambilKomentar(event) {
@@ -62,7 +61,9 @@ function kirimStatus(session, message) {
   session.message = message;
 
   io.to(session.room).emit("status", {
-    message
+    message,
+    connected: session.connected,
+    at: Date.now()
   });
 }
 
@@ -84,6 +85,8 @@ function hentikanSession(session) {
   if (!session) return;
 
   session.generation++;
+  session.connected = false;
+  session.connecting = false;
 
   if (session.connection) {
     try {
@@ -106,9 +109,7 @@ async function mulaiLive(username) {
 
   const lama = liveSessions.get(key);
 
-  if (lama) {
-    return lama;
-  }
+  if (lama) return lama;
 
   const session = {
     key,
@@ -117,6 +118,7 @@ async function mulaiLive(username) {
     connection: null,
     connecting: true,
     connected: false,
+    connectedAt: 0,
     generation: 1,
     message: "Menghubungkan ke TikTok...",
     greetedUsers: new Map(),
@@ -140,10 +142,12 @@ async function mulaiLive(username) {
 
   session.connection = connection;
 
+  // Sambutan hanya untuk orang yang masuk setelah LIVE terhubung.
   connection.on(WebcastEvent.MEMBER, (event) => {
     if (
       liveSessions.get(key) !== session ||
-      session.generation !== myGeneration
+      session.generation !== myGeneration ||
+      !session.connected
     ) return;
 
     const user = event.user || {};
@@ -161,14 +165,17 @@ async function mulaiLive(username) {
       type: "join",
       name,
       username: userId,
-      at: now
+      at: now,
+      connectedAt: session.connectedAt
     });
   });
 
+  // Komentar lama sebelum koneksi berhasil akan diabaikan.
   connection.on(WebcastEvent.CHAT, (event) => {
     if (
       liveSessions.get(key) !== session ||
-      session.generation !== myGeneration
+      session.generation !== myGeneration ||
+      !session.connected
     ) return;
 
     const user = event.user || {};
@@ -185,13 +192,17 @@ async function mulaiLive(username) {
       event.messageId ||
       event.common?.msgId;
 
-    const commentKey = commentId
-      ? "id:" + commentId
-      : "text:" + userId + ":" + comment;
+    // Dedup hanya memakai ID pesan yang benar-benar tersedia.
+    // Komentar sama yang dikirim berulang tetap bisa dibaca.
+    if (commentId) {
+      const commentKey = "id:" + commentId;
 
-    if (session.processedComments.has(commentKey)) return;
+      if (session.processedComments.has(commentKey)) return;
 
-    session.processedComments.set(commentKey, Date.now());
+      session.processedComments.set(commentKey, Date.now());
+    }
+
+    const now = Date.now();
 
     io.to(room).emit("live-event", {
       type: "comment",
@@ -199,16 +210,19 @@ async function mulaiLive(username) {
       username: userId,
       comment,
       text: comment,
-      at: Date.now()
+      at: now,
+      connectedAt: session.connectedAt
     });
 
-    console.log("Komentar:", name, comment);
+    console.log("Komentar baru:", name, comment);
   });
 
+  // Gift juga hanya diproses setelah LIVE terhubung.
   connection.on(WebcastEvent.GIFT, (event) => {
     if (
       liveSessions.get(key) !== session ||
-      session.generation !== myGeneration
+      session.generation !== myGeneration ||
+      !session.connected
     ) return;
 
     const user = event.user || {};
@@ -222,7 +236,8 @@ async function mulaiLive(username) {
         event.giftName ||
         "Gift",
       repeatCount: event.repeatCount || event.giftCount || 1,
-      at: Date.now()
+      at: Date.now(),
+      connectedAt: session.connectedAt
     });
   });
 
@@ -249,8 +264,10 @@ async function mulaiLive(username) {
       session.generation !== myGeneration
     ) return session;
 
+    // Mulai menerima komentar dan ucapan sejak titik ini.
     session.connecting = false;
     session.connected = true;
+    session.connectedAt = Date.now();
 
     kirimStatus(
       session,
@@ -306,16 +323,17 @@ io.on("connection", (socket) => {
     const key = username.toLowerCase();
     const room = roomUsername(username);
 
-    // Bergabung ke ruang LIVE agar menerima komentar dan gift.
     socket.join(room);
     socket.data.liveKey = key;
     socket.data.liveUsername = username;
 
-    let session = liveSessions.get(key);
+    const session = liveSessions.get(key);
 
     if (session) {
       socket.emit("status", {
-        message: session.message
+        message: session.message,
+        connected: session.connected,
+        at: Date.now()
       });
 
       console.log(
@@ -358,8 +376,6 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", (reason) => {
-    // PENTING:
-    // Jangan hentikan koneksi TikTok ketika halaman APK terputus.
     console.log(
       "Perangkat terputus:",
       socket.id,
