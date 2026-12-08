@@ -39,7 +39,6 @@ jobs:
       - name: Periksa file aplikasi
         run: |
           echo "Memeriksa file UNYIL ASISTEN"
-          ls -la www/
           test -f www/index.html
           test -f www/mobile-tts.js
           test -f www/mobile-overlay.js
@@ -61,6 +60,32 @@ jobs:
 
       - name: Sinkronisasi aplikasi
         run: npx cap sync android
+
+      - name: Tambahkan pustaka Socket.IO Android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle")
+          if not p.exists():
+              raise SystemExit("File android/app/build.gradle tidak ditemukan")
+
+          content = p.read_text()
+
+          dependency = "implementation('io.socket:socket.io-client:2.1.0')"
+
+          if dependency not in content:
+              if "dependencies {" not in content:
+                  raise SystemExit("Blok dependencies tidak ditemukan")
+              content = content.replace(
+                  "dependencies {",
+                  "dependencies {\n    " + dependency,
+                  1
+              )
+
+          p.write_text(content)
+          print("Socket.IO Android berhasil ditambahkan")
+          PY
 
       - name: Pasang file Java UNYIL
         run: |
@@ -84,6 +109,7 @@ jobs:
           m = p.read_text()
 
           permissions = [
+              "android.permission.INTERNET",
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
@@ -107,7 +133,7 @@ jobs:
                   android:foregroundServiceType="specialUse">
                   <property
                       android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                      android:value="Unyil Asisten floating overlay bubble" />
+                      android:value="Unyil Asisten floating overlay and LIVE connection" />
               </service>
           """
 
