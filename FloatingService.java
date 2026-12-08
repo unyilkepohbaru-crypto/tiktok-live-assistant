@@ -21,6 +21,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -32,18 +33,31 @@ public class FloatingService extends Service {
 
     private TextView statusText;
     private TextView bubbleStatusText;
+    private EditText usernameInput;
 
     private boolean connected = false;
     private int jenis;
+
+    private String currentHandle = "";
+    private String currentMessage = "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG";
 
     private final BroadcastReceiver statusReceiver =
         new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
 
-                connected = intent.getBooleanExtra(
-                    "connected", false
-                );
+                connected = intent.getBooleanExtra("connected", false);
+
+                String message = intent.getStringExtra("message");
+                String handle = intent.getStringExtra("handle");
+
+                if (message != null && !message.isEmpty()) {
+                    currentMessage = message;
+                }
+
+                if (handle != null) {
+                    currentHandle = handle.replace("@", "").trim();
+                }
 
                 perbaruiBubble();
                 perbaruiStatus();
@@ -156,13 +170,17 @@ public class FloatingService extends Service {
         return p;
     }
 
-    private void kirimPerintah(String action) {
+    private void kirimPerintah(String action, String handle) {
         Intent intent = new Intent(action);
         intent.setPackage(getPackageName());
+
+        if (handle != null) {
+            intent.putExtra("handle", handle);
+        }
+
         sendBroadcast(intent);
     }
 
-    // STATUS GELEMBUNG
     private void perbaruiBubble() {
 
         if (bubbleStatusText == null) return;
@@ -171,10 +189,13 @@ public class FloatingService extends Service {
             ? 0xFF65E6A5
             : 0xFFFF7777;
 
+        String nama = currentHandle.isEmpty()
+            ? "Username belum diisi"
+            : "@" + currentHandle;
+
         bubbleStatusText.setText(
-            connected
-                ? "SERVER TERHUBUNG - LIVE TERHUBUNG"
-                : "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
+            (connected ? "● LIVE TERHUBUNG" : "● LIVE BELUM TERHUBUNG")
+            + "\n" + nama
         );
 
         bubbleStatusText.setTextColor(warna);
@@ -190,26 +211,25 @@ public class FloatingService extends Service {
 
         LinearLayout wadah = new LinearLayout(this);
         wadah.setGravity(Gravity.CENTER);
-        wadah.setPadding(dp(8), dp(8), dp(8), dp(8));
+        wadah.setPadding(dp(10), dp(6), dp(10), dp(6));
 
         bubbleStatusText = new TextView(this);
-        bubbleStatusText.setTextSize(11);
+        bubbleStatusText.setTextSize(12);
         bubbleStatusText.setTypeface(null, 1);
         bubbleStatusText.setGravity(Gravity.CENTER);
-        bubbleStatusText.setSingleLine(true);
+        bubbleStatusText.setSingleLine(false);
+        bubbleStatusText.setMaxLines(2);
         bubbleStatusText.setEllipsize(TextUtils.TruncateAt.END);
 
         wadah.addView(
             bubbleStatusText,
-            new LinearLayout.LayoutParams(
-                -1, -1
-            )
+            new LinearLayout.LayoutParams(-1, -1)
         );
 
         bubble = wadah;
         perbaruiBubble();
 
-        params = buatParams(dp(300), dp(60));
+        params = buatParams(dp(230), dp(68));
 
         wadah.setOnTouchListener(
             new View.OnTouchListener() {
@@ -275,9 +295,7 @@ public class FloatingService extends Service {
 
         LinearLayout utama = new LinearLayout(this);
         utama.setOrientation(LinearLayout.VERTICAL);
-        utama.setPadding(
-            dp(12), dp(10), dp(12), dp(12)
-        );
+        utama.setPadding(dp(12), dp(10), dp(12), dp(12));
         utama.setBackground(bentuk(0xFF172238, 16));
 
         LinearLayout kepala = new LinearLayout(this);
@@ -296,7 +314,6 @@ public class FloatingService extends Service {
 
         Button kecil = new Button(this);
         kecil.setText("—");
-
         kepala.addView(
             kecil,
             new LinearLayout.LayoutParams(dp(45), dp(45))
@@ -304,7 +321,6 @@ public class FloatingService extends Service {
 
         Button tutup = new Button(this);
         tutup.setText("X");
-
         kepala.addView(
             tutup,
             new LinearLayout.LayoutParams(dp(45), dp(45))
@@ -312,10 +328,30 @@ public class FloatingService extends Service {
 
         utama.addView(kepala);
 
+        TextView label = new TextView(this);
+        label.setText("USERNAME TIKTOK");
+        label.setTextColor(0xFF55DFFF);
+        label.setTextSize(13);
+        label.setPadding(0, dp(10), 0, dp(4));
+        utama.addView(label);
+
+        usernameInput = new EditText(this);
+        usernameInput.setSingleLine(true);
+        usernameInput.setTextColor(Color.BLACK);
+        usernameInput.setHintTextColor(0xFF777777);
+        usernameInput.setHint("Masukkan username tanpa @");
+        usernameInput.setText(currentHandle);
+        usernameInput.setPadding(dp(10), dp(8), dp(10), dp(8));
+        usernameInput.setBackground(bentuk(0xFFFFFFFF, 8));
+
+        utama.addView(
+            usernameInput,
+            new LinearLayout.LayoutParams(-1, dp(48))
+        );
+
         statusText = new TextView(this);
         statusText.setTextSize(14);
         statusText.setPadding(0, dp(12), 0, dp(12));
-
         utama.addView(statusText);
         perbaruiStatus();
 
@@ -324,23 +360,48 @@ public class FloatingService extends Service {
         sambung.setBackgroundColor(0xFF16834A);
         utama.addView(sambung);
 
-        sambung.setOnClickListener(v ->
-            kirimPerintah(OverlayPlugin.ACTION_CONNECT)
-        );
+        sambung.setOnClickListener(v -> {
+
+            String handle = usernameInput.getText()
+                .toString().trim().replace("@", "");
+
+            if (handle.isEmpty()) {
+                usernameInput.setError("Username harus diisi");
+                return;
+            }
+
+            currentHandle = handle;
+            connected = false;
+
+            perbaruiBubble();
+            perbaruiStatus();
+
+            kirimPerintah(
+                OverlayPlugin.ACTION_CONNECT,
+                currentHandle
+            );
+
+        });
 
         Button putus = new Button(this);
         putus.setText("PUTUSKAN LIVE");
         putus.setBackgroundColor(0xFFB83232);
         utama.addView(putus);
 
-        putus.setOnClickListener(v ->
-            kirimPerintah(OverlayPlugin.ACTION_DISCONNECT)
-        );
+        putus.setOnClickListener(v -> {
+            connected = false;
+            perbaruiBubble();
+            perbaruiStatus();
+
+            kirimPerintah(
+                OverlayPlugin.ACTION_DISCONNECT,
+                null
+            );
+        });
 
         Button suara = new Button(this);
         suara.setText("BUKA PENGATURAN SUARA");
         utama.addView(suara);
-
         suara.setOnClickListener(v -> bukaAplikasi());
 
         panel = utama;
@@ -385,6 +446,11 @@ public class FloatingService extends Service {
         );
 
         kecil.setOnClickListener(v -> {
+            if (usernameInput != null) {
+                currentHandle = usernameInput.getText()
+                    .toString().trim().replace("@", "");
+            }
+
             hapusPanel();
             tampilkanBubble();
         });
@@ -400,8 +466,8 @@ public class FloatingService extends Service {
 
         statusText.setText(
             connected
-                ? "● LIVE TERHUBUNG"
-                : "● LIVE BELUM TERHUBUNG"
+                ? "● LIVE TERHUBUNG\n@" + currentHandle
+                : "● LIVE BELUM TERHUBUNG\n@" + currentHandle
         );
 
         statusText.setTextColor(
@@ -415,6 +481,7 @@ public class FloatingService extends Service {
             wm.removeView(panel);
             panel = null;
             statusText = null;
+            usernameInput = null;
         }
     }
 
