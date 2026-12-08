@@ -32,6 +32,9 @@ const io = new Server(httpServer, {
 
 const liveSessions = new Map();
 
+// RIWAYAT KOMENTAR GLOBAL, TIDAK DIHAPUS SAAT RECONNECT
+const riwayatKomentar = new Map();
+
 function ambilKomentar(event) {
   const kemungkinan = [
     event?.comment,
@@ -72,22 +75,92 @@ function kirimStatus(session, message) {
 function bersihkanRiwayat(map, batasUmur) {
   const sekarang = Date.now();
 
-  for (const [key, waktu] of map) {
-    if (sekarang - waktu > batasUmur) {
+  for (const [key, data] of map) {
+    const waktu = typeof data === "number"
+      ? data
+      : data.waktu;
+
+    const umur = typeof data === "number"
+      ? batasUmur
+      : data.batasUmur;
+
+    if (sekarang - waktu > umur) {
       map.delete(key);
     }
   }
 
-  while (map.size > 3000) {
+  while (map.size > 5000) {
     map.delete(map.keys().next().value);
   }
+}
+
+// CEGAH KOMENTAR LAMA DIBACA ULANG
+function komentarSudahDiproses(username, event, userId, comment) {
+  const sekarang = Date.now();
+
+  bersihkanRiwayat(riwayatKomentar, 3600000);
+
+  const commentId =
+    event?.msgId ||
+    event?.messageId ||
+    event?.common?.msgId;
+
+  let commentKey;
+  let batasUmur;
+
+  if (commentId) {
+    // ID komentar TikTok: simpan selama 1 jam
+    commentKey =
+      username.toLowerCase() + ":id:" + String(commentId);
+
+    batasUmur = 3600000;
+
+  } else {
+    // Cadangan jika TikTok tidak memberikan ID komentar
+    const teks = String(comment)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+
+    commentKey =
+      username.toLowerCase() +
+      ":text:" +
+      String(userId).toLowerCase() +
+      ":" +
+      teks;
+
+    // Komentar identik dari pengguna sama dalam 30 detik
+    // dianggap sebagai pengiriman ulang.
+    batasUmur = 30000;
+  }
+
+  const sebelumnya = riwayatKomentar.get(commentKey);
+
+  if (sebelumnya) {
+    const waktu = typeof sebelumnya === "number"
+      ? sebelumnya
+      : sebelumnya.waktu;
+
+    const umur = sekarang - waktu;
+
+    if (umur < batasUmur) {
+      console.log("Komentar duplikat diabaikan:", comment);
+      return true;
+    }
+  }
+
+  riwayatKomentar.set(commentKey, {
+    waktu: sekarang,
+    batasUmur
+  });
+
+  return false;
 }
 
 // Menandai LIVE benar-benar terputus
 function tandaiTerputus(session, alasan) {
   if (!session) return;
 
-  // Abaikan event dari sesi lama
   if (liveSessions.get(session.key) !== session) return;
 
   session.generation++;
@@ -146,8 +219,7 @@ async function mulaiLive(username, ownerSocketId) {
     connectedAt: 0,
     generation: 1,
     message: "Menghubungkan ke TikTok...",
-    greetedUsers: new Map(),
-    processedComments: new Map()
+    greetedUsers: new Map()
   };
 
   liveSessions.set(key, session);
@@ -167,7 +239,6 @@ async function mulaiLive(username, ownerSocketId) {
 
   session.connection = connection;
 
-  // TikTok LIVE berakhir atau dihentikan
   connection.on(ControlEvent.STREAM_END, (event) => {
     console.log("TikTok LIVE selesai:", username, event);
 
@@ -177,7 +248,6 @@ async function mulaiLive(username, ownerSocketId) {
     );
   });
 
-  // WebSocket TikTok benar-benar terputus
   connection.on(ControlEvent.DISCONNECTED, (event) => {
     console.log("TikTok disconnected:", username, event);
 
@@ -227,19 +297,16 @@ async function mulaiLive(username, ownerSocketId) {
 
     if (!comment) return;
 
-    bersihkanRiwayat(session.processedComments, 3600000);
-
-    const commentId =
-      event.msgId ||
-      event.messageId ||
-      event.common?.msgId;
-
-    if (commentId) {
-      const commentKey = "id:" + commentId;
-
-      if (session.processedComments.has(commentKey)) return;
-
-      session.processedComments.set(commentKey, Date.now());
+    // PERIKSA RIWAYAT GLOBAL SEBELUM MENGIRIM KOMENTAR
+    if (
+      komentarSudahDiproses(
+        username,
+        event,
+        userId,
+        comment
+      )
+    ) {
+      return;
     }
 
     io.to(room).emit("live-event", {
