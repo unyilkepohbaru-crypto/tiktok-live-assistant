@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNYIL ASISTEN</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -47,6 +48,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 </style>
 </head>
+
 <body>
 <main>
 
@@ -147,6 +149,8 @@ let speaking=false;
 let voices=[];
 let lastEvents={};
 let overlayListenersReady=false;
+let lastOverlayConnected=false;
+let lastOverlayMessage="LIVE BELUM TERHUBUNG";
 
 function log(msg){
  const d=document.createElement("div");
@@ -158,8 +162,16 @@ function clearLog(){
  $("log").textContent="Aktivitas dibersihkan.";
 }
 
-// STATUS OVERLAY
+// USERNAME
+function ambilUsername(){
+ return $("username").value.trim().replace(/^@/,"");
+}
+
+// KIRIM STATUS DAN USERNAME KE GELEMBUNG
 async function updateOverlayStatus(connected,message){
+ lastOverlayConnected=!!connected;
+ lastOverlayMessage=String(message||"");
+
  try{
   if(!window.Capacitor?.isNativePlatform?.())return;
 
@@ -167,17 +179,31 @@ async function updateOverlayStatus(connected,message){
   if(!plugin)return;
 
   await plugin.updateStatus({
-   connected:connected,
-   message:message,
-   handle:$("username").value.trim().replace(/^@/,"")
+   connected:lastOverlayConnected,
+   message:lastOverlayMessage,
+   handle:ambilUsername()
   });
+
  }catch(e){
   console.log("Status overlay:",e);
  }
 }
 
+// SINKRONISASI USERNAME DARI WEBSITE KE GELEMBUNG
+async function sinkronUsername(){
+ const handle=ambilUsername();
+
+ if(!handle)return;
+
+ await updateOverlayStatus(
+  lastOverlayConnected,
+  lastOverlayMessage
+ );
+}
+
 // LISTENER PANEL MELAYANG
 async function pasangListenerOverlay(){
+
  if(overlayListenersReady)return;
  if(!window.Capacitor?.isNativePlatform?.())return;
 
@@ -187,6 +213,7 @@ async function pasangListenerOverlay(){
  overlayListenersReady=true;
 
  await plugin.addListener("connectRequested",data=>{
+
   const handle=String(data?.handle||"")
    .trim().replace(/^@/,"");
 
@@ -198,9 +225,11 @@ async function pasangListenerOverlay(){
   $("username").value=handle;
   saveSettings(false);
 
+  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
+
   if(socket?.connected){
    $("status").textContent="Menghubungkan ke @"+handle;
-   socket.emit("connect-live",{handle});
+   socket.emit("connect-live",{handle:handle});
   }else{
    $("status").textContent="Server belum terhubung.";
    log("Server belum terhubung.");
@@ -212,6 +241,9 @@ async function pasangListenerOverlay(){
  });
 
  log("Penghubung panel melayang siap.");
+
+ // Kirim username tersimpan ke gelembung
+ sinkronUsername();
 }
 
 // KONEKSI SERVER
@@ -391,7 +423,7 @@ function connectLive(){
   return;
  }
 
- const handle=$("username").value.trim().replace(/^@/,"");
+ const handle=ambilUsername();
 
  if(!handle){
   alert("Masukkan username TikTok.");
@@ -404,7 +436,7 @@ function connectLive(){
 
  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
 
- socket.emit("connect-live",{handle});
+ socket.emit("connect-live",{handle:handle});
 }
 
 function disconnectLive(){
@@ -425,7 +457,10 @@ function pasangEventSocket(){
   $("status").textContent=
    "SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
 
-  updateOverlayStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG");
+  updateOverlayStatus(
+   false,
+   "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
+  );
 
   log("Server terhubung: "+socket.id);
  });
@@ -449,17 +484,19 @@ function pasangEventSocket(){
  });
 
  socket.on("status",d=>{
-  const message=d?.message||"Status berubah";
+
+  const message=String(d?.message||"Status berubah");
 
   $("status").textContent=message;
 
-  const connected=message.startsWith("Berhasil terhubung ke @");
+  // Mengenali pesan sukses dari server
+  const connected=
+   /berhasil terhubung ke @/i.test(message) ||
+   /terhubung.*@[\w.]+/i.test(message);
 
   updateOverlayStatus(
    connected,
-   connected
-    ?"SERVER TERHUBUNG - LIVE TERHUBUNG"
-    :"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
+   message
   );
 
   log(message);
@@ -508,7 +545,6 @@ function pasangEventSocket(){
      :comment;
 
     speak(message);
-
    }
 
   }else if(type==="gift"){
@@ -526,7 +562,6 @@ function pasangEventSocket(){
       .replaceAll("{gift}",gift)
       .replaceAll("{jumlah}",String(count))
     );
-
    }
   }
  });
@@ -542,11 +577,12 @@ async function aktifkanOverlay(){
 
  try{
   await pasangListenerOverlay();
+
   await window.Capacitor.Plugins.FloatingOverlay.show();
 
-  updateOverlayStatus(
-   false,
-   "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
+  await updateOverlayStatus(
+   lastOverlayConnected,
+   lastOverlayMessage
   );
 
   log("Overlay diaktifkan.");
@@ -621,7 +657,13 @@ function loadSettings(){
  }
 }
 
+// MULAI
 loadSettings();
+
+$("username").addEventListener("input",()=>{
+ saveSettings(false);
+ sinkronUsername();
+});
 
 $("chatEnabled").addEventListener("change",()=>{
  $("chatStatus").textContent=
