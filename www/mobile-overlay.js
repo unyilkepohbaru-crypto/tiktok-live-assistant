@@ -37,8 +37,56 @@ window.UnyilOverlay = {
     } catch (e) {
       console.error('Gagal update status overlay:', e);
     }
+  },
+
+  async simpanPengaturan(settings) {
+    if (!Capacitor.isNativePlatform()) return;
+
+    try {
+      await FloatingOverlay.saveSettings({ settings });
+    } catch (e) {
+      console.error('Gagal menyimpan pengaturan Android:', e);
+    }
+  },
+
+  async ambilPengaturan() {
+    if (!Capacitor.isNativePlatform()) return null;
+
+    try {
+      const result = await FloatingOverlay.getSettings();
+      return result?.settings || null;
+    } catch (e) {
+      console.error('Gagal mengambil pengaturan Android:', e);
+      return null;
+    }
   }
 };
+
+// Sinkronkan pengaturan Android dengan halaman APK
+window.addEventListener('load', async () => {
+  if (!Capacitor.isNativePlatform()) return;
+
+  const settings = await window.UnyilOverlay.ambilPengaturan();
+
+  if (settings) {
+    try {
+      const lama = JSON.parse(
+        localStorage.getItem('unyilSettings') || '{}'
+      );
+
+      localStorage.setItem(
+        'unyilSettings',
+        JSON.stringify({ ...lama, ...settings })
+      );
+
+      if (typeof window.UnyilLoadSettings === 'function') {
+        window.UnyilLoadSettings();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+});
 
 // Username dari gelembung masuk ke APK
 FloatingOverlay.addListener('connectRequested', (data) => {
@@ -56,7 +104,6 @@ FloatingOverlay.addListener('connectRequested', (data) => {
   if (input) {
     input.value = handle;
 
-    // Simpan agar tidak perlu mengetik ulang
     if (typeof window.UnyilSaveSettings === 'function') {
       window.UnyilSaveSettings();
     }
