@@ -110,15 +110,17 @@ label{display:block;margin-top:12px;color:#dce8f5}
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
 const socket=io(SERVER);
 const $=id=>document.getElementById(id);
+
 let queue=[];
 let speaking=false;
 let voices=[];
+let liveConnected=false;
 
 async function aktifkanOverlay(){
 try{
 if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
 await window.UnyilOverlay.aktifkan();
-$("overlayStatus").textContent="Periksa izin tampil di atas aplikasi lain. Jika diminta, izinkan lalu coba lagi.";
+$("overlayStatus").textContent="Gelembung diaktifkan.";
 }catch(e){
 $("overlayStatus").textContent="Overlay gagal: "+e.message;
 }
@@ -128,10 +130,22 @@ async function hentikanOverlay(){
 try{
 if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
 await window.UnyilOverlay.hentikan();
-$("overlayStatus").textContent="Perintah menghentikan overlay dikirim.";
+$("overlayStatus").textContent="Overlay dihentikan.";
 }catch(e){
 $("overlayStatus").textContent="Gagal: "+e.message;
 }
+}
+
+function kirimStatusOverlay(connected,message){
+if(window.UnyilOverlay){
+window.UnyilOverlay.updateStatus(connected,message);
+}
+}
+
+function perbaruiStatus(connected,message){
+liveConnected=connected;
+$("status").textContent=message;
+kirimStatusOverlay(connected,message);
 }
 
 function log(msg){
@@ -139,7 +153,10 @@ const d=document.createElement("div");
 d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
 $("log").prepend(d);
 }
-function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
+
+function clearLog(){
+$("log").textContent="Aktivitas dibersihkan.";
+}
 
 async function speak(message){
 if(!message)return;
@@ -151,8 +168,10 @@ async function playQueue(){
 if(speaking||!queue.length)return;
 speaking=true;
 const message=queue.shift();
+
 try{
-const native=window.Capacitor?.isNativePlatform?.() && window.UnyilTTS;
+const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
+
 if(native){
 await window.UnyilTTS.speak({
 text:message,
@@ -181,6 +200,7 @@ $("voiceStatus").textContent="Mesin suara tidak tersedia.";
 console.error(e);
 $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
 }
+
 speaking=false;
 setTimeout(playQueue,150);
 }
@@ -188,11 +208,13 @@ setTimeout(playQueue,150);
 async function stopSpeech(){
 queue=[];
 if("speechSynthesis" in window)speechSynthesis.cancel();
+
 try{
-if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
+if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS){
 await window.UnyilTTS.stop();
 }
 }catch(e){console.error(e);}
+
 speaking=false;
 log("Suara dihentikan");
 }
@@ -201,6 +223,7 @@ function loadVoices(){
 if(!("speechSynthesis" in window))return;
 voices=speechSynthesis.getVoices();
 $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
+
 voices.forEach(v=>{
 const o=document.createElement("option");
 o.value=v.name;
@@ -208,39 +231,88 @@ o.textContent=v.name+" ("+v.lang+")";
 $("voiceSelect").appendChild(o);
 });
 }
+
 if("speechSynthesis" in window){
 speechSynthesis.onvoiceschanged=loadVoices;
 loadVoices();
 }
 
-function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
-function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
-function testComment(){
-speak($("chatName").checked?"Budi berkomentar: Halo semuanya, apa kabar?":"Halo semuanya, apa kabar?");
+function testVoice(){
+speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");
 }
+
+function testJoin(){
+speak($("joinText").value.replaceAll("{nama}","Budi"));
+}
+
+function testComment(){
+speak($("chatName").checked?
+"Budi berkomentar: Halo semuanya, apa kabar?":
+"Halo semuanya, apa kabar?");
+}
+
 function testGift(){
-speak($("giftText").value.replaceAll("{nama}","Teman").replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
+speak($("giftText").value
+.replaceAll("{nama}","Teman")
+.replaceAll("{gift}","Mawar")
+.replaceAll("{jumlah}","1"));
 }
 
 function connectLive(){
 const handle=$("username").value.trim().replace("@","");
-if(!handle){alert("Masukkan username TikTok");return;}
+
+if(!handle){
+alert("Masukkan username TikTok");
+return;
+}
+
 saveSettings(false);
-$("status").textContent="Menghubungkan...";
+$("status").textContent="Menghubungkan TikTok LIVE...";
 socket.emit("connect-live",{handle});
 }
+
 function disconnectLive(){
-socket.emit("disconnect-live");
 $("status").textContent="Memutuskan koneksi...";
+socket.emit("disconnect-live");
 }
 
-socket.on("connect",()=>$("status").textContent="Server terhubung");
-socket.on("disconnect",()=>$("status").textContent="Server terputus");
-socket.on("status",d=>$("status").textContent=d?.message||d?.state||"Status berubah");
+// Penghubung tombol panel melayang
+window.UnyilLiveConnect=connectLive;
+window.UnyilLiveDisconnect=disconnectLive;
+
+// Status koneksi dari server
+socket.on("connect",()=>{
+$("status").textContent="Server terhubung, LIVE belum dipastikan tersambung.";
+});
+
+socket.on("disconnect",()=>{
+perbaruiStatus(false,"SERVER TERPUTUS");
+});
+
+socket.on("status",d=>{
+const pesan=d?.message||d?.state||"Status berubah";
+let connected=false;
+
+if(typeof d?.connected==="boolean"){
+connected=d.connected;
+}else{
+const state=String(d?.state||d?.message||"").toLowerCase();
+
+if(/terputus|disconnected|gagal|error|belum terhubung/.test(state)){
+connected=false;
+}else if(/terhubung|connected|berhasil tersambung/.test(state)){
+connected=true;
+}
+}
+
+perbaruiStatus(connected,pesan);
+});
 
 const lastEvents={};
+
 socket.on("live-event",event=>{
 if(!event)return;
+
 const name=event.name||event.username||"Teman";
 const type=String(event.type||"").toLowerCase();
 
@@ -248,37 +320,65 @@ if(type==="join"){
 const key="join:"+name;
 if(Date.now()-(lastEvents[key]||0)<60000)return;
 lastEvents[key]=Date.now();
+
 log("👋 ORANG MASUK: "+name);
-if($("joinEnabled").checked)speak($("joinText").value.replaceAll("{nama}",name));
+
+if($("joinEnabled").checked){
+speak($("joinText").value.replaceAll("{nama}",name));
+}
+
 }else if(type==="comment"||type==="chat"){
 const comment=event.comment||event.text||event.message||"";
 if(!comment)return;
+
 const key="comment:"+name+":"+comment;
 if(Date.now()-(lastEvents[key]||0)<3000)return;
 lastEvents[key]=Date.now();
+
 log("💬 "+name+": "+comment);
-if($("chatEnabled").checked)speak($("chatName").checked?name+" berkomentar: "+comment:comment);
+
+if($("chatEnabled").checked){
+speak($("chatName").checked?
+name+" berkomentar: "+comment:comment);
+}
+
 }else if(type==="gift"){
 const gift=event.giftName||event.gift||"gift";
 const count=Number(event.repeatCount||event.count||1);
+
 log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+
 if($("giftEnabled").checked){
-speak($("giftText").value.replaceAll("{nama}",name).replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count)));
+speak($("giftText").value
+.replaceAll("{nama}",name)
+.replaceAll("{gift}",gift)
+.replaceAll("{jumlah}",String(count)));
 }
 }
 });
 
 function saveSettings(show=true){
-const ids=["username","joinEnabled","joinText","chatEnabled","chatName","giftEnabled","giftText","language","voiceSelect","speed","volume"];
+const ids=[
+"username","joinEnabled","joinText",
+"chatEnabled","chatName","giftEnabled",
+"giftText","language","voiceSelect","speed","volume"
+];
+
 const data={};
-ids.forEach(id=>data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value);
+
+ids.forEach(id=>{
+data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
+});
+
 localStorage.setItem("unyilSettings",JSON.stringify(data));
+
 if(show)alert("Pengaturan disimpan.");
 }
 
 function loadSettings(){
 try{
 const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+
 Object.keys(data).forEach(id=>{
 if($(id)){
 if($(id).type==="checkbox")$(id).checked=data[id];
@@ -287,11 +387,15 @@ else $(id).value=data[id];
 });
 }catch(e){}
 }
+
 loadSettings();
 
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
 ?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
 :"Mode browser: menggunakan suara perangkat.";
+
+// Status awal panel: belum terhubung
+kirimStatusOverlay(false,"BELUM TERHUBUNG");
 </script>
 </body>
 </html>
