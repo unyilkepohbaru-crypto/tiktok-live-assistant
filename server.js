@@ -1,9 +1,11 @@
+
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
 import {
   TikTokLiveConnection,
-  WebcastEvent
+  WebcastEvent,
+  ControlEvent
 } from "tiktok-live-connector";
 
 const app = express();
@@ -81,6 +83,32 @@ function bersihkanRiwayat(map, batasUmur) {
   }
 }
 
+// Menandai LIVE benar-benar terputus
+function tandaiTerputus(session, alasan) {
+  if (!session) return;
+
+  // Abaikan event dari sesi lama
+  if (liveSessions.get(session.key) !== session) return;
+
+  session.generation++;
+  session.connected = false;
+  session.connecting = false;
+
+  liveSessions.delete(session.key);
+
+  console.log(
+    "LIVE TERPUTUS:",
+    session.username,
+    alasan || "Koneksi TikTok terputus"
+  );
+
+  kirimStatus(
+    session,
+    "LIVE TERPUTUS: " +
+    (alasan || "Koneksi TikTok terputus")
+  );
+}
+
 function hentikanSession(session) {
   if (!session) return;
 
@@ -88,16 +116,16 @@ function hentikanSession(session) {
   session.connected = false;
   session.connecting = false;
 
+  if (liveSessions.get(session.key) === session) {
+    liveSessions.delete(session.key);
+  }
+
   if (session.connection) {
     try {
       session.connection.disconnect();
     } catch (error) {
       console.log("Disconnect:", error.message);
     }
-  }
-
-  if (liveSessions.get(session.key) === session) {
-    liveSessions.delete(session.key);
   }
 
   kirimStatus(session, "TikTok LIVE diputuskan");
@@ -138,6 +166,26 @@ async function mulaiLive(username, ownerSocketId) {
   });
 
   session.connection = connection;
+
+  // TikTok LIVE berakhir atau dihentikan
+  connection.on(ControlEvent.STREAM_END, (event) => {
+    console.log("TikTok LIVE selesai:", username, event);
+
+    tandaiTerputus(
+      session,
+      "Siaran TikTok telah berakhir atau dihentikan"
+    );
+  });
+
+  // WebSocket TikTok benar-benar terputus
+  connection.on(ControlEvent.DISCONNECTED, (event) => {
+    console.log("TikTok disconnected:", username, event);
+
+    tandaiTerputus(
+      session,
+      "Koneksi TikTok terputus"
+    );
+  });
 
   connection.on(WebcastEvent.MEMBER, (event) => {
     if (
@@ -230,19 +278,13 @@ async function mulaiLive(username, ownerSocketId) {
     });
   });
 
-  connection.on("error", (error) => {
+  connection.on(ControlEvent.ERROR, (error) => {
     if (
       liveSessions.get(key) !== session ||
       session.generation !== myGeneration
     ) return;
 
     console.log("TikTok error:", error);
-
-    kirimStatus(
-      session,
-      "Kesalahan TikTok: " +
-      (error?.message || "Tidak diketahui")
-    );
   });
 
   try {
@@ -251,7 +293,13 @@ async function mulaiLive(username, ownerSocketId) {
     if (
       liveSessions.get(key) !== session ||
       session.generation !== myGeneration
-    ) return session;
+    ) {
+      try {
+        connection.disconnect();
+      } catch (_) {}
+
+      return session;
+    }
 
     session.connecting = false;
     session.connected = true;
@@ -305,7 +353,9 @@ io.on("connection", (socket) => {
 
     if (!username) {
       socket.emit("status", {
-        message: "Masukkan username TikTok terlebih dahulu"
+        message: "Masukkan username TikTok terlebih dahulu",
+        connected: false,
+        connectedAt: 0
       });
       return;
     }
@@ -344,7 +394,9 @@ io.on("connection", (socket) => {
 
       socket.emit("status", {
         message: "Gagal memulai LIVE: " +
-          (error?.message || "Kesalahan tidak diketahui")
+          (error?.message || "Kesalahan tidak diketahui"),
+        connected: false,
+        connectedAt: 0
       });
     }
   });
