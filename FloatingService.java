@@ -15,24 +15,33 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.speech.tts.TextToSpeech;
-import android.text.TextUtils;
+import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import org.json.JSONObject;
 
 import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import io.socket.client.IO;
 import io.socket.client.Socket;
@@ -46,115 +55,151 @@ public class FloatingService extends Service {
     private View bubble, panel;
     private WindowManager.LayoutParams params;
 
-    private TextView statusText;
-    private TextView bubbleStatusText;
+    private TextView bubbleText, statusText;
     private EditText usernameInput;
-    private ImageView bubbleLogo;
+    private EditText joinTextInput, giftTextInput;
 
-    private boolean connected = false;
+    private CheckBox joinEnabled, chatEnabled, chatName, giftEnabled;
+    private Spinner languageSpinner, voiceSpinner;
+    private SeekBar speedBar, volumeBar;
+
+    private final List<Voice> availableVoices = new ArrayList<>();
+
+    private SharedPreferences prefs;
+    private Socket socket;
+    private TextToSpeech tts;
+
+    private boolean ttsReady = false;
     private boolean receiverRegistered = false;
+    private boolean connected = false;
+    private boolean pendingConnect = false;
 
     private String currentHandle = "";
     private String currentMessage = "LIVE BELUM TERHUBUNG";
+    private String selectedVoice = "";
 
-    private SharedPreferences penyimpanan;
-    private Socket socket;
-    private TextToSpeech tts;
-    private boolean ttsSiap = false;
+    private JSONObject settings = new JSONObject();
 
-    private int jenis;
+    private int windowType;
 
-    private void simpanUsername(String username) {
+    private final Handler handler = new Handler();
+
+    private int dp(int value) {
+        return (int) (value * getResources()
+            .getDisplayMetrics().density);
+    }
+
+    private GradientDrawable background(int color, int radius) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(radius));
+        return bg;
+    }
+
+    private GradientDrawable borderBackground(int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF111827);
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(2), color);
+        return bg;
+    }
+
+    private void saveUsername(String username) {
         currentHandle = username == null
             ? ""
             : username.trim().replace("@", "");
 
-        penyimpanan.edit()
+        prefs.edit()
             .putString("username", currentHandle)
             .apply();
     }
 
-    private String ambilUsername() {
-        return penyimpanan.getString("username", "");
+    private void loadSettings() {
+        try {
+            String saved = prefs.getString("unyilSettings", "{}");
+            settings = new JSONObject(saved);
+        } catch (Exception e) {
+            settings = new JSONObject();
+        }
+
+        currentHandle = prefs.getString("username", "");
+
+        if (currentHandle.isEmpty()) {
+            currentHandle = settings.optString("username", "");
+        }
+    }
+
+    private void saveSettings() {
+        try {
+            settings.put("username", currentHandle);
+            settings.put("joinEnabled",
+                joinEnabled.isChecked());
+            settings.put("joinText",
+                joinTextInput.getText().toString());
+            settings.put("chatEnabled",
+                chatEnabled.isChecked());
+            settings.put("chatName",
+                chatName.isChecked());
+            settings.put("giftEnabled",
+                giftEnabled.isChecked());
+            settings.put("giftText",
+                giftTextInput.getText().toString());
+
+            String language = languageSpinner.getSelectedItem()
+                .toString();
+
+            settings.put(
+                "language",
+                language.equals("English") ? "en-US" : "id-ID"
+            );
+
+            settings.put("voiceSelect", selectedVoice);
+            settings.put("speed", 0.5 + speedBar.getProgress() * 0.1);
+            settings.put("volume", volumeBar.getProgress() / 10.0);
+
+            prefs.edit()
+                .putString("unyilSettings", settings.toString())
+                .putString("username", currentHandle)
+                .apply();
+
+            currentMessage = "PENGATURAN TERSIMPAN";
+            updateStatus();
+
+        } catch (Exception e) {
+            currentMessage = "GAGAL MENYIMPAN PENGATURAN";
+            updateStatus();
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
 
-        penyimpanan = getSharedPreferences(
-            "unyil_data", MODE_PRIVATE
-        );
+        prefs = getSharedPreferences("unyil_data", MODE_PRIVATE);
 
-        currentHandle = ambilUsername();
+        loadSettings();
 
-        buatNotifikasi();
-
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-
-        jenis = Build.VERSION.SDK_INT >= 26
+        windowType = Build.VERSION.SDK_INT >= 26
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
 
-        IntentFilter filter =
-            new IntentFilter(OverlayPlugin.ACTION_STATUS);
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(
-                statusReceiver,
-                filter,
-                Context.RECEIVER_NOT_EXPORTED
-            );
-        } else {
-            registerReceiver(statusReceiver, filter);
-        }
+        createNotification();
+        registerStatusReceiver();
+        initializeTTS();
 
-        receiverRegistered = true;
-
-        tts = new TextToSpeech(
-            getApplicationContext(),
-            result -> {
-                if (result == TextToSpeech.SUCCESS) {
-                    ttsSiap = true;
-                    tts.setLanguage(new Locale("id", "ID"));
-                }
-            }
-        );
-
-        tampilkanBubble();
-        siapkanSocket();
+        showBubble();
+        setupSocket();
     }
 
-    private final BroadcastReceiver statusReceiver =
-        new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                connected = intent.getBooleanExtra(
-                    "connected", false
-                );
-
-                String message = intent.getStringExtra("message");
-                String handle = intent.getStringExtra("handle");
-
-                if (message != null && !message.isEmpty()) {
-                    currentMessage = message;
-                }
-
-                if (handle != null && !handle.trim().isEmpty()) {
-                    simpanUsername(handle);
-                }
-
-                perbaruiTampilan();
-            }
-        };
-
-    private void buatNotifikasi() {
-        String id = "unyil_overlay";
+    private void createNotification() {
+        String channelId = "unyil_overlay";
 
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel =
                 new NotificationChannel(
-                    id,
+                    channelId,
                     "Unyil Asisten",
                     NotificationManager.IMPORTANCE_LOW
                 );
@@ -165,12 +210,12 @@ public class FloatingService extends Service {
 
         Notification.Builder builder =
             Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, id)
+                ? new Notification.Builder(this, channelId)
                 : new Notification.Builder(this);
 
         Notification notification = builder
-            .setContentTitle("Unyil Asisten aktif")
-            .setContentText("Panel dan koneksi LIVE berjalan")
+            .setContentTitle("UNYIL ASISTEN aktif")
+            .setContentText("Gelembung dan koneksi LIVE berjalan")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build();
 
@@ -185,7 +230,132 @@ public class FloatingService extends Service {
         }
     }
 
-    private void siapkanSocket() {
+    private void registerStatusReceiver() {
+        IntentFilter filter =
+            new IntentFilter(OverlayPlugin.ACTION_STATUS);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(
+                statusReceiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            registerReceiver(statusReceiver, filter);
+        }
+
+        receiverRegistered = true;
+    }
+
+    private final BroadcastReceiver statusReceiver =
+        new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                connected = intent.getBooleanExtra(
+                    "connected", false
+                );
+
+                String message = intent.getStringExtra("message");
+                String handle = intent.getStringExtra("handle");
+
+                if (message != null) {
+                    currentMessage = message;
+                }
+
+                if (handle != null && !handle.isEmpty()) {
+                    saveUsername(handle);
+                }
+
+                updateStatus();
+            }
+        };
+
+    private void initializeTTS() {
+        tts = new TextToSpeech(
+            getApplicationContext(),
+            result -> {
+                if (result == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+
+                    handler.post(() -> {
+                        loadAvailableVoices();
+                        applyVoiceSettings();
+                    });
+                }
+            }
+        );
+    }
+
+    private void loadAvailableVoices() {
+        if (tts == null || voiceSpinner == null) return;
+
+        try {
+            Set<Voice> voices = tts.getVoices();
+            availableVoices.clear();
+
+            List<String> names = new ArrayList<>();
+            names.add("Otomatis");
+
+            if (voices != null) {
+                for (Voice voice : voices) {
+                    if (!voice.isNetworkConnectionRequired()) {
+                        availableVoices.add(voice);
+                        names.add(voice.getName());
+                    }
+                }
+            }
+
+            ArrayAdapter<String> adapter =
+                new ArrayAdapter<>(
+                    this,
+                    android.R.layout.simple_spinner_item,
+                    names
+                );
+
+            adapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+            );
+
+            voiceSpinner.setAdapter(adapter);
+
+            for (int i = 0; i < availableVoices.size(); i++) {
+                if (availableVoices.get(i).getName()
+                    .equals(selectedVoice)) {
+                    voiceSpinner.setSelection(i + 1);
+                    break;
+                }
+            }
+
+        } catch (Exception ignored) {}
+    }
+
+    private void applyVoiceSettings() {
+        if (!ttsReady || tts == null) return;
+
+        String language = settings.optString("language", "id-ID");
+
+        Locale locale = language.equals("en-US")
+            ? Locale.US
+            : new Locale("id", "ID");
+
+        tts.setLanguage(locale);
+
+        double speed = settings.optDouble("speed", 1.0);
+        tts.setSpeechRate((float) speed);
+
+        if (!selectedVoice.isEmpty()) {
+            for (Voice voice : availableVoices) {
+                if (voice.getName().equals(selectedVoice)) {
+                    try {
+                        tts.setVoice(voice);
+                    } catch (Exception ignored) {}
+                    break;
+                }
+            }
+        }
+    }
+
+    private void setupSocket() {
         try {
             if (socket != null) {
                 socket.disconnect();
@@ -203,19 +373,24 @@ public class FloatingService extends Service {
 
             socket.on(Socket.EVENT_CONNECT, args -> {
                 currentMessage = "SERVER TERHUBUNG";
-                perbaruiTampilan();
+
+                updateStatus();
+
+                if (pendingConnect) {
+                    sendConnectLive();
+                }
             });
 
             socket.on(Socket.EVENT_CONNECT_ERROR, args -> {
                 currentMessage = "GAGAL TERHUBUNG KE SERVER";
                 connected = false;
-                perbaruiTampilan();
+                updateStatus();
             });
 
             socket.on(Socket.EVENT_DISCONNECT, args -> {
-                currentMessage = "KONEKSI SERVER TERPUTUS";
+                currentMessage = "SERVER TERPUTUS";
                 connected = false;
-                perbaruiTampilan();
+                updateStatus();
             });
 
             socket.on("status", args -> {
@@ -224,19 +399,29 @@ public class FloatingService extends Service {
 
                 JSONObject data = (JSONObject) args[0];
 
-                connected = data.optBoolean("connected", false);
-                currentMessage = data.optString(
-                    "message",
-                    "Status LIVE berubah"
-                );
+                String message = data.optString("message", "");
+                String state = message.toLowerCase();
 
-                String handle = data.optString("handle", "");
-
-                if (!handle.isEmpty()) {
-                    simpanUsername(handle);
+                if (state.contains("berhasil terhubung") ||
+                    state.contains("sukses terhubung") ||
+                    state.contains("connected to")) {
+                    connected = true;
+                } else if (
+                    state.contains("gagal") ||
+                    state.contains("error") ||
+                    state.contains("terputus") ||
+                    state.contains("diputuskan") ||
+                    state.contains("disconnected") ||
+                    state.contains("belum terhubung")
+                ) {
+                    connected = false;
                 }
 
-                perbaruiTampilan();
+                currentMessage = message.isEmpty()
+                    ? "STATUS LIVE BERUBAH"
+                    : message;
+
+                updateStatus();
             });
 
             socket.on("live-event", args -> {
@@ -247,23 +432,59 @@ public class FloatingService extends Service {
 
                 String type = data.optString("type", "");
                 String name = data.optString("name", "Teman");
-                String comment = data.optString("comment", "");
-                String gift = data.optString("giftName", "");
-                int repeat = data.optInt("repeatCount", 1);
 
-                if ("join".equals(type)) {
-                    ucapkan(name + " bergabung ke LIVE");
+                if (type.equals("join")) {
+                    if (settings.optBoolean("joinEnabled", false)) {
+                        String text = settings.optString(
+                            "joinText",
+                            "Halo {nama}, selamat datang!"
+                        );
 
-                } else if ("comment".equals(type)) {
-                    if (!comment.isEmpty()) {
-                        ucapkan(name + " berkomentar " + comment);
+                        speak(text.replace("{nama}", name));
                     }
 
-                } else if ("gift".equals(type)) {
-                    ucapkan(
-                        name + " mengirim " + gift +
-                        (repeat > 1 ? " sebanyak " + repeat : "")
-                    );
+                } else if (
+                    type.equals("comment") ||
+                    type.equals("chat")
+                ) {
+                    if (settings.optBoolean("chatEnabled", false)) {
+                        String comment = data.optString(
+                            "comment",
+                            data.optString("text", "")
+                        );
+
+                        if (!comment.isEmpty()) {
+                            boolean sayName =
+                                settings.optBoolean("chatName", false);
+
+                            speak(
+                                sayName
+                                    ? name + " berkomentar: " + comment
+                                    : comment
+                            );
+                        }
+                    }
+
+                } else if (type.equals("gift")) {
+                    if (settings.optBoolean("giftEnabled", false)) {
+                        String gift = data.optString(
+                            "giftName",
+                            data.optString("gift", "gift")
+                        );
+
+                        int count = data.optInt("repeatCount", 1);
+
+                        String text = settings.optString(
+                            "giftText",
+                            "Terima kasih {nama} sudah mengirim {gift}"
+                        );
+
+                        text = text.replace("{nama}", name);
+                        text = text.replace("{gift}", gift);
+                        text = text.replace("{jumlah}", String.valueOf(count));
+
+                        speak(text);
+                    }
                 }
             });
 
@@ -271,28 +492,41 @@ public class FloatingService extends Service {
 
         } catch (URISyntaxException e) {
             currentMessage = "ALAMAT SERVER TIDAK VALID";
-            perbaruiTampilan();
+            updateStatus();
 
         } catch (Exception e) {
-            currentMessage = "GAGAL MEMBUKA KONEKSI SERVER";
-            perbaruiTampilan();
+            currentMessage = "GAGAL MEMBUKA KONEKSI";
+            updateStatus();
         }
     }
 
-    private void sambungkanLive() {
+    private void connectLive() {
+        if (usernameInput != null) {
+            saveUsername(usernameInput.getText().toString());
+        }
+
         if (currentHandle.isEmpty()) {
             currentMessage = "USERNAME BELUM DIISI";
-            perbaruiTampilan();
+            updateStatus();
             return;
         }
 
-        if (socket == null || !socket.connected()) {
-            currentMessage = "MENGHUBUNGKAN KE SERVER...";
-            perbaruiTampilan();
+        pendingConnect = true;
+        connected = false;
+        currentMessage = "MENGHUBUNGKAN KE SERVER...";
+        updateStatus();
 
-            siapkanSocket();
-            return;
+        if (socket == null) {
+            setupSocket();
+        } else if (socket.connected()) {
+            sendConnectLive();
+        } else {
+            socket.connect();
         }
+    }
+
+    private void sendConnectLive() {
+        if (socket == null || !socket.connected()) return;
 
         try {
             JSONObject data = new JSONObject();
@@ -300,16 +534,19 @@ public class FloatingService extends Service {
 
             socket.emit("connect-live", data);
 
+            pendingConnect = false;
             currentMessage = "MEMINTA KONEKSI TIKTOK LIVE...";
-            perbaruiTampilan();
+            updateStatus();
 
         } catch (Exception e) {
-            currentMessage = "GAGAL MENGIRIM PERINTAH LIVE";
-            perbaruiTampilan();
+            currentMessage = "GAGAL MENGIRIM PERINTAH";
+            updateStatus();
         }
     }
 
-    private void putuskanLive() {
+    private void disconnectLive() {
+        pendingConnect = false;
+
         if (socket != null && socket.connected()) {
             try {
                 JSONObject data = new JSONObject();
@@ -320,377 +557,626 @@ public class FloatingService extends Service {
 
         connected = false;
         currentMessage = "LIVE DIPUTUSKAN";
-        perbaruiTampilan();
+        updateStatus();
     }
 
-    private void ucapkan(String kalimat) {
-        if (tts != null && ttsSiap &&
-            !kalimat.trim().isEmpty()) {
-
-            tts.speak(
-                kalimat,
-                TextToSpeech.QUEUE_ADD,
-                null,
-                "unyil_" + System.currentTimeMillis()
-            );
+    private void speak(String message) {
+        if (!ttsReady || tts == null || message.trim().isEmpty()) {
+            return;
         }
-    }
 
-    private void perbaruiTampilan() {
-        new android.os.Handler(getMainLooper()).post(() -> {
-            perbaruiBubble();
-            perbaruiStatus();
+        handler.post(() -> {
+            try {
+                applyVoiceSettings();
+
+                float volume = (float) settings.optDouble(
+                    "volume", 1.0
+                );
+
+                Bundle params = new Bundle();
+                params.putFloat(
+                    TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                    volume
+                );
+
+                tts.speak(
+                    message,
+                    TextToSpeech.QUEUE_ADD,
+                    params,
+                    "unyil_" + System.currentTimeMillis()
+                );
+
+            } catch (Exception ignored) {}
         });
     }
 
-    private int dp(int n) {
-        return (int) (
-            n * getResources().getDisplayMetrics().density
-        );
+    private void stopSpeech() {
+        if (tts != null) {
+            tts.stop();
+        }
     }
 
-    private GradientDrawable bentuk(int warna, int radius) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(warna);
-        bg.setCornerRadius(dp(radius));
-        return bg;
+    private void updateStatus() {
+        handler.post(() -> {
+            int color = connected
+                ? 0xFF20C878
+                : 0xFFE34B4B;
+
+            if (currentMessage.toLowerCase().contains("menghubungkan")) {
+                color = 0xFFFFC34D;
+            }
+
+            if (bubble != null) {
+                bubble.setBackground(borderBackground(color));
+            }
+
+            if (bubbleText != null) {
+                String name = currentHandle.isEmpty()
+                    ? "Username belum diisi"
+                    : "@" + currentHandle;
+
+                bubbleText.setText(
+                    (connected ? "● LIVE TERHUBUNG" :
+                        currentMessage.toLowerCase().contains("menghubungkan")
+                            ? "● MENGHUBUNGKAN"
+                            : "● LIVE BELUM TERHUBUNG")
+                    + "\n" + name
+                );
+
+                bubbleText.setTextColor(color);
+            }
+
+            if (statusText != null) {
+                statusText.setText(
+                    (connected ? "● LIVE TERHUBUNG" :
+                        "● LIVE BELUM TERHUBUNG")
+                    + "\n@" + currentHandle
+                    + "\n" + currentMessage
+                );
+
+                statusText.setTextColor(color);
+            }
+        });
     }
 
-    private GradientDrawable bentukStatus(int warna) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF111827);
-        bg.setCornerRadius(dp(18));
-        bg.setStroke(dp(2), warna);
-        return bg;
-    }
-
-    private WindowManager.LayoutParams buatParams(
-        int lebar, int tinggi
+    private WindowManager.LayoutParams createParams(
+        int width,
+        int height
     ) {
         WindowManager.LayoutParams p =
             new WindowManager.LayoutParams(
-                lebar,
-                tinggi,
-                jenis,
+                width,
+                height,
+                windowType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
             );
 
         p.gravity = Gravity.TOP | Gravity.START;
-        p.x = 20;
-        p.y = 200;
+        p.x = dp(15);
+        p.y = dp(180);
 
         return p;
     }
 
-    private void perbaruiBubble() {
-        if (bubbleStatusText == null) return;
-
-        int warna = connected
-            ? 0xFF65E6A5
-            : 0xFFFF7777;
-
-        String nama = currentHandle.isEmpty()
-            ? "Username belum diisi"
-            : "@" + currentHandle;
-
-        bubbleStatusText.setText(
-            (connected
-                ? "● LIVE TERHUBUNG"
-                : "● LIVE BELUM TERHUBUNG")
-            + "\n" + nama
-        );
-
-        bubbleStatusText.setTextColor(warna);
-
-        if (bubble != null) {
-            bubble.setBackground(bentukStatus(warna));
-        }
-    }
-
-    private void tampilkanBubble() {
+    private void showBubble() {
         if (bubble != null) return;
 
-        LinearLayout wadah = new LinearLayout(this);
-        wadah.setOrientation(LinearLayout.HORIZONTAL);
-        wadah.setGravity(Gravity.CENTER_VERTICAL);
-        wadah.setPadding(dp(10), dp(6), dp(10), dp(6));
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.HORIZONTAL);
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setPadding(dp(12), dp(8), dp(12), dp(8));
 
-        bubbleLogo = new ImageView(this);
-        bubbleLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        bubbleLogo.setPadding(dp(2), dp(2), dp(2), dp(2));
+        TextView logo = new TextView(this);
+        logo.setText("U");
+        logo.setTextColor(Color.WHITE);
+        logo.setTextSize(22);
+        logo.setTypeface(null, 1);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(background(0xFF087FA8, 30));
 
-        int logoId = getResources().getIdentifier(
-            "unyil_logo",
-            "drawable",
-            getPackageName()
+        layout.addView(
+            logo,
+            new LinearLayout.LayoutParams(dp(42), dp(42))
         );
 
-        if (logoId != 0) {
-            bubbleLogo.setImageResource(logoId);
-        } else {
-            bubbleLogo.setImageResource(getApplicationInfo().icon);
-        }
+        bubbleText = new TextView(this);
+        bubbleText.setTextSize(12);
+        bubbleText.setTypeface(null, 1);
+        bubbleText.setPadding(dp(8), 0, 0, 0);
 
-        wadah.addView(
-            bubbleLogo,
-            new LinearLayout.LayoutParams(dp(44), dp(44))
+        layout.addView(
+            bubbleText,
+            new LinearLayout.LayoutParams(0, -2, 1)
         );
 
-        bubbleStatusText = new TextView(this);
-        bubbleStatusText.setTextSize(12);
-        bubbleStatusText.setTypeface(null, 1);
-        bubbleStatusText.setGravity(Gravity.CENTER);
-        bubbleStatusText.setSingleLine(false);
-        bubbleStatusText.setMaxLines(2);
-        bubbleStatusText.setEllipsize(TextUtils.TruncateAt.END);
+        bubble = layout;
+        updateStatus();
 
-        LinearLayout.LayoutParams teksParams =
-            new LinearLayout.LayoutParams(0, -1, 1);
+        params = createParams(dp(235), dp(64));
 
-        teksParams.leftMargin = dp(5);
-        wadah.addView(bubbleStatusText, teksParams);
+        layout.setOnTouchListener(new View.OnTouchListener() {
+            int startX, startY;
+            float touchX, touchY;
 
-        bubble = wadah;
-        perbaruiBubble();
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = params.x;
+                        startY = params.y;
+                        touchX = event.getRawX();
+                        touchY = event.getRawY();
+                        return true;
 
-        params = buatParams(dp(260), dp(68));
+                    case MotionEvent.ACTION_MOVE:
+                        params.x = startX +
+                            (int)(event.getRawX() - touchX);
 
-        wadah.setOnTouchListener(
-            new View.OnTouchListener() {
-                int x, y;
-                float sx, sy;
+                        params.y = startY +
+                            (int)(event.getRawY() - touchY);
 
-                @Override
-                public boolean onTouch(View v, MotionEvent e) {
-                    switch (e.getAction()) {
-                        case MotionEvent.ACTION_DOWN:
-                            x = params.x;
-                            y = params.y;
-                            sx = e.getRawX();
-                            sy = e.getRawY();
-                            return true;
+                        wm.updateViewLayout(bubble, params);
+                        return true;
 
-                        case MotionEvent.ACTION_MOVE:
-                            params.x = x + (int)(e.getRawX() - sx);
-                            params.y = y + (int)(e.getRawY() - sy);
-                            wm.updateViewLayout(bubble, params);
-                            return true;
-
-                        case MotionEvent.ACTION_UP:
-                            if (
-                                Math.abs(e.getRawX() - sx) < 10 &&
-                                Math.abs(e.getRawY() - sy) < 10
-                            ) {
-                                hapusBubble();
-                                tampilkanPanel();
-                            }
-                            return true;
-                    }
-                    return true;
+                    case MotionEvent.ACTION_UP:
+                        if (
+                            Math.abs(event.getRawX() - touchX) < dp(8) &&
+                            Math.abs(event.getRawY() - touchY) < dp(8)
+                        ) {
+                            removeBubble();
+                            showPanel();
+                        }
+                        return true;
                 }
+                return true;
             }
-        );
+        });
 
         wm.addView(bubble, params);
     }
 
-    private void hapusBubble() {
+    private void removeBubble() {
         if (bubble != null) {
             wm.removeView(bubble);
             bubble = null;
-            bubbleStatusText = null;
-            bubbleLogo = null;
+            bubbleText = null;
         }
     }
 
-    private void tampilkanPanel() {
+    private TextView title(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(0xFF55DFFF);
+        view.setTextSize(14);
+        view.setTypeface(null, 1);
+        view.setPadding(0, dp(12), 0, dp(4));
+        return view;
+    }
+
+    private Button makeButton(String text, int color) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextColor(Color.WHITE);
+        button.setBackground(background(color, 9));
+        return button;
+    }
+
+    private CheckBox makeCheck(String text, boolean checked) {
+        CheckBox box = new CheckBox(this);
+        box.setText(text);
+        box.setTextColor(Color.WHITE);
+        box.setTextSize(13);
+        box.setChecked(checked);
+        return box;
+    }
+
+    private EditText makeEdit(String text, String hint) {
+        EditText edit = new EditText(this);
+        edit.setSingleLine(false);
+        edit.setTextSize(14);
+        edit.setTextColor(Color.BLACK);
+        edit.setHintTextColor(0xFF777777);
+        edit.setHint(hint);
+        edit.setText(text);
+        edit.setPadding(dp(10), dp(8), dp(10), dp(8));
+        edit.setBackground(background(Color.WHITE, 8));
+        return edit;
+    }
+
+    private void showPanel() {
         if (panel != null) return;
 
-        LinearLayout utama = new LinearLayout(this);
-        utama.setOrientation(LinearLayout.VERTICAL);
-        utama.setPadding(dp(12), dp(10), dp(12), dp(12));
-        utama.setBackground(bentuk(0xFF172238, 16));
+        loadSettings();
 
-        LinearLayout kepala = new LinearLayout(this);
-        kepala.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(12), dp(10), dp(12), dp(12));
+        root.setBackground(background(0xFF172238, 16));
 
-        TextView judul = new TextView(this);
-        judul.setText("UNYIL ASISTEN");
-        judul.setTextColor(Color.WHITE);
-        judul.setTextSize(16);
-        judul.setTypeface(null, 1);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
 
-        kepala.addView(
-            judul,
+        TextView heading = new TextView(this);
+        heading.setText("UNYIL ASISTEN");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(17);
+        heading.setTypeface(null, 1);
+
+        header.addView(
+            heading,
             new LinearLayout.LayoutParams(0, dp(45), 1)
         );
 
-        Button kecil = new Button(this);
-        kecil.setText("—");
-        kepala.addView(
-            kecil,
-            new LinearLayout.LayoutParams(dp(45), dp(45))
+        Button minimize = makeButton("—", 0xFF46556B);
+        header.addView(
+            minimize,
+            new LinearLayout.LayoutParams(dp(48), dp(44))
         );
 
-        Button tutup = new Button(this);
-        tutup.setText("X");
-        kepala.addView(
-            tutup,
-            new LinearLayout.LayoutParams(dp(45), dp(45))
+        root.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+
+        scroll.addView(content);
+
+        content.addView(title("🔴 KONEKSI TIKTOK LIVE"));
+
+        usernameInput = makeEdit(
+            currentHandle,
+            "Username TikTok tanpa @"
         );
 
-        utama.addView(kepala);
-
-        TextView label = new TextView(this);
-        label.setText("USERNAME TIKTOK");
-        label.setTextColor(0xFF55DFFF);
-        label.setTextSize(13);
-        label.setPadding(0, dp(10), 0, dp(4));
-        utama.addView(label);
-
-        usernameInput = new EditText(this);
-        usernameInput.setSingleLine(true);
-        usernameInput.setTextColor(Color.BLACK);
-        usernameInput.setHintTextColor(0xFF777777);
-        usernameInput.setHint("Masukkan username tanpa @");
-        usernameInput.setText(currentHandle);
-        usernameInput.setPadding(dp(10), dp(8), dp(10), dp(8));
-        usernameInput.setBackground(bentuk(0xFFFFFFFF, 8));
-
-        utama.addView(
-            usernameInput,
-            new LinearLayout.LayoutParams(-1, dp(48))
-        );
+        content.addView(usernameInput);
 
         statusText = new TextView(this);
-        statusText.setTextSize(14);
-        statusText.setPadding(0, dp(12), 0, dp(12));
-        utama.addView(statusText);
-        perbaruiStatus();
+        statusText.setTextSize(13);
+        statusText.setPadding(0, dp(8), 0, dp(8));
+        content.addView(statusText);
+        updateStatus();
 
-        Button sambung = new Button(this);
-        sambung.setText("SAMBUNGKAN LIVE");
-        sambung.setBackgroundColor(0xFF16834A);
-        utama.addView(sambung);
+        Button connect = makeButton(
+            "SAMBUNGKAN LIVE",
+            0xFF16834A
+        );
 
-        sambung.setOnClickListener(v -> {
+        content.addView(connect);
+
+        connect.setOnClickListener(v -> {
             String handle = usernameInput.getText()
                 .toString().trim().replace("@", "");
 
             if (handle.isEmpty()) {
-                usernameInput.setError("Username harus diisi");
+                usernameInput.setError("Masukkan username TikTok");
                 return;
             }
 
-            simpanUsername(handle);
-            connected = false;
-
-            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                .hideSoftInputFromWindow(
-                    usernameInput.getWindowToken(), 0
-                );
-
-            sambungkanLive();
+            saveUsername(handle);
+            saveSettings();
+            hideKeyboard();
+            connectLive();
         });
 
-        Button putus = new Button(this);
-        putus.setText("PUTUSKAN LIVE");
-        putus.setBackgroundColor(0xFFB83232);
-        utama.addView(putus);
-        putus.setOnClickListener(v -> putuskanLive());
-
-        Button suara = new Button(this);
-        suara.setText("BUKA PENGATURAN SUARA");
-        utama.addView(suara);
-        suara.setOnClickListener(v -> bukaAplikasi());
-
-        panel = utama;
-
-        params = buatParams(
-            dp(290),
-            WindowManager.LayoutParams.WRAP_CONTENT
+        Button disconnect = makeButton(
+            "PUTUSKAN LIVE",
+            0xFFB83232
         );
 
+        content.addView(disconnect);
+        disconnect.setOnClickListener(v -> disconnectLive());
+
+        content.addView(title("👋 UCAPAN ORANG MASUK"));
+
+        joinEnabled = makeCheck(
+            "Aktifkan ucapan orang masuk",
+            settings.optBoolean("joinEnabled", false)
+        );
+
+        content.addView(joinEnabled);
+
+        joinTextInput = makeEdit(
+            settings.optString(
+                "joinText",
+                "Halo {nama}, selamat datang di live kami!"
+            ),
+            "Kalimat ucapan"
+        );
+
+        content.addView(joinTextInput);
+
+        Button testJoin = makeButton(
+            "TES UCAPAN MASUK",
+            0xFF46556B
+        );
+
+        content.addView(testJoin);
+        testJoin.setOnClickListener(v -> {
+            saveSettings();
+            speak(joinTextInput.getText().toString()
+                .replace("{nama}", "Budi"));
+        });
+
+        content.addView(title("💬 PEMBACA KOMENTAR"));
+
+        chatEnabled = makeCheck(
+            "Aktifkan pembaca komentar",
+            settings.optBoolean("chatEnabled", false)
+        );
+
+        content.addView(chatEnabled);
+
+        chatName = makeCheck(
+            "Sebut nama pengirim komentar",
+            settings.optBoolean("chatName", false)
+        );
+
+        content.addView(chatName);
+
+        Button testChat = makeButton(
+            "TES SUARA KOMENTAR",
+            0xFF46556B
+        );
+
+        content.addView(testChat);
+        testChat.setOnClickListener(v -> {
+            saveSettings();
+
+            speak(
+                chatName.isChecked()
+                    ? "Budi berkomentar: Halo semuanya, apa kabar?"
+                    : "Halo semuanya, apa kabar?"
+            );
+        });
+
+        content.addView(title("🎁 UCAPAN PENGIRIM GIFT"));
+
+        giftEnabled = makeCheck(
+            "Aktifkan ucapan gift otomatis",
+            settings.optBoolean("giftEnabled", false)
+        );
+
+        content.addView(giftEnabled);
+
+        giftTextInput = makeEdit(
+            settings.optString(
+                "giftText",
+                "Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!"
+            ),
+            "Kalimat ucapan gift"
+        );
+
+        content.addView(giftTextInput);
+
+        Button testGift = makeButton(
+            "TES UCAPAN GIFT",
+            0xFF46556B
+        );
+
+        content.addView(testGift);
+        testGift.setOnClickListener(v -> {
+            saveSettings();
+
+            String text = giftTextInput.getText().toString()
+                .replace("{nama}", "Teman")
+                .replace("{gift}", "Mawar")
+                .replace("{jumlah}", "1");
+
+            speak(text);
+        });
+
+        content.addView(title("🔊 PENGATURAN SUARA"));
+
+        TextView languageLabel = new TextView(this);
+        languageLabel.setText("Bahasa");
+        languageLabel.setTextColor(Color.WHITE);
+        content.addView(languageLabel);
+
+        languageSpinner = new Spinner(this);
+
+        String[] languages = {
+            "Bahasa Indonesia",
+            "English"
+        };
+
+        ArrayAdapter<String> languageAdapter =
+            new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                languages
+            );
+
+        languageAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+
+        languageSpinner.setAdapter(languageAdapter);
+
+        languageSpinner.setSelection(
+            settings.optString("language", "id-ID").equals("en-US")
+                ? 1 : 0
+        );
+
+        content.addView(languageSpinner);
+
+        TextView voiceLabel = new TextView(this);
+        voiceLabel.setText("Pilihan suara Android");
+        voiceLabel.setTextColor(Color.WHITE);
+        content.addView(voiceLabel);
+
+        voiceSpinner = new Spinner(this);
+        content.addView(voiceSpinner);
+
+        selectedVoice = settings.optString("voiceSelect", "");
+
+        TextView speedLabel = new TextView(this);
+        speedLabel.setText("Kecepatan suara");
+        speedLabel.setTextColor(Color.WHITE);
+        content.addView(speedLabel);
+
+        speedBar = new SeekBar(this);
+        speedBar.setMax(15);
+
+        double speed = settings.optDouble("speed", 1.0);
+        speedBar.setProgress(
+            Math.max(0, Math.min(15, (int)Math.round((speed - 0.5) * 10)))
+        );
+
+        content.addView(speedBar);
+
+        TextView volumeLabel = new TextView(this);
+        volumeLabel.setText("Volume suara");
+        volumeLabel.setTextColor(Color.WHITE);
+        content.addView(volumeLabel);
+
+        volumeBar = new SeekBar(this);
+        volumeBar.setMax(10);
+        volumeBar.setProgress(
+            (int)Math.round(settings.optDouble("volume", 1.0) * 10)
+        );
+
+        content.addView(volumeBar);
+
+        Button testVoice = makeButton(
+            "TES SUARA",
+            0xFF087FA8
+        );
+
+        content.addView(testVoice);
+        testVoice.setOnClickListener(v -> {
+            saveSettings();
+            speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");
+        });
+
+        Button stopVoice = makeButton(
+            "HENTIKAN SUARA",
+            0xFFB83232
+        );
+
+        content.addView(stopVoice);
+        stopVoice.setOnClickListener(v -> stopSpeech());
+
+        Button save = makeButton(
+            "SIMPAN SEMUA PENGATURAN",
+            0xFF16834A
+        );
+
+        content.addView(save);
+        save.setOnClickListener(v -> {
+            saveUsername(usernameInput.getText().toString());
+            saveSettings();
+            hideKeyboard();
+        });
+
+        Button openApp = makeButton(
+            "BUKA HALAMAN APK",
+            0xFF46556B
+        );
+
+        content.addView(openApp);
+        openApp.setOnClickListener(v -> openMainApp());
+
+        root.addView(
+            scroll,
+            new LinearLayout.LayoutParams(
+                -1,
+                dp(490)
+            )
+        );
+
+        panel = root;
+
+        params = createParams(dp(320), -2);
         params.flags =
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
 
         params.softInputMode =
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
-        kepala.setOnTouchListener(
-            new View.OnTouchListener() {
-                int x, y;
-                float sx, sy;
-
-                @Override
-                public boolean onTouch(View v, MotionEvent e) {
-                    switch (e.getAction()) {
-                        case MotionEvent.ACTION_DOWN:
-                            x = params.x;
-                            y = params.y;
-                            sx = e.getRawX();
-                            sy = e.getRawY();
-                            return true;
-
-                        case MotionEvent.ACTION_MOVE:
-                            params.x = x + (int)(e.getRawX() - sx);
-                            params.y = y + (int)(e.getRawY() - sy);
-                            wm.updateViewLayout(panel, params);
-                            return true;
-                    }
-                    return true;
-                }
+        minimize.setOnClickListener(v -> {
+            if (usernameInput != null) {
+                saveUsername(usernameInput.getText().toString());
+                saveSettings();
             }
-        );
 
-        kecil.setOnClickListener(v -> {
-            simpanUsername(
-                usernameInput.getText().toString()
-            );
-
-            hapusPanel();
-            tampilkanBubble();
+            removePanel();
+            showBubble();
         });
 
-        tutup.setOnClickListener(v -> {
-            hapusPanel();
-            tampilkanBubble();
+        header.setOnTouchListener(new View.OnTouchListener() {
+            int startX, startY;
+            float touchX, touchY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = params.x;
+                        startY = params.y;
+                        touchX = event.getRawX();
+                        touchY = event.getRawY();
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        params.x = startX +
+                            (int)(event.getRawX() - touchX);
+
+                        params.y = startY +
+                            (int)(event.getRawY() - touchY);
+
+                        wm.updateViewLayout(panel, params);
+                        return true;
+                }
+
+                return true;
+            }
         });
 
         wm.addView(panel, params);
-    }
 
-    private void perbaruiStatus() {
-        if (statusText == null) return;
-
-        String nama = currentHandle.isEmpty()
-            ? "Username belum diisi"
-            : "@" + currentHandle;
-
-        statusText.setText(
-            (connected
-                ? "● LIVE TERHUBUNG\n"
-                : "● LIVE BELUM TERHUBUNG\n")
-            + nama + "\n" + currentMessage
-        );
-
-        statusText.setTextColor(
-            connected ? 0xFF65E6A5 : 0xFFFF7777
-        );
-    }
-
-    private void hapusPanel() {
-        if (panel != null) {
-            wm.removeView(panel);
-            panel = null;
-            statusText = null;
-            usernameInput = null;
+        if (ttsReady) {
+            loadAvailableVoices();
         }
     }
 
-    private void bukaAplikasi() {
+    private void hideKeyboard() {
+        try {
+            if (usernameInput != null) {
+                InputMethodManager imm =
+                    (InputMethodManager)getSystemService(
+                        INPUT_METHOD_SERVICE
+                    );
+
+                imm.hideSoftInputFromWindow(
+                    usernameInput.getWindowToken(),
+                    0
+                );
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void removePanel() {
+        if (panel != null) {
+            wm.removeView(panel);
+            panel = null;
+
+            usernameInput = null;
+            statusText = null;
+            joinEnabled = null;
+            chatEnabled = null;
+            chatName = null;
+            giftEnabled = null;
+            joinTextInput = null;
+            giftTextInput = null;
+            languageSpinner = null;
+            voiceSpinner = null;
+            speedBar = null;
+            volumeBar = null;
+        }
+    }
+
+    private void openMainApp() {
         Intent intent = getPackageManager()
             .getLaunchIntentForPackage(getPackageName());
 
@@ -702,8 +1188,8 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
-        hapusPanel();
-        hapusBubble();
+        removePanel();
+        removeBubble();
 
         if (socket != null) {
             socket.disconnect();
