@@ -131,13 +131,14 @@ let liveConnected=false;
 let liveConnecting=false;
 let lastEvents={};
 let speechGeneration=0;
+let activeConnectedAt=0;
 
 // ===============================
 // USERNAME
 // ===============================
 
 function usernameSekarang(){
-return $("username").value.trim().replace(/^@/,"");
+  return $("username").value.trim().replace(/^@/,"");
 }
 
 // ===============================
@@ -145,30 +146,30 @@ return $("username").value.trim().replace(/^@/,"");
 // ===============================
 
 async function aktifkanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.aktifkan();
-$("overlayStatus").textContent="Gelembung diaktifkan.";
-kirimStatusOverlay(liveConnected,$("status").textContent);
-}catch(e){
-$("overlayStatus").textContent="Overlay gagal: "+e.message;
-}
+  try{
+    if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
+    await window.UnyilOverlay.aktifkan();
+    $("overlayStatus").textContent="Gelembung diaktifkan.";
+    kirimStatusOverlay(liveConnected,$("status").textContent);
+  }catch(e){
+    $("overlayStatus").textContent="Overlay gagal: "+e.message;
+  }
 }
 
 async function hentikanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.hentikan();
-$("overlayStatus").textContent="Gelembung dihentikan.";
-}catch(e){
-$("overlayStatus").textContent="Gagal: "+e.message;
-}
+  try{
+    if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
+    await window.UnyilOverlay.hentikan();
+    $("overlayStatus").textContent="Gelembung dihentikan.";
+  }catch(e){
+    $("overlayStatus").textContent="Gagal: "+e.message;
+  }
 }
 
 function kirimStatusOverlay(connected,message){
-if(window.UnyilOverlay && typeof window.UnyilOverlay.updateStatus==="function"){
-window.UnyilOverlay.updateStatus(connected,message,usernameSekarang());
-}
+  if(window.UnyilOverlay && typeof window.UnyilOverlay.updateStatus==="function"){
+    window.UnyilOverlay.updateStatus(connected,message,usernameSekarang());
+  }
 }
 
 // ===============================
@@ -176,142 +177,151 @@ window.UnyilOverlay.updateStatus(connected,message,usernameSekarang());
 // ===============================
 
 function perbaruiStatus(connected,message,mode){
-liveConnected=connected;
-liveConnecting=mode==="wait";
+  liveConnected=connected;
+  liveConnecting=mode==="wait";
 
-const el=$("status");
-el.textContent=message;
-el.className="status "+(mode==="ok"?"ok":mode==="wait"?"wait":"bad");
+  const el=$("status");
+  el.textContent=message;
+  el.className="status "+(mode==="ok"?"ok":mode==="wait"?"wait":"bad");
 
-kirimStatusOverlay(connected,message);
+  kirimStatusOverlay(connected,message);
 }
 
 function log(msg){
-const d=document.createElement("div");
-d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
-$("log").prepend(d);
+  const d=document.createElement("div");
+  d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
+  $("log").prepend(d);
 }
 
 function clearLog(){
-$("log").textContent="Aktivitas dibersihkan.";
+  $("log").textContent="Aktivitas dibersihkan.";
 }
 
 // ===============================
-// SISTEM SUARA PRIORITAS TERBARU
+// PEMBERSIHAN SESI DAN SUARA
 // ===============================
 
-// Komentar yang masih menunggu akan diganti
-// oleh komentar terbaru agar antrean tidak panjang.
+function bersihkanSesiSuara(){
+  queue=[];
+  speechGeneration++;
+  speaking=false;
+
+  if("speechSynthesis" in window){
+    try{
+      speechSynthesis.cancel();
+    }catch(e){
+      console.error(e);
+    }
+  }
+
+  try{
+    if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
+      window.UnyilTTS.stop();
+    }
+  }catch(e){
+    console.error(e);
+  }
+}
+
+async function stopSpeech(){
+  bersihkanSesiSuara();
+  log("Semua antrean suara dihentikan.");
+}
+
+// ===============================
+// SISTEM ANTREAN SUARA
+// ===============================
 
 function speak(message,type="normal"){
-if(!message)return;
+  if(!message || !String(message).trim())return;
 
-const item={
-text:String(message).trim(),
-type
-};
+  if(type!=="normal" && !liveConnected)return;
 
-if(!item.text)return;
+  const item={
+    text:String(message).trim(),
+    type,
+    generation:speechGeneration,
+    session:activeConnectedAt
+  };
 
-// Komentar lama yang belum dibaca dibuang.
-if(type==="comment"){
-queue=queue.filter(x=>x.type!=="comment");
-}
+  if(type==="comment"){
+    queue=queue.filter(x=>x.type!=="comment");
+  }
 
-// Batasi antrean agar tidak menumpuk.
-if(queue.length>=5){
-const index=queue.findIndex(x=>x.type==="comment");
+  if(queue.length>=5){
+    const index=queue.findIndex(x=>x.type==="comment");
+    if(index>=0){
+      queue.splice(index,1);
+    }else{
+      queue.shift();
+    }
+  }
 
-if(index>=0){
-queue.splice(index,1);
-}else{
-queue.shift();
-}
-}
-
-queue.push(item);
-playQueue();
+  queue.push(item);
+  playQueue();
 }
 
 async function playQueue(){
-if(speaking||!queue.length)return;
+  if(speaking || !queue.length)return;
 
-speaking=true;
+  const item=queue.shift();
 
-const item=queue.shift();
-const message=item.text;
-const myGeneration=speechGeneration;
+  if(item.generation!==speechGeneration){
+    setTimeout(playQueue,0);
+    return;
+  }
 
-try{
-const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
+  if(item.type!=="normal"){
+    if(!liveConnected || item.session!==activeConnectedAt){
+      setTimeout(playQueue,0);
+      return;
+    }
+  }
 
-if(native){
-await window.UnyilTTS.speak({
-text:message,
-lang:$("language").value,
-rate:Number($("speed").value),
-volume:Number($("volume").value),
-pitch:1,
-queueStrategy:0
-});
+  speaking=true;
 
-}else if("speechSynthesis" in window){
+  const myGeneration=speechGeneration;
 
-await new Promise(resolve=>{
-const u=new SpeechSynthesisUtterance(message);
+  try{
+    const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
 
-u.lang=$("language").value;
-u.rate=Number($("speed").value);
-u.volume=Number($("volume").value);
+    if(native){
+      await window.UnyilTTS.speak({
+        text:item.text,
+        lang:$("language").value,
+        rate:Number($("speed").value),
+        volume:Number($("volume").value),
+        pitch:1,
+        queueStrategy:0
+      });
+    }else if("speechSynthesis" in window){
+      await new Promise(resolve=>{
+        const u=new SpeechSynthesisUtterance(item.text);
 
-const v=voices.find(x=>x.name===$("voiceSelect").value);
-if(v)u.voice=v;
+        u.lang=$("language").value;
+        u.rate=Number($("speed").value);
+        u.volume=Number($("volume").value);
 
-u.onend=resolve;
-u.onerror=resolve;
+        const v=voices.find(x=>x.name===$("voiceSelect").value);
+        if(v)u.voice=v;
 
-speechSynthesis.speak(u);
-});
+        u.onend=resolve;
+        u.onerror=resolve;
 
-}else{
-$("voiceStatus").textContent="Mesin suara tidak tersedia.";
-}
+        speechSynthesis.speak(u);
+      });
+    }else{
+      $("voiceStatus").textContent="Mesin suara tidak tersedia.";
+    }
+  }catch(e){
+    console.error(e);
+    $("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
+  }
 
-}catch(e){
-console.error(e);
-$("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
-}
-
-if(myGeneration===speechGeneration){
-speaking=false;
-setTimeout(playQueue,50);
-}
-}
-
-// Bersihkan komentar yang menunggu.
-function bersihkanAntreanKomentar(){
-queue=queue.filter(x=>x.type!=="comment");
-}
-
-// Hentikan semua suara.
-async function stopSpeech(){
-queue=[];
-speechGeneration++;
-
-if("speechSynthesis" in window){
-speechSynthesis.cancel();
-}
-
-try{
-if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS){
-await window.UnyilTTS.stop();
-}
-}catch(e){
-console.error(e);
-}
-
-speaking=false;
-log("Suara dihentikan");
+  if(myGeneration===speechGeneration){
+    speaking=false;
+    setTimeout(playQueue,50);
+  }
 }
 
 // ===============================
@@ -319,28 +329,26 @@ log("Suara dihentikan");
 // ===============================
 
 function loadVoices(){
-if(!("speechSynthesis" in window))return;
+  if(!("speechSynthesis" in window))return;
 
-voices=speechSynthesis.getVoices();
-const selected=$("voiceSelect").value;
+  voices=speechSynthesis.getVoices();
+  const selected=$("voiceSelect").value;
 
-$("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
+  $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
 
-voices.forEach(v=>{
-const o=document.createElement("option");
-o.value=v.name;
-o.textContent=v.name+" ("+v.lang+")";
-$("voiceSelect").appendChild(o);
-});
+  voices.forEach(v=>{
+    const o=document.createElement("option");
+    o.value=v.name;
+    o.textContent=v.name+" ("+v.lang+")";
+    $("voiceSelect").appendChild(o);
+  });
 
-if(selected){
-$("voiceSelect").value=selected;
-}
+  if(selected)$("voiceSelect").value=selected;
 }
 
 if("speechSynthesis" in window){
-speechSynthesis.onvoiceschanged=loadVoices;
-loadVoices();
+  speechSynthesis.onvoiceschanged=loadVoices;
+  loadVoices();
 }
 
 // ===============================
@@ -348,71 +356,78 @@ loadVoices();
 // ===============================
 
 function testVoice(){
-speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.","normal");
+  speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.","normal");
 }
 
 function testJoin(){
-speak($("joinText").value.replaceAll("{nama}","Budi"),"normal");
+  speak($("joinText").value.replaceAll("{nama}","Budi"),"normal");
 }
 
 function testComment(){
-speak(
-$("chatName").checked?
-"Budi berkomentar: Halo semuanya, apa kabar?":
-"Halo semuanya, apa kabar?",
-"normal"
-);
+  speak(
+    $("chatName").checked
+      ?"Budi berkomentar: Halo semuanya, apa kabar?"
+      :"Halo semuanya, apa kabar?",
+    "normal"
+  );
 }
 
 function testGift(){
-speak(
-$("giftText").value
-.replaceAll("{nama}","Teman")
-.replaceAll("{gift}","Mawar")
-.replaceAll("{jumlah}","1"),
-"normal"
-);
+  speak(
+    $("giftText").value
+      .replaceAll("{nama}","Teman")
+      .replaceAll("{gift}","Mawar")
+      .replaceAll("{jumlah}","1"),
+    "normal"
+  );
 }
 
 // ===============================
-// KONEKSI TIKTOK LIVE
+// KONEKSI LIVE
 // ===============================
 
 function connectLive(){
-const handle=usernameSekarang();
+  const handle=usernameSekarang();
 
-if(!handle){
-alert("Masukkan username TikTok");
-return;
-}
+  if(!handle){
+    alert("Masukkan username TikTok");
+    return;
+  }
 
-if(liveConnected||liveConnecting){
-log("LIVE sedang terhubung atau menghubungkan.");
-return;
-}
+  if(liveConnected || liveConnecting){
+    log("LIVE sedang terhubung atau menghubungkan.");
+    return;
+  }
 
-saveSettings(false);
+  bersihkanSesiSuara();
+  activeConnectedAt=0;
+  lastEvents={};
 
-bersihkanAntreanKomentar();
+  saveSettings(false);
 
-perbaruiStatus(false,"MENGHUBUNGKAN KE TIKTOK LIVE...","wait");
+  perbaruiStatus(false,"MENGHUBUNGKAN KE TIKTOK LIVE...","wait");
 
-socket.emit("connect-live",{handle});
+  socket.emit("connect-live",{handle});
 
-log("Meminta koneksi @"+handle);
+  log("Meminta koneksi baru @"+handle);
 }
 
 function disconnectLive(){
-liveConnecting=false;
-liveConnected=false;
+  liveConnecting=false;
+  liveConnected=false;
 
-bersihkanAntreanKomentar();
+  activeConnectedAt=0;
+  lastEvents={};
 
-stopSpeech();
+  bersihkanSesiSuara();
 
-perbaruiStatus(false,"MEMUTUSKAN TIKTOK LIVE...","wait");
+  perbaruiStatus(false,"MEMUTUSKAN TIKTOK LIVE...","wait");
 
-socket.emit("disconnect-live");
+  socket.emit("disconnect-live",{
+    handle:usernameSekarang()
+  });
+
+  log("Koneksi LIVE diputuskan.");
 }
 
 window.UnyilLiveConnect=connectLive;
@@ -424,66 +439,91 @@ window.UnyilSaveSettings=()=>saveSettings(false);
 // ===============================
 
 socket.on("connect",()=>{
-log("Server UNYIL ASISTEN terhubung.");
+  log("Server UNYIL ASISTEN terhubung.");
 
-if(!liveConnected){
-perbaruiStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG","bad");
-}
+  if(!liveConnected){
+    perbaruiStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG","bad");
+  }
 });
 
 socket.on("connect_error",error=>{
-perbaruiStatus(false,"GAGAL TERHUBUNG KE SERVER: "+(error?.message||"Periksa internet"),"bad");
-log("Koneksi server gagal.");
+  liveConnecting=false;
+  liveConnected=false;
+  activeConnectedAt=0;
+
+  bersihkanSesiSuara();
+
+  perbaruiStatus(false,"GAGAL TERHUBUNG KE SERVER: "+(error?.message||"Periksa internet"),"bad");
+  log("Koneksi server gagal.");
 });
 
 socket.on("disconnect",()=>{
-liveConnecting=false;
-liveConnected=false;
+  liveConnecting=false;
+  liveConnected=false;
+  activeConnectedAt=0;
+  lastEvents={};
 
-bersihkanAntreanKomentar();
+  bersihkanSesiSuara();
 
-perbaruiStatus(false,"SERVER TERPUTUS","bad");
+  perbaruiStatus(false,"SERVER TERPUTUS","bad");
 
-log("Server terputus.");
+  log("Server terputus. Semua suara lama dibatalkan.");
 });
 
 socket.on("status",d=>{
-const pesan=String(d?.message||d?.state||"Status berubah");
-const state=pesan.toLowerCase();
+  const pesan=String(d?.message||d?.state||"Status berubah");
+  const state=pesan.toLowerCase();
 
-if(/berhasil terhubung|sukses terhubung|connected to/.test(state)){
+  if(/berhasil terhubung|sukses terhubung|connected to/.test(state)){
+    const newConnectedAt=Number(d?.connectedAt||0);
 
-liveConnecting=false;
-liveConnected=true;
+    // Status tanpa identitas sesi tidak boleh menerima event LIVE.
+    if(!newConnectedAt){
+      liveConnected=false;
+      activeConnectedAt=0;
+      bersihkanSesiSuara();
+      perbaruiStatus(false,"STATUS SESI TIDAK VALID","bad");
+      return;
+    }
 
-bersihkanAntreanKomentar();
+    // Sesi baru: buang seluruh suara dan riwayat event lama.
+    if(newConnectedAt!==activeConnectedAt){
+      bersihkanSesiSuara();
+      lastEvents={};
+    }
 
-perbaruiStatus(true,"🟢 TERHUBUNG - "+pesan,"ok");
+    activeConnectedAt=newConnectedAt;
+    liveConnecting=false;
 
-log("TikTok LIVE berhasil terhubung. Menunggu komentar baru.");
+    perbaruiStatus(true,"🟢 TERHUBUNG - "+pesan,"ok");
 
-return;
-}
+    log("LIVE terhubung. Menunggu komentar dan penonton baru.");
+    return;
+  }
 
-if(/menghubungkan|connecting/.test(state)){
-perbaruiStatus(false,"🟡 "+pesan,"wait");
-return;
-}
+  if(/menghubungkan|connecting/.test(state)){
+    liveConnected=false;
+    activeConnectedAt=0;
+    bersihkanSesiSuara();
 
-if(/gagal|error|kesalahan|terputus|diputuskan|disconnected|belum terhubung|tidak terhubung/.test(state)){
+    perbaruiStatus(false,"🟡 "+pesan,"wait");
+    return;
+  }
 
-liveConnecting=false;
-liveConnected=false;
+  if(/gagal|error|kesalahan|terputus|diputuskan|disconnected|belum terhubung|tidak terhubung/.test(state)){
+    liveConnecting=false;
+    liveConnected=false;
+    activeConnectedAt=0;
+    lastEvents={};
 
-bersihkanAntreanKomentar();
+    bersihkanSesiSuara();
 
-perbaruiStatus(false,"🔴 "+pesan,"bad");
+    perbaruiStatus(false,"🔴 "+pesan,"bad");
+    log(pesan);
+    return;
+  }
 
-log(pesan);
-return;
-}
-
-perbaruiStatus(liveConnected,pesan,liveConnected?"ok":"bad");
+  perbaruiStatus(liveConnected,pesan,liveConnected?"ok":"bad");
 });
 
 // ===============================
@@ -491,89 +531,79 @@ perbaruiStatus(liveConnected,pesan,liveConnected?"ok":"bad");
 // ===============================
 
 socket.on("live-event",event=>{
-if(!event)return;
+  if(!event || !liveConnected)return;
 
-// Jangan proses event jika LIVE belum tersambung.
-if(!liveConnected)return;
+  const eventSession=Number(event.connectedAt||0);
 
-const name=event.name||event.username||"Teman";
-const type=String(event.type||"").toLowerCase();
+  // Hanya menerima event dari sesi yang sedang aktif.
+  if(!activeConnectedAt || eventSession!==activeConnectedAt){
+    return;
+  }
 
-// Abaikan event yang waktunya sebelum koneksi LIVE.
-if(
-event.at &&
-event.connectedAt &&
-Number(event.at)<Number(event.connectedAt)
-){
-return;
-}
+  const eventTime=Number(event.at||0);
 
-// Sambutan orang masuk.
-if(type==="join"){
+  if(!eventTime || eventTime<activeConnectedAt){
+    return;
+  }
 
-const key="join:"+name;
+  const name=event.name||event.username||"Teman";
+  const type=String(event.type||"").toLowerCase();
 
-if(Date.now()-(lastEvents[key]||0)<60000)return;
+  if(type==="join"){
+    const key="join:"+String(event.username||name).toLowerCase();
 
-lastEvents[key]=Date.now();
+    if(Date.now()-(lastEvents[key]||0)<60000)return;
 
-log("👋 ORANG MASUK: "+name);
+    lastEvents[key]=Date.now();
 
-if($("joinEnabled").checked){
-speak(
-$("joinText").value.replaceAll("{nama}",name),
-"join"
-);
-}
+    log("👋 ORANG MASUK: "+name);
 
-}
+    if($("joinEnabled").checked){
+      speak(
+        $("joinText").value.replaceAll("{nama}",name),
+        "join"
+      );
+    }
+  }
 
-// Komentar baru.
-else if(type==="comment"||type==="chat"){
+  else if(type==="comment" || type==="chat"){
+    const comment=event.comment||event.text||event.message||"";
 
-const comment=event.comment||event.text||event.message||"";
+    if(!comment)return;
 
-if(!comment)return;
+    const key="comment:"+String(event.username||name)+":"+comment;
 
-const key="comment:"+name+":"+comment;
+    if(Date.now()-(lastEvents[key]||0)<1000)return;
 
-if(Date.now()-(lastEvents[key]||0)<1000)return;
+    lastEvents[key]=Date.now();
 
-lastEvents[key]=Date.now();
+    log("💬 "+name+": "+comment);
 
-log("💬 "+name+": "+comment);
+    if($("chatEnabled").checked){
+      const pesan=$("chatName").checked
+        ?name+" berkomentar: "+comment
+        :comment;
 
-if($("chatEnabled").checked){
+      speak(pesan,"comment");
+    }
+  }
 
-const pesan=$("chatName").checked
-?name+" berkomentar: "+comment
-:comment;
+  else if(type==="gift"){
+    const gift=event.giftName||event.gift||"gift";
+    const count=Number(event.repeatCount||event.count||1);
 
-speak(pesan,"comment");
-}
+    log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
 
-}
-
-// Gift.
-else if(type==="gift"){
-
-const gift=event.giftName||event.gift||"gift";
-const count=Number(event.repeatCount||event.count||1);
-
-log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
-
-if($("giftEnabled").checked){
-
-speak(
-$("giftText").value
-.replaceAll("{nama}",name)
-.replaceAll("{gift}",gift)
-.replaceAll("{jumlah}",String(count)),
-"gift"
-);
-
-}
-}
+    if($("giftEnabled").checked){
+      speak(
+        $("giftText").value
+          .replaceAll("{nama}",name)
+          .replaceAll("{gift}",gift)
+          .replaceAll("{jumlah}",String(count)),
+        "gift"
+      );
+    }
+  }
 });
 
 // ===============================
@@ -581,57 +611,52 @@ $("giftText").value
 // ===============================
 
 async function saveSettings(show=true){
+  const ids=[
+    "username","joinEnabled","joinText",
+    "chatEnabled","chatName","giftEnabled",
+    "giftText","language","voiceSelect","speed","volume"
+  ];
 
-const ids=[
-"username","joinEnabled","joinText",
-"chatEnabled","chatName","giftEnabled",
-"giftText","language","voiceSelect","speed","volume"
-];
+  const data={};
 
-const data={};
+  ids.forEach(id=>{
+    data[id]=$(id).type==="checkbox"
+      ?$(id).checked
+      :$(id).value;
+  });
 
-ids.forEach(id=>{
-data[id]=$(id).type==="checkbox"
-?$(id).checked
-:$(id).value;
-});
+  localStorage.setItem("unyilSettings",JSON.stringify(data));
 
-localStorage.setItem("unyilSettings",JSON.stringify(data));
+  if(window.UnyilOverlay){
+    await window.UnyilOverlay.simpanPengaturan(data);
+  }
 
-if(window.UnyilOverlay){
-await window.UnyilOverlay.simpanPengaturan(data);
-}
+  kirimStatusOverlay(liveConnected,$("status").textContent);
 
-kirimStatusOverlay(liveConnected,$("status").textContent);
+  $("saveStatus").textContent="Pengaturan berhasil disimpan.";
 
-$("saveStatus").textContent="Pengaturan berhasil disimpan.";
-
-if(show){
-alert("Pengaturan berhasil disimpan.");
-}
+  if(show)alert("Pengaturan berhasil disimpan.");
 }
 
 function loadSettings(){
+  try{
+    const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 
-try{
-const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
-
-Object.keys(data).forEach(id=>{
-if($(id)){
-if($(id).type==="checkbox"){
-$(id).checked=!!data[id];
-}else{
-$(id).value=data[id];
-}
-}
-});
-}catch(e){
-console.error("Gagal memuat pengaturan:",e);
-}
+    Object.keys(data).forEach(id=>{
+      if($(id)){
+        if($(id).type==="checkbox"){
+          $(id).checked=!!data[id];
+        }else{
+          $(id).value=data[id];
+        }
+      }
+    });
+  }catch(e){
+    console.error("Gagal memuat pengaturan:",e);
+  }
 }
 
 window.UnyilLoadSettings=loadSettings;
-
 loadSettings();
 
 // ===============================
@@ -639,23 +664,23 @@ loadSettings();
 // ===============================
 
 [
-"joinEnabled","joinText",
-"chatEnabled","chatName",
-"giftEnabled","giftText",
-"language","voiceSelect","speed","volume"
+  "joinEnabled","joinText",
+  "chatEnabled","chatName",
+  "giftEnabled","giftText",
+  "language","voiceSelect","speed","volume"
 ].forEach(id=>{
-$(id).addEventListener("change",()=>saveSettings(false));
+  $(id).addEventListener("change",()=>saveSettings(false));
 });
 
 $("username").addEventListener("change",()=>{
-saveSettings(false);
+  saveSettings(false);
 });
 
 $("username").addEventListener("input",()=>{
-localStorage.setItem("unyilSettings",JSON.stringify({
-...JSON.parse(localStorage.getItem("unyilSettings")||"{}"),
-username:usernameSekarang()
-}));
+  localStorage.setItem("unyilSettings",JSON.stringify({
+    ...JSON.parse(localStorage.getItem("unyilSettings")||"{}"),
+    username:usernameSekarang()
+  }));
 });
 
 // ===============================
@@ -663,15 +688,14 @@ username:usernameSekarang()
 // ===============================
 
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
-?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
-:"Mode browser: menggunakan suara perangkat.";
+  ?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
+  :"Mode browser: menggunakan suara perangkat.";
 
 perbaruiStatus(false,"BELUM TERHUBUNG","bad");
 
 window.addEventListener("load",()=>{
-kirimStatusOverlay(false,"BELUM TERHUBUNG");
+  kirimStatusOverlay(false,"BELUM TERHUBUNG");
 });
-
 </script>
 </body>
 </html>
