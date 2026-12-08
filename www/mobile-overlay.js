@@ -25,13 +25,14 @@ window.UnyilOverlay = {
     }
   },
 
-  async updateStatus(connected, message) {
+  async updateStatus(connected, message, handle = '') {
     if (!Capacitor.isNativePlatform()) return;
 
     try {
       await FloatingOverlay.updateStatus({
-        connected: connected,
-        message: message
+        connected,
+        message,
+        handle
       });
     } catch (e) {
       console.error('Gagal update status overlay:', e);
@@ -39,14 +40,34 @@ window.UnyilOverlay = {
   }
 };
 
-// Tombol Sambungkan dari panel melayang
-FloatingOverlay.addListener('connectRequested', () => {
+// Username dari gelembung masuk ke APK
+FloatingOverlay.addListener('connectRequested', (data) => {
+  const handle = String(data?.handle || '')
+    .trim()
+    .replace(/^@/, '');
+
+  if (!handle) {
+    alert('Username dari gelembung masih kosong.');
+    return;
+  }
+
+  const input = document.getElementById('username');
+
+  if (input) {
+    input.value = handle;
+
+    // Simpan agar tidak perlu mengetik ulang
+    if (typeof window.UnyilSaveSettings === 'function') {
+      window.UnyilSaveSettings();
+    }
+  }
+
   if (typeof window.UnyilLiveConnect === 'function') {
     window.UnyilLiveConnect();
   }
 });
 
-// Tombol Putuskan dari panel melayang
+// Perintah putuskan dari gelembung
 FloatingOverlay.addListener('disconnectRequested', () => {
   if (typeof window.UnyilLiveDisconnect === 'function') {
     window.UnyilLiveDisconnect();
