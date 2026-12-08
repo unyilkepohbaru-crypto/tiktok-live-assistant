@@ -36,18 +36,31 @@ public class OverlayPlugin extends Plugin {
         receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+
                 String action = intent.getAction();
 
                 if (ACTION_CONNECT.equals(action)) {
-                    notifyListeners("connectRequested", new JSObject());
+                    JSObject data = new JSObject();
+                    data.put("handle",
+                        intent.getStringExtra("handle"));
+                    notifyListeners("connectRequested", data);
+
                 } else if (ACTION_DISCONNECT.equals(action)) {
-                    notifyListeners("disconnectRequested", new JSObject());
+                    notifyListeners("disconnectRequested",
+                        new JSObject());
+
                 } else if (ACTION_STATUS.equals(action)) {
                     JSObject data = new JSObject();
+
                     data.put("connected",
                         intent.getBooleanExtra("connected", false));
+
                     data.put("message",
                         intent.getStringExtra("message"));
+
+                    data.put("handle",
+                        intent.getStringExtra("handle"));
+
                     notifyListeners("statusChanged", data);
                 }
             }
@@ -75,14 +88,16 @@ public class OverlayPlugin extends Plugin {
                 Uri.parse("package:" + getContext().getPackageName())
             );
             getActivity().startActivity(intent);
-            call.reject("Izinkan tampil di atas aplikasi lain, lalu tekan aktifkan lagi.");
+            call.reject("Izinkan tampil di atas aplikasi lain.");
             return;
         }
 
         try {
-            Intent service = new Intent(getContext(), FloatingService.class);
+            Intent service = new Intent(
+                getContext(), FloatingService.class
+            );
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= 26) {
                 getContext().startForegroundService(service);
             } else {
                 getContext().startService(service);
@@ -97,7 +112,9 @@ public class OverlayPlugin extends Plugin {
     @PluginMethod
     public void hide(PluginCall call) {
         try {
-            Intent service = new Intent(getContext(), FloatingService.class);
+            Intent service = new Intent(
+                getContext(), FloatingService.class
+            );
             getContext().stopService(service);
             call.resolve();
         } catch (Exception e) {
@@ -110,17 +127,25 @@ public class OverlayPlugin extends Plugin {
         try {
             Intent intent = new Intent(ACTION_STATUS);
             intent.setPackage(getContext().getPackageName());
+
             intent.putExtra(
                 "connected",
                 call.getBoolean("connected", false)
             );
+
             intent.putExtra(
                 "message",
                 call.getString("message", "Belum terhubung")
             );
 
+            intent.putExtra(
+                "handle",
+                call.getString("handle", "")
+            );
+
             getContext().sendBroadcast(intent);
             call.resolve();
+
         } catch (Exception e) {
             call.reject("Gagal memperbarui status: " + e.getMessage());
         }
