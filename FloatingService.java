@@ -11,6 +11,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
@@ -29,6 +31,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -37,6 +40,7 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
@@ -132,21 +136,14 @@ public class FloatingService extends Service {
     private void saveSettings() {
         try {
             settings.put("username", currentHandle);
-            settings.put("joinEnabled",
-                joinEnabled.isChecked());
-            settings.put("joinText",
-                joinTextInput.getText().toString());
-            settings.put("chatEnabled",
-                chatEnabled.isChecked());
-            settings.put("chatName",
-                chatName.isChecked());
-            settings.put("giftEnabled",
-                giftEnabled.isChecked());
-            settings.put("giftText",
-                giftTextInput.getText().toString());
+            settings.put("joinEnabled", joinEnabled.isChecked());
+            settings.put("joinText", joinTextInput.getText().toString());
+            settings.put("chatEnabled", chatEnabled.isChecked());
+            settings.put("chatName", chatName.isChecked());
+            settings.put("giftEnabled", giftEnabled.isChecked());
+            settings.put("giftText", giftTextInput.getText().toString());
 
-            String language = languageSpinner.getSelectedItem()
-                .toString();
+            String language = languageSpinner.getSelectedItem().toString();
 
             settings.put(
                 "language",
@@ -251,9 +248,7 @@ public class FloatingService extends Service {
         new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                connected = intent.getBooleanExtra(
-                    "connected", false
-                );
+                connected = intent.getBooleanExtra("connected", false);
 
                 String message = intent.getStringExtra("message");
                 String handle = intent.getStringExtra("handle");
@@ -373,7 +368,6 @@ public class FloatingService extends Service {
 
             socket.on(Socket.EVENT_CONNECT, args -> {
                 currentMessage = "SERVER TERHUBUNG";
-
                 updateStatus();
 
                 if (pendingConnect) {
@@ -400,7 +394,7 @@ public class FloatingService extends Service {
                 JSONObject data = (JSONObject) args[0];
 
                 String message = data.optString("message", "");
-                String state = message.toLowerCase();
+                String state = message.toLowerCase(Locale.ROOT);
 
                 if (state.contains("berhasil terhubung") ||
                     state.contains("sukses terhubung") ||
@@ -602,7 +596,9 @@ public class FloatingService extends Service {
                 ? 0xFF20C878
                 : 0xFFE34B4B;
 
-            if (currentMessage.toLowerCase().contains("menghubungkan")) {
+            String state = currentMessage.toLowerCase(Locale.ROOT);
+
+            if (state.contains("menghubungkan")) {
                 color = 0xFFFFC34D;
             }
 
@@ -617,7 +613,7 @@ public class FloatingService extends Service {
 
                 bubbleText.setText(
                     (connected ? "● LIVE TERHUBUNG" :
-                        currentMessage.toLowerCase().contains("menghubungkan")
+                        state.contains("menghubungkan")
                             ? "● MENGHUBUNGKAN"
                             : "● LIVE BELUM TERHUBUNG")
                     + "\n" + name
@@ -659,6 +655,39 @@ public class FloatingService extends Service {
         return p;
     }
 
+    // Membaca logo dari aset APK.
+    private Bitmap loadUnyilLogo() {
+        String[] paths = {
+            "public/unyil_logo.png",
+            "unyil_logo.png"
+        };
+
+        for (String path : paths) {
+            try (InputStream stream = getAssets().open(path)) {
+                Bitmap bitmap = BitmapFactory.decodeStream(stream);
+
+                if (bitmap != null) {
+                    return bitmap;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        int logoId = getResources().getIdentifier(
+            "unyil_logo",
+            "drawable",
+            getPackageName()
+        );
+
+        if (logoId != 0) {
+            return BitmapFactory.decodeResource(
+                getResources(),
+                logoId
+            );
+        }
+
+        return null;
+    }
+
     private void showBubble() {
         if (bubble != null) return;
 
@@ -667,13 +696,21 @@ public class FloatingService extends Service {
         layout.setGravity(Gravity.CENTER_VERTICAL);
         layout.setPadding(dp(12), dp(8), dp(12), dp(8));
 
-        TextView logo = new TextView(this);
-        logo.setText("U");
-        logo.setTextColor(Color.WHITE);
-        logo.setTextSize(22);
-        logo.setTypeface(null, 1);
-        logo.setGravity(Gravity.CENTER);
+        ImageView logo = new ImageView(this);
+
+        Bitmap logoBitmap = loadUnyilLogo();
+
+        if (logoBitmap != null) {
+            logo.setImageBitmap(logoBitmap);
+        } else {
+            logo.setImageResource(
+                android.R.drawable.sym_def_app_icon
+            );
+        }
+
+        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         logo.setBackground(background(0xFF087FA8, 30));
+        logo.setClipToOutline(true);
 
         layout.addView(
             logo,
