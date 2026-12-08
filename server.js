@@ -1,4 +1,3 @@
-
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
@@ -63,6 +62,7 @@ function kirimStatus(session, message) {
   io.to(session.room).emit("status", {
     message,
     connected: session.connected,
+    connectedAt: session.connectedAt,
     at: Date.now()
   });
 }
@@ -149,19 +149,18 @@ async function mulaiLive(username, ownerSocketId) {
     const user = event.user || {};
     const name = user.nickname || user.uniqueId || "Teman";
     const userId = user.uniqueId || name;
-    const now = Date.now();
 
     bersihkanRiwayat(session.greetedUsers, 86400000);
 
     if (session.greetedUsers.has(userId)) return;
 
-    session.greetedUsers.set(userId, now);
+    session.greetedUsers.set(userId, Date.now());
 
     io.to(room).emit("live-event", {
       type: "join",
       name,
       username: userId,
-      at: now,
+      at: Date.now(),
       connectedAt: session.connectedAt
     });
   });
@@ -195,15 +194,13 @@ async function mulaiLive(username, ownerSocketId) {
       session.processedComments.set(commentKey, Date.now());
     }
 
-    const now = Date.now();
-
     io.to(room).emit("live-event", {
       type: "comment",
       name,
       username: userId,
       comment,
       text: comment,
-      at: now,
+      at: Date.now(),
       connectedAt: session.connectedAt
     });
 
@@ -288,11 +285,9 @@ async function mulaiLive(username, ownerSocketId) {
       (error?.message || "Periksa username dan koneksi TikTok")
     );
 
-    if (session.connection) {
-      try {
-        session.connection.disconnect();
-      } catch (_) {}
-    }
+    try {
+      connection.disconnect();
+    } catch (_) {}
 
     liveSessions.delete(key);
   }
@@ -322,27 +317,24 @@ io.on("connection", (socket) => {
     socket.data.liveKey = key;
     socket.data.liveUsername = username;
 
-    let session = liveSessions.get(key);
+    const oldSession = liveSessions.get(key);
 
-    // Jika socket sama, pertahankan sesi yang sedang aktif.
-    if (session && session.ownerSocketId === socket.id) {
+    if (
+      oldSession &&
+      oldSession.ownerSocketId === socket.id
+    ) {
       socket.emit("status", {
-        message: session.message,
-        connected: session.connected,
+        message: oldSession.message,
+        connected: oldSession.connected,
+        connectedAt: oldSession.connectedAt,
         at: Date.now()
       });
       return;
     }
 
-    // Jika socket baru tersambung kembali,
-    // hentikan sesi lama dan buang seluruh riwayatnya.
-    if (session) {
-      console.log(
-        "Memulai ulang sesi LIVE:",
-        username
-      );
-
-      hentikanSession(session);
+    if (oldSession) {
+      console.log("Mengganti sesi LIVE lama:", username);
+      hentikanSession(oldSession);
     }
 
     try {
@@ -366,7 +358,6 @@ io.on("connection", (socket) => {
 
     const session = liveSessions.get(requested.toLowerCase());
 
-    // Hanya pemilik sesi yang boleh memutus LIVE tersebut.
     if (session && session.ownerSocketId === socket.id) {
       hentikanSession(session);
     }
@@ -377,7 +368,7 @@ io.on("connection", (socket) => {
       "Perangkat terputus:",
       socket.id,
       reason,
-      "- sesi lama akan diganti saat tersambung kembali."
+      "- sesi LIVE server tetap berjalan sampai diganti atau diputus."
     );
   });
 });
