@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -41,15 +42,22 @@ public class OverlayPlugin extends Plugin {
 
                 if (ACTION_CONNECT.equals(action)) {
                     JSObject data = new JSObject();
-                    data.put("handle",
-                        intent.getStringExtra("handle"));
-                    notifyListeners("connectRequested", data);
+                    String handle = intent.getStringExtra("handle");
+
+                    data.put("handle", handle == null ? "" : handle);
+
+                    getActivity().runOnUiThread(() ->
+                        notifyListeners("connectRequested", data)
+                    );
 
                 } else if (ACTION_DISCONNECT.equals(action)) {
-                    notifyListeners("disconnectRequested",
-                        new JSObject());
+
+                    getActivity().runOnUiThread(() ->
+                        notifyListeners("disconnectRequested", new JSObject())
+                    );
 
                 } else if (ACTION_STATUS.equals(action)) {
+
                     JSObject data = new JSObject();
 
                     data.put("connected",
@@ -61,7 +69,9 @@ public class OverlayPlugin extends Plugin {
                     data.put("handle",
                         intent.getStringExtra("handle"));
 
-                    notifyListeners("statusChanged", data);
+                    getActivity().runOnUiThread(() ->
+                        notifyListeners("statusChanged", data)
+                    );
                 }
             }
         };
@@ -125,6 +135,18 @@ public class OverlayPlugin extends Plugin {
     @PluginMethod
     public void updateStatus(PluginCall call) {
         try {
+            String handle = call.getString("handle", "");
+
+            SharedPreferences prefs =
+                getContext().getSharedPreferences("unyil_data", Context.MODE_PRIVATE);
+
+            if (handle != null && !handle.trim().isEmpty()) {
+                handle = handle.trim().replace("@", "");
+                prefs.edit().putString("username", handle).apply();
+            } else {
+                handle = prefs.getString("username", "");
+            }
+
             Intent intent = new Intent(ACTION_STATUS);
             intent.setPackage(getContext().getPackageName());
 
@@ -138,10 +160,7 @@ public class OverlayPlugin extends Plugin {
                 call.getString("message", "Belum terhubung")
             );
 
-            intent.putExtra(
-                "handle",
-                call.getString("handle", "")
-            );
+            intent.putExtra("handle", handle);
 
             getContext().sendBroadcast(intent);
             call.resolve();
@@ -149,5 +168,15 @@ public class OverlayPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Gagal memperbarui status: " + e.getMessage());
         }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (receiver != null) {
+            try {
+                getContext().unregisterReceiver(receiver);
+            } catch (Exception ignored) {}
+        }
+        super.handleOnDestroy();
     }
 }
