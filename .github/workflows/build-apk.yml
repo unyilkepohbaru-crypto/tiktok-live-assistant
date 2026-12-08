@@ -38,7 +38,6 @@ jobs:
 
       - name: Periksa file aplikasi
         run: |
-          echo "Memeriksa file UNYIL ASISTEN"
           test -f www/index.html
           test -f www/mobile-tts.js
           test -f www/mobile-overlay.js
@@ -71,7 +70,6 @@ jobs:
               raise SystemExit("File android/app/build.gradle tidak ditemukan")
 
           content = p.read_text()
-
           dependency = "implementation('io.socket:socket.io-client:2.1.0')"
 
           if dependency not in content:
@@ -84,7 +82,6 @@ jobs:
               )
 
           p.write_text(content)
-          print("Socket.IO Android berhasil ditambahkan")
           PY
 
       - name: Pasang file Java UNYIL
@@ -98,6 +95,8 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/drawable
           cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
+          echo "Logo berhasil disiapkan:"
+          ls -lh android/app/src/main/res/drawable/unyil_logo.png
 
       - name: Atur izin Android dan service overlay
         run: |
