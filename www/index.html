@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -121,11 +120,16 @@ let voices=[];
 let liveConnected=false;
 let liveConnecting=false;
 
+function usernameSekarang(){
+return $("username").value.trim().replace(/^@/,"");
+}
+
 async function aktifkanOverlay(){
 try{
 if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
 await window.UnyilOverlay.aktifkan();
 $("overlayStatus").textContent="Gelembung diaktifkan.";
+kirimStatusOverlay(liveConnected,$("status").textContent);
 }catch(e){
 $("overlayStatus").textContent="Overlay gagal: "+e.message;
 }
@@ -143,7 +147,11 @@ $("overlayStatus").textContent="Gagal: "+e.message;
 
 function kirimStatusOverlay(connected,message){
 if(window.UnyilOverlay && typeof window.UnyilOverlay.updateStatus==="function"){
-window.UnyilOverlay.updateStatus(connected,message);
+window.UnyilOverlay.updateStatus(
+connected,
+message,
+usernameSekarang()
+);
 }
 }
 
@@ -264,19 +272,23 @@ speak($("giftText").value
 }
 
 function connectLive(){
-const handle=$("username").value.trim().replace(/^@/,"");
+const handle=usernameSekarang();
+
 if(!handle){
 alert("Masukkan username TikTok");
 return;
 }
+
 if(liveConnected||liveConnecting){
 log("Permintaan koneksi diabaikan karena LIVE sedang terhubung atau menghubungkan.");
 return;
 }
+
 saveSettings(false);
+kirimStatusOverlay(false,"MENGHUBUNGKAN KE TIKTOK LIVE...");
 perbaruiStatus(false,"MENGHUBUNGKAN KE TIKTOK LIVE...","wait");
 socket.emit("connect-live",{handle});
-log("Meminta koneksi TikTok @"+handle);
+log("Meminta koneksi @"+handle);
 }
 
 function disconnectLive(){
@@ -287,6 +299,7 @@ socket.emit("disconnect-live");
 
 window.UnyilLiveConnect=connectLive;
 window.UnyilLiveDisconnect=disconnectLive;
+window.UnyilSaveSettings=()=>saveSettings(false);
 
 socket.on("connect",()=>{
 log("Server UNYIL ASISTEN terhubung.");
@@ -376,17 +389,23 @@ const ids=[
 "chatEnabled","chatName","giftEnabled",
 "giftText","language","voiceSelect","speed","volume"
 ];
+
 const data={};
 ids.forEach(id=>{
 data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
 });
+
 localStorage.setItem("unyilSettings",JSON.stringify(data));
+
+kirimStatusOverlay(liveConnected,$("status").textContent);
+
 if(show)alert("Pengaturan disimpan.");
 }
 
 function loadSettings(){
 try{
 const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+
 Object.keys(data).forEach(id=>{
 if($(id)){
 if($(id).type==="checkbox")$(id).checked=data[id];
@@ -398,11 +417,27 @@ else $(id).value=data[id];
 
 loadSettings();
 
+// Username yang tersimpan dikirim kembali ke gelembung
+$("username").addEventListener("change",()=>{
+saveSettings(false);
+kirimStatusOverlay(liveConnected,$("status").textContent);
+});
+
+$("username").addEventListener("input",()=>{
+saveSettings(false);
+});
+
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
 ?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
 :"Mode browser: menggunakan suara perangkat.";
 
 perbaruiStatus(false,"BELUM TERHUBUNG","bad");
+
+// Sinkronkan username setelah plugin Android selesai dimuat
+window.addEventListener("load",()=>{
+kirimStatusOverlay(false,"BELUM TERHUBUNG");
+});
 </script>
 </body>
 </html>
+
