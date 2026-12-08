@@ -1,9 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNYIL ASISTEN</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial}
@@ -27,6 +29,7 @@ label{display:block;margin-top:12px;color:#dce8f5}
 input[type=checkbox],input[type=range]{width:auto}
 </style>
 </head>
+
 <body>
 <main>
 
@@ -81,12 +84,18 @@ input[type=checkbox],input[type=range]{width:auto}
 <option value="id-ID">Bahasa Indonesia</option>
 <option value="en-US">English</option>
 </select>
+
 <label>Pilihan suara (untuk browser)</label>
-<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
+<select id="voiceSelect">
+<option value="">Otomatis dari perangkat</option>
+</select>
+
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
+
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+
 <button onclick="testVoice()">🔊 TES SUARA</button>
 <button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
 <div class="small" id="voiceStatus">Memeriksa mesin suara...</div>
@@ -95,6 +104,7 @@ input[type=checkbox],input[type=range]{width:auto}
 <div class="panel">
 <h3>⚙️ Pengaturan</h3>
 <button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+<div class="small" id="saveStatus">Pengaturan tersimpan di perangkat.</div>
 </div>
 
 <div class="panel">
@@ -147,20 +157,18 @@ $("overlayStatus").textContent="Gagal: "+e.message;
 
 function kirimStatusOverlay(connected,message){
 if(window.UnyilOverlay && typeof window.UnyilOverlay.updateStatus==="function"){
-window.UnyilOverlay.updateStatus(
-connected,
-message,
-usernameSekarang()
-);
+window.UnyilOverlay.updateStatus(connected,message,usernameSekarang());
 }
 }
 
 function perbaruiStatus(connected,message,mode){
 liveConnected=connected;
 liveConnecting=mode==="wait";
+
 const el=$("status");
 el.textContent=message;
 el.className="status "+(mode==="ok"?"ok":mode==="wait"?"wait":"bad");
+
 kirimStatusOverlay(connected,message);
 }
 
@@ -182,6 +190,7 @@ playQueue();
 
 async function playQueue(){
 if(speaking||!queue.length)return;
+
 speaking=true;
 const message=queue.shift();
 
@@ -203,8 +212,10 @@ const u=new SpeechSynthesisUtterance(message);
 u.lang=$("language").value;
 u.rate=Number($("speed").value);
 u.volume=Number($("volume").value);
+
 const v=voices.find(x=>x.name===$("voiceSelect").value);
 if(v)u.voice=v;
+
 u.onend=resolve;
 u.onerror=resolve;
 speechSynthesis.speak(u);
@@ -223,26 +234,41 @@ setTimeout(playQueue,150);
 
 async function stopSpeech(){
 queue=[];
-if("speechSynthesis" in window)speechSynthesis.cancel();
+
+if("speechSynthesis" in window){
+speechSynthesis.cancel();
+}
+
 try{
 if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS){
 await window.UnyilTTS.stop();
 }
-}catch(e){console.error(e);}
+}catch(e){
+console.error(e);
+}
+
 speaking=false;
 log("Suara dihentikan");
 }
 
 function loadVoices(){
 if(!("speechSynthesis" in window))return;
+
 voices=speechSynthesis.getVoices();
+const selected=$("voiceSelect").value;
+
 $("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
+
 voices.forEach(v=>{
 const o=document.createElement("option");
 o.value=v.name;
 o.textContent=v.name+" ("+v.lang+")";
 $("voiceSelect").appendChild(o);
 });
+
+if(selected){
+$("voiceSelect").value=selected;
+}
 }
 
 if("speechSynthesis" in window){
@@ -280,12 +306,12 @@ return;
 }
 
 if(liveConnected||liveConnecting){
-log("Permintaan koneksi diabaikan karena LIVE sedang terhubung atau menghubungkan.");
+log("LIVE sedang terhubung atau menghubungkan.");
 return;
 }
 
 saveSettings(false);
-kirimStatusOverlay(false,"MENGHUBUNGKAN KE TIKTOK LIVE...");
+
 perbaruiStatus(false,"MENGHUBUNGKAN KE TIKTOK LIVE...","wait");
 socket.emit("connect-live",{handle});
 log("Meminta koneksi @"+handle);
@@ -303,6 +329,7 @@ window.UnyilSaveSettings=()=>saveSettings(false);
 
 socket.on("connect",()=>{
 log("Server UNYIL ASISTEN terhubung.");
+
 if(!liveConnected){
 perbaruiStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG","bad");
 }
@@ -349,31 +376,43 @@ const lastEvents={};
 
 socket.on("live-event",event=>{
 if(!event)return;
+
 const name=event.name||event.username||"Teman";
 const type=String(event.type||"").toLowerCase();
 
 if(type==="join"){
 const key="join:"+name;
+
 if(Date.now()-(lastEvents[key]||0)<60000)return;
 lastEvents[key]=Date.now();
+
 log("👋 ORANG MASUK: "+name);
+
 if($("joinEnabled").checked){
 speak($("joinText").value.replaceAll("{nama}",name));
 }
+
 }else if(type==="comment"||type==="chat"){
 const comment=event.comment||event.text||event.message||"";
 if(!comment)return;
+
 const key="comment:"+name+":"+comment;
+
 if(Date.now()-(lastEvents[key]||0)<3000)return;
 lastEvents[key]=Date.now();
+
 log("💬 "+name+": "+comment);
+
 if($("chatEnabled").checked){
 speak($("chatName").checked?name+" berkomentar: "+comment:comment);
 }
+
 }else if(type==="gift"){
 const gift=event.giftName||event.gift||"gift";
 const count=Number(event.repeatCount||event.count||1);
+
 log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
+
 if($("giftEnabled").checked){
 speak($("giftText").value
 .replaceAll("{nama}",name)
@@ -383,7 +422,7 @@ speak($("giftText").value
 }
 });
 
-function saveSettings(show=true){
+async function saveSettings(show=true){
 const ids=[
 "username","joinEnabled","joinText",
 "chatEnabled","chatName","giftEnabled",
@@ -391,15 +430,26 @@ const ids=[
 ];
 
 const data={};
+
 ids.forEach(id=>{
-data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value;
+data[id]=$(id).type==="checkbox"
+?$(id).checked
+:$(id).value;
 });
 
 localStorage.setItem("unyilSettings",JSON.stringify(data));
 
+if(window.UnyilOverlay){
+await window.UnyilOverlay.simpanPengaturan(data);
+}
+
 kirimStatusOverlay(liveConnected,$("status").textContent);
 
-if(show)alert("Pengaturan disimpan.");
+$("saveStatus").textContent="Pengaturan berhasil disimpan.";
+
+if(show){
+alert("Pengaturan berhasil disimpan.");
+}
 }
 
 function loadSettings(){
@@ -408,23 +458,41 @@ const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 
 Object.keys(data).forEach(id=>{
 if($(id)){
-if($(id).type==="checkbox")$(id).checked=data[id];
-else $(id).value=data[id];
+if($(id).type==="checkbox"){
+$(id).checked=!!data[id];
+}else{
+$(id).value=data[id];
+}
 }
 });
-}catch(e){}
+}catch(e){
+console.error("Gagal memuat pengaturan:",e);
 }
+}
+
+window.UnyilLoadSettings=loadSettings;
 
 loadSettings();
 
-// Username yang tersimpan dikirim kembali ke gelembung
+// Simpan perubahan pengaturan otomatis
+[
+"joinEnabled","joinText",
+"chatEnabled","chatName",
+"giftEnabled","giftText",
+"language","voiceSelect","speed","volume"
+].forEach(id=>{
+$(id).addEventListener("change",()=>saveSettings(false));
+});
+
 $("username").addEventListener("change",()=>{
 saveSettings(false);
-kirimStatusOverlay(liveConnected,$("status").textContent);
 });
 
 $("username").addEventListener("input",()=>{
-saveSettings(false);
+localStorage.setItem("unyilSettings",JSON.stringify({
+...JSON.parse(localStorage.getItem("unyilSettings")||"{}"),
+username:usernameSekarang()
+}));
 });
 
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
@@ -433,11 +501,9 @@ $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
 
 perbaruiStatus(false,"BELUM TERHUBUNG","bad");
 
-// Sinkronkan username setelah plugin Android selesai dimuat
 window.addEventListener("load",()=>{
 kirimStatusOverlay(false,"BELUM TERHUBUNG");
 });
 </script>
 </body>
 </html>
-
