@@ -1,4 +1,3 @@
-
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -9,6 +8,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -20,6 +20,8 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.content.res.ColorStateList;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -38,7 +40,6 @@ public class FloatingService extends Service {
     private TextView statusText;
     private TextView bubbleStatusText;
     private EditText usernameInput;
-
     private ImageView bubbleLogo;
 
     private boolean connected = false;
@@ -46,6 +47,20 @@ public class FloatingService extends Service {
 
     private String currentHandle = "";
     private String currentMessage = "LIVE BELUM TERHUBUNG";
+
+    private SharedPreferences penyimpanan;
+
+    private void simpanUsername(String username) {
+        currentHandle = username == null ? "" : username.trim().replace("@", "");
+
+        penyimpanan.edit()
+            .putString("username", currentHandle)
+            .apply();
+    }
+
+    private String ambilUsername() {
+        return penyimpanan.getString("username", "");
+    }
 
     private final BroadcastReceiver statusReceiver =
         new BroadcastReceiver() {
@@ -62,7 +77,7 @@ public class FloatingService extends Service {
                 }
 
                 if (handle != null && !handle.trim().isEmpty()) {
-                    currentHandle = handle.replace("@", "").trim();
+                    simpanUsername(handle);
                 }
 
                 if (currentHandle.isEmpty() && message != null) {
@@ -71,7 +86,7 @@ public class FloatingService extends Service {
                         .matcher(message);
 
                     if (matcher.find()) {
-                        currentHandle = matcher.group(1);
+                        simpanUsername(matcher.group(1));
                     }
                 }
 
@@ -83,6 +98,13 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+
+        penyimpanan = getSharedPreferences(
+            "unyil_data",
+            MODE_PRIVATE
+        );
+
+        currentHandle = ambilUsername();
 
         buatNotifikasi();
 
@@ -229,7 +251,6 @@ public class FloatingService extends Service {
         wadah.setGravity(Gravity.CENTER_VERTICAL);
         wadah.setPadding(dp(10), dp(6), dp(10), dp(6));
 
-        // LOGO DI SEBELAH KIRI
         bubbleLogo = new ImageView(this);
         bubbleLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         bubbleLogo.setPadding(dp(2), dp(2), dp(2), dp(2));
@@ -240,13 +261,10 @@ public class FloatingService extends Service {
             getPackageName()
         );
 
-        // Jika logo khusus tidak ditemukan, gunakan ikon aplikasi.
         if (logoId != 0) {
             bubbleLogo.setImageResource(logoId);
         } else {
-            bubbleLogo.setImageResource(
-                getApplicationInfo().icon
-            );
+            bubbleLogo.setImageResource(getApplicationInfo().icon);
         }
 
         wadah.addView(
@@ -254,7 +272,6 @@ public class FloatingService extends Service {
             new LinearLayout.LayoutParams(dp(44), dp(44))
         );
 
-        // TULISAN STATUS DI SEBELAH KANAN
         bubbleStatusText = new TextView(this);
         bubbleStatusText.setTextSize(12);
         bubbleStatusText.setTypeface(null, 1);
@@ -264,11 +281,7 @@ public class FloatingService extends Service {
         bubbleStatusText.setEllipsize(TextUtils.TruncateAt.END);
 
         LinearLayout.LayoutParams teksParams =
-            new LinearLayout.LayoutParams(
-                0,
-                -1,
-                1
-            );
+            new LinearLayout.LayoutParams(0, -1, 1);
 
         teksParams.leftMargin = dp(5);
 
@@ -298,17 +311,12 @@ public class FloatingService extends Service {
                             return true;
 
                         case MotionEvent.ACTION_MOVE:
-                            params.x = x +
-                                (int)(e.getRawX() - sx);
-
-                            params.y = y +
-                                (int)(e.getRawY() - sy);
-
+                            params.x = x + (int)(e.getRawX() - sx);
+                            params.y = y + (int)(e.getRawY() - sy);
                             wm.updateViewLayout(bubble, params);
                             return true;
 
                         case MotionEvent.ACTION_UP:
-
                             if (
                                 Math.abs(e.getRawX() - sx) < 10 &&
                                 Math.abs(e.getRawY() - sy) < 10
@@ -316,7 +324,6 @@ public class FloatingService extends Service {
                                 hapusBubble();
                                 tampilkanPanel();
                             }
-
                             return true;
                     }
 
@@ -417,11 +424,14 @@ public class FloatingService extends Service {
                 return;
             }
 
-            currentHandle = handle;
+            simpanUsername(handle);
             connected = false;
 
             perbaruiBubble();
             perbaruiStatus();
+
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(usernameInput.getWindowToken(), 0);
 
             kirimPerintah(
                 OverlayPlugin.ACTION_CONNECT,
@@ -483,12 +493,8 @@ public class FloatingService extends Service {
                             return true;
 
                         case MotionEvent.ACTION_MOVE:
-                            params.x = x +
-                                (int)(e.getRawX() - sx);
-
-                            params.y = y +
-                                (int)(e.getRawY() - sy);
-
+                            params.x = x + (int)(e.getRawX() - sx);
+                            params.y = y + (int)(e.getRawY() - sy);
                             wm.updateViewLayout(panel, params);
                             return true;
                     }
@@ -505,7 +511,7 @@ public class FloatingService extends Service {
                     .toString().trim().replace("@", "");
 
                 if (!handle.isEmpty()) {
-                    currentHandle = handle;
+                    simpanUsername(handle);
                 }
             }
 
@@ -558,7 +564,6 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
-
         hapusPanel();
         hapusBubble();
 
@@ -574,3 +579,4 @@ public class FloatingService extends Service {
         return null;
     }
 }
+
