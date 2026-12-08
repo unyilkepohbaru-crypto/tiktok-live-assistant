@@ -15,6 +15,7 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -28,32 +29,26 @@ public class FloatingService extends Service {
     private WindowManager wm;
     private View bubble, panel;
     private WindowManager.LayoutParams params;
+
     private TextView statusText;
+    private TextView bubbleStatusText;
+
     private boolean connected = false;
+    private int jenis;
 
     private final BroadcastReceiver statusReceiver =
         new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                connected = intent.getBooleanExtra("connected", false);
-                String message = intent.getStringExtra("message");
 
-                if (statusText != null) {
-                    statusText.setText(
-                        connected ? "● TERHUBUNG" :
-                        "● " + (message == null ?
-                        "BELUM TERHUBUNG" : message)
-                    );
-                    statusText.setTextColor(
-                        connected ? 0xFF65E6A5 : 0xFFFF7777
-                    );
-                }
+                connected = intent.getBooleanExtra(
+                    "connected", false
+                );
 
                 perbaruiBubble();
+                perbaruiStatus();
             }
         };
-
-    private int jenis;
 
     @Override
     public void onCreate() {
@@ -73,7 +68,9 @@ public class FloatingService extends Service {
 
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(
-                statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED
+                statusReceiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
             );
         } else {
             registerReceiver(statusReceiver, filter);
@@ -86,18 +83,21 @@ public class FloatingService extends Service {
         String id = "unyil_overlay";
 
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(
-                id, "Unyil Asisten",
-                NotificationManager.IMPORTANCE_LOW
-            );
+            NotificationChannel channel =
+                new NotificationChannel(
+                    id,
+                    "Unyil Asisten",
+                    NotificationManager.IMPORTANCE_LOW
+                );
 
             getSystemService(NotificationManager.class)
                 .createNotificationChannel(channel);
         }
 
-        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(this, id)
-            : new Notification.Builder(this);
+        Notification.Builder builder =
+            Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, id)
+                : new Notification.Builder(this);
 
         Notification notification = builder
             .setContentTitle("Unyil Asisten aktif")
@@ -107,7 +107,8 @@ public class FloatingService extends Service {
 
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
-                1, notification,
+                1,
+                notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             );
         } else {
@@ -116,8 +117,9 @@ public class FloatingService extends Service {
     }
 
     private int dp(int n) {
-        return (int) (n *
-            getResources().getDisplayMetrics().density);
+        return (int) (
+            n * getResources().getDisplayMetrics().density
+        );
     }
 
     private GradientDrawable bentuk(int warna, int radius) {
@@ -127,12 +129,22 @@ public class FloatingService extends Service {
         return bg;
     }
 
+    private GradientDrawable bentukStatus(int warna) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF111827);
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(2), warna);
+        return bg;
+    }
+
     private WindowManager.LayoutParams buatParams(
         int lebar, int tinggi
     ) {
         WindowManager.LayoutParams p =
             new WindowManager.LayoutParams(
-                lebar, tinggi, jenis,
+                lebar,
+                tinggi,
+                jenis,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
             );
@@ -140,6 +152,7 @@ public class FloatingService extends Service {
         p.gravity = Gravity.TOP | Gravity.START;
         p.x = 20;
         p.y = 200;
+
         return p;
     }
 
@@ -149,76 +162,122 @@ public class FloatingService extends Service {
         sendBroadcast(intent);
     }
 
+    // STATUS GELEMBUNG
     private void perbaruiBubble() {
+
+        if (bubbleStatusText == null) return;
+
+        int warna = connected
+            ? 0xFF65E6A5
+            : 0xFFFF7777;
+
+        bubbleStatusText.setText(
+            connected
+                ? "SERVER TERHUBUNG - LIVE TERHUBUNG"
+                : "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
+        );
+
+        bubbleStatusText.setTextColor(warna);
+
         if (bubble != null) {
-            bubble.setBackground(bentuk(
-                connected ? 0xFF16834A : 0xFFB83232, 40
-            ));
+            bubble.setBackground(bentukStatus(warna));
         }
     }
 
     private void tampilkanBubble() {
+
         if (bubble != null) return;
 
-        TextView tombol = new TextView(this);
-        tombol.setText("U");
-        tombol.setTextColor(Color.WHITE);
-        tombol.setTextSize(24);
-        tombol.setGravity(Gravity.CENTER);
+        LinearLayout wadah = new LinearLayout(this);
+        wadah.setGravity(Gravity.CENTER);
+        wadah.setPadding(dp(8), dp(8), dp(8), dp(8));
 
-        bubble = tombol;
+        bubbleStatusText = new TextView(this);
+        bubbleStatusText.setTextSize(11);
+        bubbleStatusText.setTypeface(null, 1);
+        bubbleStatusText.setGravity(Gravity.CENTER);
+        bubbleStatusText.setSingleLine(true);
+        bubbleStatusText.setEllipsize(TextUtils.TruncateAt.END);
+
+        wadah.addView(
+            bubbleStatusText,
+            new LinearLayout.LayoutParams(
+                -1, -1
+            )
+        );
+
+        bubble = wadah;
         perbaruiBubble();
 
-        params = buatParams(dp(65), dp(65));
+        params = buatParams(dp(300), dp(60));
 
-        tombol.setOnTouchListener(new View.OnTouchListener() {
-            int x, y;
-            float sx, sy;
+        wadah.setOnTouchListener(
+            new View.OnTouchListener() {
 
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        x = params.x;
-                        y = params.y;
-                        sx = e.getRawX();
-                        sy = e.getRawY();
-                        return true;
+                int x, y;
+                float sx, sy;
 
-                    case MotionEvent.ACTION_MOVE:
-                        params.x = x + (int)(e.getRawX() - sx);
-                        params.y = y + (int)(e.getRawY() - sy);
-                        wm.updateViewLayout(bubble, params);
-                        return true;
+                @Override
+                public boolean onTouch(View v, MotionEvent e) {
 
-                    case MotionEvent.ACTION_UP:
-                        if (Math.abs(e.getRawX() - sx) < 10 &&
-                            Math.abs(e.getRawY() - sy) < 10) {
-                            hapusBubble();
-                            tampilkanPanel();
-                        }
-                        return true;
+                    switch (e.getAction()) {
+
+                        case MotionEvent.ACTION_DOWN:
+                            x = params.x;
+                            y = params.y;
+                            sx = e.getRawX();
+                            sy = e.getRawY();
+                            return true;
+
+                        case MotionEvent.ACTION_MOVE:
+                            params.x = x +
+                                (int)(e.getRawX() - sx);
+
+                            params.y = y +
+                                (int)(e.getRawY() - sy);
+
+                            wm.updateViewLayout(bubble, params);
+                            return true;
+
+                        case MotionEvent.ACTION_UP:
+
+                            if (
+                                Math.abs(e.getRawX() - sx) < 10 &&
+                                Math.abs(e.getRawY() - sy) < 10
+                            ) {
+                                hapusBubble();
+                                tampilkanPanel();
+                            }
+
+                            return true;
+                    }
+
+                    return true;
                 }
-                return true;
             }
-        });
+        );
 
         wm.addView(bubble, params);
     }
 
     private void hapusBubble() {
+
         if (bubble != null) {
             wm.removeView(bubble);
             bubble = null;
+            bubbleStatusText = null;
         }
     }
 
     private void tampilkanPanel() {
+
         if (panel != null) return;
 
         LinearLayout utama = new LinearLayout(this);
         utama.setOrientation(LinearLayout.VERTICAL);
-        utama.setPadding(dp(12), dp(10), dp(12), dp(12));
+        utama.setPadding(
+            dp(12), dp(10), dp(12), dp(12)
+        );
         utama.setBackground(bentuk(0xFF172238, 16));
 
         LinearLayout kepala = new LinearLayout(this);
@@ -230,24 +289,33 @@ public class FloatingService extends Service {
         judul.setTextSize(16);
         judul.setTypeface(null, 1);
 
-        kepala.addView(judul,
-            new LinearLayout.LayoutParams(0, dp(45), 1));
+        kepala.addView(
+            judul,
+            new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
         Button kecil = new Button(this);
         kecil.setText("—");
-        kepala.addView(kecil,
-            new LinearLayout.LayoutParams(dp(45), dp(45)));
+
+        kepala.addView(
+            kecil,
+            new LinearLayout.LayoutParams(dp(45), dp(45))
+        );
 
         Button tutup = new Button(this);
         tutup.setText("X");
-        kepala.addView(tutup,
-            new LinearLayout.LayoutParams(dp(45), dp(45)));
+
+        kepala.addView(
+            tutup,
+            new LinearLayout.LayoutParams(dp(45), dp(45))
+        );
 
         utama.addView(kepala);
 
         statusText = new TextView(this);
         statusText.setTextSize(14);
         statusText.setPadding(0, dp(12), 0, dp(12));
+
         utama.addView(statusText);
         perbaruiStatus();
 
@@ -276,33 +344,45 @@ public class FloatingService extends Service {
         suara.setOnClickListener(v -> bukaAplikasi());
 
         panel = utama;
+
         params = buatParams(
-            dp(290), WindowManager.LayoutParams.WRAP_CONTENT
+            dp(290),
+            WindowManager.LayoutParams.WRAP_CONTENT
         );
 
-        kepala.setOnTouchListener(new View.OnTouchListener() {
-            int x, y;
-            float sx, sy;
+        kepala.setOnTouchListener(
+            new View.OnTouchListener() {
 
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        x = params.x;
-                        y = params.y;
-                        sx = e.getRawX();
-                        sy = e.getRawY();
-                        return true;
+                int x, y;
+                float sx, sy;
 
-                    case MotionEvent.ACTION_MOVE:
-                        params.x = x + (int)(e.getRawX() - sx);
-                        params.y = y + (int)(e.getRawY() - sy);
-                        wm.updateViewLayout(panel, params);
-                        return true;
+                @Override
+                public boolean onTouch(View v, MotionEvent e) {
+
+                    switch (e.getAction()) {
+
+                        case MotionEvent.ACTION_DOWN:
+                            x = params.x;
+                            y = params.y;
+                            sx = e.getRawX();
+                            sy = e.getRawY();
+                            return true;
+
+                        case MotionEvent.ACTION_MOVE:
+                            params.x = x +
+                                (int)(e.getRawX() - sx);
+
+                            params.y = y +
+                                (int)(e.getRawY() - sy);
+
+                            wm.updateViewLayout(panel, params);
+                            return true;
+                    }
+
+                    return true;
                 }
-                return true;
             }
-        });
+        );
 
         kecil.setOnClickListener(v -> {
             hapusPanel();
@@ -315,10 +395,13 @@ public class FloatingService extends Service {
     }
 
     private void perbaruiStatus() {
+
         if (statusText == null) return;
 
         statusText.setText(
-            connected ? "● TERHUBUNG" : "● BELUM TERHUBUNG"
+            connected
+                ? "● LIVE TERHUBUNG"
+                : "● LIVE BELUM TERHUBUNG"
         );
 
         statusText.setTextColor(
@@ -327,6 +410,7 @@ public class FloatingService extends Service {
     }
 
     private void hapusPanel() {
+
         if (panel != null) {
             wm.removeView(panel);
             panel = null;
@@ -335,6 +419,7 @@ public class FloatingService extends Service {
     }
 
     private void bukaAplikasi() {
+
         Intent intent = getPackageManager()
             .getLaunchIntentForPackage(getPackageName());
 
@@ -346,6 +431,7 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+
         hapusPanel();
         hapusBubble();
 
