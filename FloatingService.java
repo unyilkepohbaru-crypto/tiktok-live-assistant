@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.view.Gravity;
@@ -73,10 +74,17 @@ public class FloatingService extends Service {
     private Socket socket;
     private TextToSpeech tts;
 
-    private boolean ttsReady = false;
+    private volatile boolean ttsReady = false;
     private boolean receiverRegistered = false;
-    private boolean connected = false;
+
+    private volatile boolean connected = false;
     private boolean pendingConnect = false;
+
+    // Identitas sesi LIVE aktif
+    private volatile long activeConnectedAt = 0;
+
+    // Penanda pembatalan antrean suara
+    private volatile int speechGeneration = 0;
 
     private String currentHandle = "";
     private String currentMessage = "LIVE BELUM TERHUBUNG";
@@ -86,7 +94,8 @@ public class FloatingService extends Service {
 
     private int windowType;
 
-    private final Handler handler = new Handler();
+    private final Handler handler =
+        new Handler(Looper.getMainLooper());
 
     private int dp(int value) {
         return (int) (value * getResources()
@@ -261,6 +270,11 @@ public class FloatingService extends Service {
                     saveUsername(handle);
                 }
 
+                if (!connected) {
+                    activeConnectedAt = 0;
+                    stopSpeech();
+                }
+
                 updateStatus();
             }
         };
@@ -350,6 +364,10 @@ public class FloatingService extends Service {
         }
     }
 
+    // ==========================================
+    // SOCKET SERVER
+    // ==========================================
+
     private void setupSocket() {
         try {
             if (socket != null) {
@@ -376,17 +394,24 @@ public class FloatingService extends Service {
             });
 
             socket.on(Socket.EVENT_CONNECT_ERROR, args -> {
-                currentMessage = "GAGAL TERHUBUNG KE SERVER";
                 connected = false;
+                activeConnectedAt = 0;
+                stopSpeech();
+
+                currentMessage = "GAGAL TERHUBUNG KE SERVER";
                 updateStatus();
             });
 
             socket.on(Socket.EVENT_DISCONNECT, args -> {
-                currentMessage = "SERVER TERPUTUS";
                 connected = false;
+                activeConnectedAt = 0;
+                stopSpeech();
+
+                currentMessage = "SERVER TERPUTUS";
                 updateStatus();
             });
 
+            // STATUS SESI LIVE
             socket.on("status", args -> {
                 if (args.length == 0 ||
                     !(args[0] instanceof JSONObject)) return;
@@ -394,21 +419,25 @@ public class FloatingService extends Service {
                 JSONObject data = (JSONObject) args[0];
 
                 String message = data.optString("message", "");
-                String state = message.toLowerCase(Locale.ROOT);
+                boolean serverConnected =
+                    data.optBoolean("connected", false);
 
-                if (state.contains("berhasil terhubung") ||
-                    state.contains("sukses terhubung") ||
-                    state.contains("connected to")) {
+                long newConnectedAt =
+                    data.optLong("connectedAt", 0);
+
+                if (serverConnected && newConnectedAt > 0) {
+
+                    if (newConnectedAt != activeConnectedAt) {
+                        stopSpeech();
+                    }
+
+                    activeConnectedAt = newConnectedAt;
                     connected = true;
-                } else if (
-                    state.contains("gagal") ||
-                    state.contains("error") ||
-                    state.contains("terputus") ||
-                    state.contains("diputuskan") ||
-                    state.contains("disconnected") ||
-                    state.contains("belum terhubung")
-                ) {
+
+                } else {
                     connected = false;
+                    activeConnectedAt = 0;
+                    stopSpeech();
                 }
 
                 currentMessage = message.isEmpty()
@@ -418,11 +447,22 @@ public class FloatingService extends Service {
                 updateStatus();
             });
 
+            // EVENT KOMENTAR, GIFT, DAN PENONTON
             socket.on("live-event", args -> {
                 if (args.length == 0 ||
                     !(args[0] instanceof JSONObject)) return;
 
                 JSONObject data = (JSONObject) args[0];
+
+                long eventSession =
+                    data.optLong("connectedAt", 0);
+
+                // Tolak event dari sesi sebelumnya
+                if (!connected ||
+                    activeConnectedAt == 0 ||
+                    eventSession != activeConnectedAt) {
+                    return;
+                }
 
                 String type = data.optString("type", "");
                 String name = data.optString("name", "Teman");
@@ -434,7 +474,10 @@ public class FloatingService extends Service {
                             "Halo {nama}, selamat datang!"
                         );
 
-                        speak(text.replace("{nama}", name));
+                        speakLive(
+                            text.replace("{nama}", name),
+                            eventSession
+                        );
                     }
 
                 } else if (
@@ -451,10 +494,11 @@ public class FloatingService extends Service {
                             boolean sayName =
                                 settings.optBoolean("chatName", false);
 
-                            speak(
+                            speakLive(
                                 sayName
                                     ? name + " berkomentar: " + comment
-                                    : comment
+                                    : comment,
+                                eventSession
                             );
                         }
                     }
@@ -477,7 +521,7 @@ public class FloatingService extends Service {
                         text = text.replace("{gift}", gift);
                         text = text.replace("{jumlah}", String.valueOf(count));
 
-                        speak(text);
+                        speakLive(text, eventSession);
                     }
                 }
             });
@@ -485,14 +529,26 @@ public class FloatingService extends Service {
             socket.connect();
 
         } catch (URISyntaxException e) {
+            connected = false;
+            activeConnectedAt = 0;
+            stopSpeech();
+
             currentMessage = "ALAMAT SERVER TIDAK VALID";
             updateStatus();
 
         } catch (Exception e) {
+            connected = false;
+            activeConnectedAt = 0;
+            stopSpeech();
+
             currentMessage = "GAGAL MEMBUKA KONEKSI";
             updateStatus();
         }
     }
+
+    // ==========================================
+    // KONEKSI LIVE
+    // ==========================================
 
     private void connectLive() {
         if (usernameInput != null) {
@@ -505,8 +561,12 @@ public class FloatingService extends Service {
             return;
         }
 
-        pendingConnect = true;
+        // Bersihkan sesi dan suara sebelumnya
         connected = false;
+        activeConnectedAt = 0;
+        stopSpeech();
+
+        pendingConnect = true;
         currentMessage = "MENGHUBUNGKAN KE SERVER...";
         updateStatus();
 
@@ -541,6 +601,16 @@ public class FloatingService extends Service {
     private void disconnectLive() {
         pendingConnect = false;
 
+        // Putus sesi lokal lebih dahulu
+        connected = false;
+        activeConnectedAt = 0;
+
+        // Hentikan semua suara yang sedang berjalan
+        stopSpeech();
+
+        currentMessage = "LIVE DIPUTUSKAN";
+        updateStatus();
+
         if (socket != null && socket.connected()) {
             try {
                 JSONObject data = new JSONObject();
@@ -548,18 +618,54 @@ public class FloatingService extends Service {
                 socket.emit("disconnect-live", data);
             } catch (Exception ignored) {}
         }
-
-        connected = false;
-        currentMessage = "LIVE DIPUTUSKAN";
-        updateStatus();
     }
 
+    // ==========================================
+    // SISTEM SUARA
+    // ==========================================
+
+    // Suara tes manual
     private void speak(String message) {
-        if (!ttsReady || tts == null || message.trim().isEmpty()) {
+        putarSuara(message, false, 0);
+    }
+
+    // Suara event LIVE harus sesuai sesi aktif
+    private void speakLive(String message, long eventSession) {
+        if (!connected ||
+            activeConnectedAt == 0 ||
+            eventSession != activeConnectedAt) {
             return;
         }
 
+        putarSuara(message, true, eventSession);
+    }
+
+    private void putarSuara(
+        String message,
+        boolean liveEvent,
+        long eventSession
+    ) {
+        if (!ttsReady ||
+            tts == null ||
+            message == null ||
+            message.trim().isEmpty()) {
+            return;
+        }
+
+        final int generation = speechGeneration;
+
         handler.post(() -> {
+            // Batalkan tugas dari generasi lama
+            if (generation != speechGeneration) return;
+
+            // Periksa kembali sesi sebelum suara diputar
+            if (liveEvent &&
+                (!connected ||
+                 activeConnectedAt == 0 ||
+                 eventSession != activeConnectedAt)) {
+                return;
+            }
+
             try {
                 applyVoiceSettings();
 
@@ -585,10 +691,21 @@ public class FloatingService extends Service {
     }
 
     private void stopSpeech() {
-        if (tts != null) {
-            tts.stop();
-        }
+        // Membatalkan semua tugas suara yang belum dijalankan
+        speechGeneration++;
+
+        handler.post(() -> {
+            if (tts != null) {
+                try {
+                    tts.stop();
+                } catch (Exception ignored) {}
+            }
+        });
     }
+
+    // ==========================================
+    // STATUS GELEMBUNG
+    // ==========================================
 
     private void updateStatus() {
         handler.post(() -> {
@@ -625,7 +742,9 @@ public class FloatingService extends Service {
             if (statusText != null) {
                 statusText.setText(
                     (connected ? "● LIVE TERHUBUNG" :
-                        "● LIVE BELUM TERHUBUNG")
+                        state.contains("menghubungkan")
+                            ? "● MENGHUBUNGKAN"
+                            : "● LIVE BELUM TERHUBUNG")
                     + "\n@" + currentHandle
                     + "\n" + currentMessage
                 );
@@ -687,6 +806,10 @@ public class FloatingService extends Service {
         return null;
     }
 
+    // ==========================================
+    // GELEMBUNG
+    // ==========================================
+
     private void showBubble() {
         if (bubble != null) return;
 
@@ -707,7 +830,6 @@ public class FloatingService extends Service {
             );
         }
 
-        // Logo ditampilkan utuh, tidak dipotong.
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setBackground(background(0xFF087FA8, 30));
         logo.setClipToOutline(true);
@@ -766,6 +888,7 @@ public class FloatingService extends Service {
                         }
                         return true;
                 }
+
                 return true;
             }
         });
@@ -820,6 +943,10 @@ public class FloatingService extends Service {
         edit.setBackground(background(Color.WHITE, 8));
         return edit;
     }
+
+    // ==========================================
+    // PANEL PENGATURAN GELEMBUNG
+    // ==========================================
 
     private void showPanel() {
         if (panel != null) return;
@@ -981,7 +1108,7 @@ public class FloatingService extends Service {
                 "giftText",
                 "Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!"
             ),
-            "Kalimat ucapan gift"
+            "Kalimat ucapan"
         );
 
         content.addView(giftTextInput);
@@ -1225,6 +1352,10 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+        connected = false;
+        activeConnectedAt = 0;
+        stopSpeech();
+
         removePanel();
         removeBubble();
 
