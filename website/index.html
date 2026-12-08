@@ -8,27 +8,32 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
   margin:0;
   background:#101827;
   color:white;
   font-family:Arial,sans-serif;
 }
+
 header{
   text-align:center;
   padding:35px 15px;
   background:#172b46;
 }
+
 header h1{
   color:#36d399;
   margin:0;
   font-size:30px;
 }
+
 main{
   max-width:600px;
   margin:auto;
   padding:18px;
 }
+
 .card{
   background:#1d293b;
   padding:22px;
@@ -36,16 +41,20 @@ main{
   margin:18px 0;
   text-align:center;
 }
+
 .logo{
   font-size:65px;
 }
+
 h2{
   color:#52d9ff;
 }
+
 p{
   color:#c4d1e0;
   line-height:1.6;
 }
+
 .btn{
   display:block;
   text-decoration:none;
@@ -59,16 +68,20 @@ p{
   font-size:16px;
   cursor:pointer;
 }
+
 .download{
   background:#16a34a;
 }
+
 .donasi{
   background:#0878df;
 }
+
 .qris{
   display:none;
   margin-top:20px;
 }
+
 .qris img{
   width:100%;
   max-width:260px;
@@ -76,6 +89,7 @@ p{
   padding:8px;
   border-radius:12px;
 }
+
 footer{
   text-align:center;
   padding:25px;
@@ -93,49 +107,62 @@ footer{
 
 <main>
 
-  <div class="card">
-    <div class="logo">🤖</div>
-    <h2>UNYIL ASISTEN</h2>
-
-    <p>
-      Asisten pintar TikTok LIVE untuk membantu membaca
-      komentar, menyapa penonton, dan memberikan ucapan
-      gift otomatis.
-    </p>
-
-    <a class="btn download"
-       href="./unyil-asisten.apk"
-       download="unyil-asisten.apk">
-       ⬇ DOWNLOAD APK UNYIL ASISTEN
-    </a>
-
-    <p>Untuk perangkat Android</p>
-  </div>
+  <!-- DONASI DI ATAS -->
 
   <div class="card">
-    <h2>❤️ Dukung UNYIL ASISTEN</h2>
+    <div class="logo">❤️</div>
+    <h2>DUKUNG UNYIL ASISTEN</h2>
 
     <p>
-      Bantu kami mengembangkan aplikasi dengan
-      memberikan dukungan donasi.
+      Mari dukung pengembangan UNYIL ASISTEN agar
+      terus berkembang dan menghadirkan fitur-fitur baru.
+      Dukungan sekecil apa pun sangat berarti bagi kami.
     </p>
 
     <button class="btn donasi"
-      onclick="document.getElementById('qris').style.display='block'">
-      DONASI SEKARANG
+      onclick="document.getElementById('qris').style.display =
+      document.getElementById('qris').style.display === 'block'
+      ? 'none' : 'block'">
+      ❤️ DUKUNG KAMI SEKARANG
     </button>
 
     <div class="qris" id="qris">
       <h3>SCAN QRIS DANA</h3>
       <img src="qris.png" alt="QRIS DANA">
-      <p>Terima kasih atas dukungan Anda ❤️</p>
+      <p>
+        Terima kasih atas kebaikan dan dukungan Anda.
+        Semoga selalu diberikan kelancaran rezeki ❤️
+      </p>
     </div>
+  </div>
+
+  <!-- DOWNLOAD DI BAWAH -->
+
+  <div class="card">
+    <div class="logo">🤖</div>
+    <h2>DOWNLOAD UNYIL ASISTEN</h2>
+
+    <p>
+      Gunakan UNYIL ASISTEN untuk membantu membaca
+      komentar, menyapa penonton yang bergabung,
+      dan mengucapkan terima kasih atas gift secara
+      otomatis saat TikTok LIVE.
+    </p>
+
+    <a class="btn download"
+       href="./unyil-asisten.apk"
+       download="unyil-asisten.apk">
+       ⬇ DOWNLOAD APK TERBARU
+    </a>
+
+    <p>Untuk perangkat Android</p>
   </div>
 
 </main>
 
 <footer>
   © 2026 UNYIL PRINTING
+  <p>Terima kasih telah menggunakan UNYIL ASISTEN ❤️</p>
 </footer>
 
 </body>
