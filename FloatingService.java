@@ -1,3 +1,4 @@
+
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -15,23 +16,31 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
+import android.speech.tts.TextToSpeech;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
-import android.content.res.ColorStateList;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import org.json.JSONObject;
+
+import java.net.URISyntaxException;
+import java.util.Locale;
+
+import io.socket.client.IO;
+import io.socket.client.Socket;
 
 public class FloatingService extends Service {
+
+    private static final String SERVER =
+        "https://tiktok-live-assistant-production-ba932767.up.railway.app";
 
     private WindowManager wm;
     private View bubble, panel;
@@ -43,15 +52,22 @@ public class FloatingService extends Service {
     private ImageView bubbleLogo;
 
     private boolean connected = false;
-    private int jenis;
+    private boolean receiverRegistered = false;
 
     private String currentHandle = "";
     private String currentMessage = "LIVE BELUM TERHUBUNG";
 
     private SharedPreferences penyimpanan;
+    private Socket socket;
+    private TextToSpeech tts;
+    private boolean ttsSiap = false;
+
+    private int jenis;
 
     private void simpanUsername(String username) {
-        currentHandle = username == null ? "" : username.trim().replace("@", "");
+        currentHandle = username == null
+            ? ""
+            : username.trim().replace("@", "");
 
         penyimpanan.edit()
             .putString("username", currentHandle)
@@ -62,46 +78,12 @@ public class FloatingService extends Service {
         return penyimpanan.getString("username", "");
     }
 
-    private final BroadcastReceiver statusReceiver =
-        new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-
-                connected = intent.getBooleanExtra("connected", false);
-
-                String message = intent.getStringExtra("message");
-                String handle = intent.getStringExtra("handle");
-
-                if (message != null && !message.isEmpty()) {
-                    currentMessage = message;
-                }
-
-                if (handle != null && !handle.trim().isEmpty()) {
-                    simpanUsername(handle);
-                }
-
-                if (currentHandle.isEmpty() && message != null) {
-                    Matcher matcher = Pattern
-                        .compile("@([a-zA-Z0-9._]+)")
-                        .matcher(message);
-
-                    if (matcher.find()) {
-                        simpanUsername(matcher.group(1));
-                    }
-                }
-
-                perbaruiBubble();
-                perbaruiStatus();
-            }
-        };
-
     @Override
     public void onCreate() {
         super.onCreate();
 
         penyimpanan = getSharedPreferences(
-            "unyil_data",
-            MODE_PRIVATE
+            "unyil_data", MODE_PRIVATE
         );
 
         currentHandle = ambilUsername();
@@ -127,8 +109,44 @@ public class FloatingService extends Service {
             registerReceiver(statusReceiver, filter);
         }
 
+        receiverRegistered = true;
+
+        tts = new TextToSpeech(
+            getApplicationContext(),
+            result -> {
+                if (result == TextToSpeech.SUCCESS) {
+                    ttsSiap = true;
+                    tts.setLanguage(new Locale("id", "ID"));
+                }
+            }
+        );
+
         tampilkanBubble();
+        siapkanSocket();
     }
+
+    private final BroadcastReceiver statusReceiver =
+        new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                connected = intent.getBooleanExtra(
+                    "connected", false
+                );
+
+                String message = intent.getStringExtra("message");
+                String handle = intent.getStringExtra("handle");
+
+                if (message != null && !message.isEmpty()) {
+                    currentMessage = message;
+                }
+
+                if (handle != null && !handle.trim().isEmpty()) {
+                    simpanUsername(handle);
+                }
+
+                perbaruiTampilan();
+            }
+        };
 
     private void buatNotifikasi() {
         String id = "unyil_overlay";
@@ -152,7 +170,7 @@ public class FloatingService extends Service {
 
         Notification notification = builder
             .setContentTitle("Unyil Asisten aktif")
-            .setContentText("Panel melayang sedang berjalan")
+            .setContentText("Panel dan koneksi LIVE berjalan")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build();
 
@@ -165,6 +183,164 @@ public class FloatingService extends Service {
         } else {
             startForeground(1, notification);
         }
+    }
+
+    private void siapkanSocket() {
+        try {
+            if (socket != null) {
+                socket.disconnect();
+                socket.off();
+                socket = null;
+            }
+
+            IO.Options options = new IO.Options();
+            options.reconnection = true;
+            options.reconnectionAttempts = Integer.MAX_VALUE;
+            options.reconnectionDelay = 2000;
+            options.timeout = 20000;
+
+            socket = IO.socket(SERVER, options);
+
+            socket.on(Socket.EVENT_CONNECT, args -> {
+                currentMessage = "SERVER TERHUBUNG";
+                perbaruiTampilan();
+            });
+
+            socket.on(Socket.EVENT_CONNECT_ERROR, args -> {
+                currentMessage = "GAGAL TERHUBUNG KE SERVER";
+                connected = false;
+                perbaruiTampilan();
+            });
+
+            socket.on(Socket.EVENT_DISCONNECT, args -> {
+                currentMessage = "KONEKSI SERVER TERPUTUS";
+                connected = false;
+                perbaruiTampilan();
+            });
+
+            socket.on("status", args -> {
+                if (args.length == 0 ||
+                    !(args[0] instanceof JSONObject)) return;
+
+                JSONObject data = (JSONObject) args[0];
+
+                connected = data.optBoolean("connected", false);
+                currentMessage = data.optString(
+                    "message",
+                    "Status LIVE berubah"
+                );
+
+                String handle = data.optString("handle", "");
+
+                if (!handle.isEmpty()) {
+                    simpanUsername(handle);
+                }
+
+                perbaruiTampilan();
+            });
+
+            socket.on("live-event", args -> {
+                if (args.length == 0 ||
+                    !(args[0] instanceof JSONObject)) return;
+
+                JSONObject data = (JSONObject) args[0];
+
+                String type = data.optString("type", "");
+                String name = data.optString("name", "Teman");
+                String comment = data.optString("comment", "");
+                String gift = data.optString("giftName", "");
+                int repeat = data.optInt("repeatCount", 1);
+
+                if ("join".equals(type)) {
+                    ucapkan(name + " bergabung ke LIVE");
+
+                } else if ("comment".equals(type)) {
+                    if (!comment.isEmpty()) {
+                        ucapkan(name + " berkomentar " + comment);
+                    }
+
+                } else if ("gift".equals(type)) {
+                    ucapkan(
+                        name + " mengirim " + gift +
+                        (repeat > 1 ? " sebanyak " + repeat : "")
+                    );
+                }
+            });
+
+            socket.connect();
+
+        } catch (URISyntaxException e) {
+            currentMessage = "ALAMAT SERVER TIDAK VALID";
+            perbaruiTampilan();
+
+        } catch (Exception e) {
+            currentMessage = "GAGAL MEMBUKA KONEKSI SERVER";
+            perbaruiTampilan();
+        }
+    }
+
+    private void sambungkanLive() {
+        if (currentHandle.isEmpty()) {
+            currentMessage = "USERNAME BELUM DIISI";
+            perbaruiTampilan();
+            return;
+        }
+
+        if (socket == null || !socket.connected()) {
+            currentMessage = "MENGHUBUNGKAN KE SERVER...";
+            perbaruiTampilan();
+
+            siapkanSocket();
+            return;
+        }
+
+        try {
+            JSONObject data = new JSONObject();
+            data.put("handle", currentHandle);
+
+            socket.emit("connect-live", data);
+
+            currentMessage = "MEMINTA KONEKSI TIKTOK LIVE...";
+            perbaruiTampilan();
+
+        } catch (Exception e) {
+            currentMessage = "GAGAL MENGIRIM PERINTAH LIVE";
+            perbaruiTampilan();
+        }
+    }
+
+    private void putuskanLive() {
+        if (socket != null && socket.connected()) {
+            try {
+                JSONObject data = new JSONObject();
+                data.put("handle", currentHandle);
+                socket.emit("disconnect-live", data);
+            } catch (Exception ignored) {}
+        }
+
+        connected = false;
+        currentMessage = "LIVE DIPUTUSKAN";
+        perbaruiTampilan();
+    }
+
+    private void ucapkan(String kalimat) {
+        if (tts != null && ttsSiap &&
+            !kalimat.trim().isEmpty()) {
+
+            tts.speak(
+                kalimat,
+                TextToSpeech.QUEUE_ADD,
+                null,
+                "unyil_" + System.currentTimeMillis()
+            );
+        }
+    }
+
+    private void perbaruiTampilan() {
+        new android.os.Handler(getMainLooper()).post(() -> {
+            perbaruiBubble();
+            perbaruiStatus();
+        });
     }
 
     private int dp(int n) {
@@ -205,17 +381,6 @@ public class FloatingService extends Service {
         p.y = 200;
 
         return p;
-    }
-
-    private void kirimPerintah(String action, String handle) {
-        Intent intent = new Intent(action);
-        intent.setPackage(getPackageName());
-
-        if (handle != null) {
-            intent.putExtra("handle", handle);
-        }
-
-        sendBroadcast(intent);
     }
 
     private void perbaruiBubble() {
@@ -284,7 +449,6 @@ public class FloatingService extends Service {
             new LinearLayout.LayoutParams(0, -1, 1);
 
         teksParams.leftMargin = dp(5);
-
         wadah.addView(bubbleStatusText, teksParams);
 
         bubble = wadah;
@@ -294,15 +458,12 @@ public class FloatingService extends Service {
 
         wadah.setOnTouchListener(
             new View.OnTouchListener() {
-
                 int x, y;
                 float sx, sy;
 
                 @Override
                 public boolean onTouch(View v, MotionEvent e) {
-
                     switch (e.getAction()) {
-
                         case MotionEvent.ACTION_DOWN:
                             x = params.x;
                             y = params.y;
@@ -326,7 +487,6 @@ public class FloatingService extends Service {
                             }
                             return true;
                     }
-
                     return true;
                 }
             }
@@ -415,7 +575,6 @@ public class FloatingService extends Service {
         utama.addView(sambung);
 
         sambung.setOnClickListener(v -> {
-
             String handle = usernameInput.getText()
                 .toString().trim().replace("@", "");
 
@@ -427,33 +586,19 @@ public class FloatingService extends Service {
             simpanUsername(handle);
             connected = false;
 
-            perbaruiBubble();
-            perbaruiStatus();
-
             ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                .hideSoftInputFromWindow(usernameInput.getWindowToken(), 0);
+                .hideSoftInputFromWindow(
+                    usernameInput.getWindowToken(), 0
+                );
 
-            kirimPerintah(
-                OverlayPlugin.ACTION_CONNECT,
-                currentHandle
-            );
+            sambungkanLive();
         });
 
         Button putus = new Button(this);
         putus.setText("PUTUSKAN LIVE");
         putus.setBackgroundColor(0xFFB83232);
         utama.addView(putus);
-
-        putus.setOnClickListener(v -> {
-            connected = false;
-            perbaruiBubble();
-            perbaruiStatus();
-
-            kirimPerintah(
-                OverlayPlugin.ACTION_DISCONNECT,
-                null
-            );
-        });
+        putus.setOnClickListener(v -> putuskanLive());
 
         Button suara = new Button(this);
         suara.setText("BUKA PENGATURAN SUARA");
@@ -476,15 +621,12 @@ public class FloatingService extends Service {
 
         kepala.setOnTouchListener(
             new View.OnTouchListener() {
-
                 int x, y;
                 float sx, sy;
 
                 @Override
                 public boolean onTouch(View v, MotionEvent e) {
-
                     switch (e.getAction()) {
-
                         case MotionEvent.ACTION_DOWN:
                             x = params.x;
                             y = params.y;
@@ -498,28 +640,24 @@ public class FloatingService extends Service {
                             wm.updateViewLayout(panel, params);
                             return true;
                     }
-
                     return true;
                 }
             }
         );
 
         kecil.setOnClickListener(v -> {
-
-            if (usernameInput != null) {
-                String handle = usernameInput.getText()
-                    .toString().trim().replace("@", "");
-
-                if (!handle.isEmpty()) {
-                    simpanUsername(handle);
-                }
-            }
+            simpanUsername(
+                usernameInput.getText().toString()
+            );
 
             hapusPanel();
             tampilkanBubble();
         });
 
-        tutup.setOnClickListener(v -> stopSelf());
+        tutup.setOnClickListener(v -> {
+            hapusPanel();
+            tampilkanBubble();
+        });
 
         wm.addView(panel, params);
     }
@@ -535,7 +673,7 @@ public class FloatingService extends Service {
             (connected
                 ? "● LIVE TERHUBUNG\n"
                 : "● LIVE BELUM TERHUBUNG\n")
-            + nama
+            + nama + "\n" + currentMessage
         );
 
         statusText.setTextColor(
@@ -567,9 +705,23 @@ public class FloatingService extends Service {
         hapusPanel();
         hapusBubble();
 
-        try {
-            unregisterReceiver(statusReceiver);
-        } catch (Exception ignored) {}
+        if (socket != null) {
+            socket.disconnect();
+            socket.off();
+            socket = null;
+        }
+
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
+
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(statusReceiver);
+            } catch (Exception ignored) {}
+        }
 
         super.onDestroy();
     }
@@ -579,4 +731,3 @@ public class FloatingService extends Service {
         return null;
     }
 }
-
