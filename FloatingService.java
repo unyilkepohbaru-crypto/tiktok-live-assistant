@@ -1,3 +1,4 @@
+
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -19,17 +20,19 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.view.WindowManager.LayoutParams;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 public class FloatingService extends Service {
 
     private WindowManager wm;
     private View bubble, panel;
-    private LayoutParams params;
+    private WindowManager.LayoutParams params;
 
     private TextView statusText;
     private TextView bubbleStatusText;
@@ -55,8 +58,20 @@ public class FloatingService extends Service {
                     currentMessage = message;
                 }
 
-                if (handle != null) {
+                // Jangan hapus username jika data yang diterima kosong.
+                if (handle != null && !handle.trim().isEmpty()) {
                     currentHandle = handle.replace("@", "").trim();
+                }
+
+                // Jika username belum dikirim, ambil dari pesan server.
+                if (currentHandle.isEmpty() && message != null) {
+                    Matcher matcher = Pattern
+                        .compile("@([a-zA-Z0-9._]+)")
+                        .matcher(message);
+
+                    if (matcher.find()) {
+                        currentHandle = matcher.group(1);
+                    }
                 }
 
                 perbaruiBubble();
@@ -73,8 +88,8 @@ public class FloatingService extends Service {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         jenis = Build.VERSION.SDK_INT >= 26
-            ? LayoutParams.TYPE_APPLICATION_OVERLAY
-            : LayoutParams.TYPE_PHONE;
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
 
         IntentFilter filter =
             new IntentFilter(OverlayPlugin.ACTION_STATUS);
@@ -150,14 +165,17 @@ public class FloatingService extends Service {
         return bg;
     }
 
-    private LayoutParams buatParams(int lebar, int tinggi) {
-        LayoutParams p = new LayoutParams(
-            lebar,
-            tinggi,
-            jenis,
-            LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        );
+    private WindowManager.LayoutParams buatParams(
+        int lebar, int tinggi
+    ) {
+        WindowManager.LayoutParams p =
+            new WindowManager.LayoutParams(
+                lebar,
+                tinggi,
+                jenis,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            );
 
         p.gravity = Gravity.TOP | Gravity.START;
         p.x = 20;
@@ -189,7 +207,9 @@ public class FloatingService extends Service {
             : "@" + currentHandle;
 
         bubbleStatusText.setText(
-            (connected ? "● LIVE TERHUBUNG" : "● LIVE BELUM TERHUBUNG")
+            (connected
+                ? "● LIVE TERHUBUNG"
+                : "● LIVE BELUM TERHUBUNG")
             + "\n" + nama
         );
 
@@ -227,12 +247,15 @@ public class FloatingService extends Service {
 
         wadah.setOnTouchListener(
             new View.OnTouchListener() {
+
                 int x, y;
                 float sx, sy;
 
                 @Override
                 public boolean onTouch(View v, MotionEvent e) {
+
                     switch (e.getAction()) {
+
                         case MotionEvent.ACTION_DOWN:
                             x = params.x;
                             y = params.y;
@@ -241,12 +264,17 @@ public class FloatingService extends Service {
                             return true;
 
                         case MotionEvent.ACTION_MOVE:
-                            params.x = x + (int)(e.getRawX() - sx);
-                            params.y = y + (int)(e.getRawY() - sy);
+                            params.x = x +
+                                (int)(e.getRawX() - sx);
+
+                            params.y = y +
+                                (int)(e.getRawY() - sy);
+
                             wm.updateViewLayout(bubble, params);
                             return true;
 
                         case MotionEvent.ACTION_UP:
+
                             if (
                                 Math.abs(e.getRawX() - sx) < 10 &&
                                 Math.abs(e.getRawY() - sy) < 10
@@ -254,8 +282,10 @@ public class FloatingService extends Service {
                                 hapusBubble();
                                 tampilkanPanel();
                             }
+
                             return true;
                     }
+
                     return true;
                 }
             }
@@ -343,6 +373,7 @@ public class FloatingService extends Service {
         utama.addView(sambung);
 
         sambung.setOnClickListener(v -> {
+
             String handle = usernameInput.getText()
                 .toString().trim().replace("@", "");
 
@@ -388,23 +419,27 @@ public class FloatingService extends Service {
 
         params = buatParams(
             dp(290),
-            LayoutParams.WRAP_CONTENT
+            WindowManager.LayoutParams.WRAP_CONTENT
         );
 
-        // Izinkan kolom username menerima ketikan dan keyboard.
-        params.flags = LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        params.flags =
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+
         params.softInputMode =
-            LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            | LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
 
         kepala.setOnTouchListener(
             new View.OnTouchListener() {
+
                 int x, y;
                 float sx, sy;
 
                 @Override
                 public boolean onTouch(View v, MotionEvent e) {
+
                     switch (e.getAction()) {
+
                         case MotionEvent.ACTION_DOWN:
                             x = params.x;
                             y = params.y;
@@ -413,20 +448,30 @@ public class FloatingService extends Service {
                             return true;
 
                         case MotionEvent.ACTION_MOVE:
-                            params.x = x + (int)(e.getRawX() - sx);
-                            params.y = y + (int)(e.getRawY() - sy);
+                            params.x = x +
+                                (int)(e.getRawX() - sx);
+
+                            params.y = y +
+                                (int)(e.getRawY() - sy);
+
                             wm.updateViewLayout(panel, params);
                             return true;
                     }
+
                     return true;
                 }
             }
         );
 
         kecil.setOnClickListener(v -> {
+
             if (usernameInput != null) {
-                currentHandle = usernameInput.getText()
+                String handle = usernameInput.getText()
                     .toString().trim().replace("@", "");
+
+                if (!handle.isEmpty()) {
+                    currentHandle = handle;
+                }
             }
 
             hapusPanel();
@@ -441,10 +486,15 @@ public class FloatingService extends Service {
     private void perbaruiStatus() {
         if (statusText == null) return;
 
+        String nama = currentHandle.isEmpty()
+            ? "Username belum diisi"
+            : "@" + currentHandle;
+
         statusText.setText(
-            connected
-                ? "● LIVE TERHUBUNG\n@" + currentHandle
-                : "● LIVE BELUM TERHUBUNG\n@" + currentHandle
+            (connected
+                ? "● LIVE TERHUBUNG\n"
+                : "● LIVE BELUM TERHUBUNG\n")
+            + nama
         );
 
         statusText.setTextColor(
@@ -473,6 +523,7 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+
         hapusPanel();
         hapusBubble();
 
@@ -488,4 +539,3 @@ public class FloatingService extends Service {
         return null;
     }
 }
-
