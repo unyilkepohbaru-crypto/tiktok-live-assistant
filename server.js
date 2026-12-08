@@ -18,21 +18,16 @@ app.get("/", (_req, res) => {
 });
 
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", app: "UNYIL ASISTEN", activation: "disabled" });
+  res.json({ status: "ok", app: "UNYIL ASISTEN" });
 });
 
-// SOCKET.IO TANPA TOKEN AKTIVASI
 const io = new Server(httpServer, {
-  cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  },
+  cors: { origin: "*", methods: ["GET", "POST"] },
   transports: ["polling", "websocket"],
   pingInterval: 25000,
   pingTimeout: 20000
 });
 
-// MEMBACA KOMENTAR
 function ambilKomentar(event) {
   const kemungkinan = [
     event?.comment,
@@ -47,24 +42,31 @@ function ambilKomentar(event) {
   ];
 
   for (const item of kemungkinan) {
-    if (typeof item === "string" && item.trim()) return item.trim();
+    if (typeof item === "string" && item.trim()) {
+      return item.trim();
+    }
   }
   return "";
 }
 
-// KONEKSI PENGGUNA
 io.on("connection", (socket) => {
   console.log("Aplikasi terhubung:", socket.id);
 
   let liveConnection = null;
   let isConnecting = false;
+  let generation = 0;
+
+  // Riwayat dipertahankan selama socket masih terhubung
   const greetedUsers = new Map();
+  const processedComments = new Map();
 
   function sendStatus(message) {
     socket.emit("status", { message });
   }
 
   function stopLive() {
+    generation++;
+
     if (liveConnection) {
       try {
         liveConnection.disconnect();
@@ -72,12 +74,30 @@ io.on("connection", (socket) => {
         console.log("Disconnect:", error.message);
       }
     }
+
     liveConnection = null;
     isConnecting = false;
   }
 
+  function bersihkanRiwayat(map, batasUmur) {
+    const sekarang = Date.now();
+
+    for (const [key, waktu] of map) {
+      if (sekarang - waktu > batasUmur) {
+        map.delete(key);
+      }
+    }
+
+    // Batasi penggunaan memori
+    while (map.size > 3000) {
+      map.delete(map.keys().next().value);
+    }
+  }
+
   socket.on("connect-live", async (data) => {
-    const username = String(data?.handle || "").trim().replace(/^@/, "");
+    const username = String(data?.handle || "")
+      .trim()
+      .replace(/^@/, "");
 
     if (!username) {
       sendStatus("Masukkan username TikTok terlebih dahulu");
@@ -90,8 +110,10 @@ io.on("connection", (socket) => {
     }
 
     stopLive();
-    greetedUsers.clear();
+
     isConnecting = true;
+    const myGeneration = generation;
+
     sendStatus("Menghubungkan ke TikTok @" + username + "...");
 
     const connection = new TikTokLiveConnection(username, {
@@ -103,14 +125,20 @@ io.on("connection", (socket) => {
     liveConnection = connection;
 
     connection.on(WebcastEvent.MEMBER, (event) => {
-      if (liveConnection !== connection) return;
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
 
       const user = event.user || {};
       const name = user.nickname || user.uniqueId || "Teman";
       const userId = user.uniqueId || name;
       const now = Date.now();
 
-      if (now - (greetedUsers.get(userId) || 0) < 60000) return;
+      bersihkanRiwayat(greetedUsers, 86400000);
+
+      if (greetedUsers.has(userId)) return;
+
       greetedUsers.set(userId, now);
 
       socket.emit("live-event", {
@@ -122,62 +150,106 @@ io.on("connection", (socket) => {
     });
 
     connection.on(WebcastEvent.CHAT, (event) => {
-      if (liveConnection !== connection) return;
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
 
       const user = event.user || {};
       const name = user.nickname || user.uniqueId || "Teman";
+      const userId = user.uniqueId || name;
       const comment = ambilKomentar(event);
 
-      console.log("EVENT KOMENTAR:", JSON.stringify(event));
-      console.log("NAMA:", name);
-      console.log("ISI KOMENTAR:", comment);
-
       if (!comment) return;
+
+      bersihkanRiwayat(processedComments, 3600000);
+
+      // Mencegah komentar yang sama dari pengguna
+      const commentId =
+        event.msgId ||
+        event.messageId ||
+        event.common?.msgId;
+
+      const key = commentId
+        ? "id:" + commentId
+        : "text:" + userId + ":" + comment;
+
+      if (processedComments.has(key)) return;
+
+      processedComments.set(key, Date.now());
 
       socket.emit("live-event", {
         type: "comment",
         name,
-        username: user.uniqueId || "Teman",
+        username: userId,
         comment,
         text: comment,
         at: Date.now()
       });
-      console.log("Komentar dikirim:", comment);
+
+      console.log("Komentar baru:", name, comment);
     });
 
     connection.on(WebcastEvent.GIFT, (event) => {
-      if (liveConnection !== connection) return;
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
 
       const user = event.user || {};
+
       socket.emit("live-event", {
         type: "gift",
         name: user.nickname || user.uniqueId || "Teman",
         username: user.uniqueId || "Teman",
-        giftName: event.giftDetails?.giftName || event.giftName || "Gift",
+        giftName:
+          event.giftDetails?.giftName ||
+          event.giftName ||
+          "Gift",
         repeatCount: event.repeatCount || event.giftCount || 1,
         at: Date.now()
       });
     });
 
     connection.on("error", (error) => {
-      if (liveConnection !== connection) return;
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
+
       console.log("TikTok error:", error);
-      sendStatus("Kesalahan TikTok: " + (error?.message || "Tidak diketahui"));
+      sendStatus(
+        "Kesalahan TikTok: " +
+        (error?.message || "Tidak diketahui")
+      );
     });
 
     try {
       await connection.connect();
-      if (liveConnection !== connection) return;
+
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
 
       isConnecting = false;
       sendStatus("Berhasil terhubung ke @" + username);
       console.log("Berhasil terhubung ke @" + username);
+
     } catch (error) {
-      if (liveConnection !== connection) return;
+      if (
+        liveConnection !== connection ||
+        generation !== myGeneration
+      ) return;
 
       console.log("Koneksi TikTok gagal:", error);
+
       stopLive();
-      sendStatus("Gagal terhubung: " + (error?.message || "Periksa username dan koneksi TikTok"));
+
+      sendStatus(
+        "Gagal terhubung: " +
+        (error?.message || "Periksa username dan koneksi TikTok")
+      );
     }
   });
 
@@ -195,3 +267,4 @@ io.on("connection", (socket) => {
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log("UNYIL ASISTEN berjalan di port " + PORT);
 });
+
