@@ -56,6 +56,9 @@ public class FloatingService extends Service {
     private static final String SERVER =
         "https://tiktok-live-assistant-production-ba932767.up.railway.app";
 
+    private static final String DEFAULT_JOIN_TEXT =
+        "Selamat bergabung kakak {nama}";
+
     private WindowManager wm;
     private View bubble, panel;
     private WindowManager.LayoutParams params;
@@ -80,10 +83,7 @@ public class FloatingService extends Service {
     private volatile boolean connected = false;
     private boolean pendingConnect = false;
 
-    // Identitas sesi LIVE aktif
     private volatile long activeConnectedAt = 0;
-
-    // Penanda pembatalan antrean suara
     private volatile int speechGeneration = 0;
 
     private String currentHandle = "";
@@ -127,6 +127,10 @@ public class FloatingService extends Service {
             .apply();
     }
 
+    // ==========================================
+    // MEMUAT PENGATURAN
+    // ==========================================
+
     private void loadSettings() {
         try {
             String saved = prefs.getString("unyilSettings", "{}");
@@ -135,12 +139,37 @@ public class FloatingService extends Service {
             settings = new JSONObject();
         }
 
+        // Perbarui ucapan default lama.
+        // Ucapan khusus buatan pengguna tidak diubah.
+        String oldText = settings.optString("joinText", "");
+
+        if (
+            oldText.isEmpty() ||
+            oldText.equals("Halo {nama}, selamat datang di live kami!") ||
+            oldText.equals("Halo {nama}, selamat datang!")
+        ) {
+            try {
+                settings.put("joinText", DEFAULT_JOIN_TEXT);
+
+                prefs.edit()
+                    .putString("unyilSettings", settings.toString())
+                    .apply();
+
+            } catch (Exception ignored) {}
+        }
+
         currentHandle = prefs.getString("username", "");
 
         if (currentHandle.isEmpty()) {
             currentHandle = settings.optString("username", "");
         }
+
+        selectedVoice = settings.optString("voiceSelect", "");
     }
+
+    // ==========================================
+    // SIMPAN PENGATURAN
+    // ==========================================
 
     private void saveSettings() {
         try {
@@ -199,6 +228,10 @@ public class FloatingService extends Service {
         setupSocket();
     }
 
+    // ==========================================
+    // NOTIFIKASI
+    // ==========================================
+
     private void createNotification() {
         String channelId = "unyil_overlay";
 
@@ -235,6 +268,10 @@ public class FloatingService extends Service {
             startForeground(1, notification);
         }
     }
+
+    // ==========================================
+    // STATUS RECEIVER
+    // ==========================================
 
     private void registerStatusReceiver() {
         IntentFilter filter =
@@ -278,6 +315,10 @@ public class FloatingService extends Service {
                 updateStatus();
             }
         };
+
+    // ==========================================
+    // TEXT TO SPEECH
+    // ==========================================
 
     private void initializeTTS() {
         tts = new TextToSpeech(
@@ -457,7 +498,6 @@ public class FloatingService extends Service {
                 long eventSession =
                     data.optLong("connectedAt", 0);
 
-                // Tolak event dari sesi sebelumnya
                 if (!connected ||
                     activeConnectedAt == 0 ||
                     eventSession != activeConnectedAt) {
@@ -465,13 +505,17 @@ public class FloatingService extends Service {
                 }
 
                 String type = data.optString("type", "");
-                String name = data.optString("name", "Teman");
+                String name = data.optString(
+                    "name",
+                    data.optString("username", "Teman")
+                );
 
                 if (type.equals("join")) {
+
                     if (settings.optBoolean("joinEnabled", false)) {
                         String text = settings.optString(
                             "joinText",
-                            "Halo {nama}, selamat datang!"
+                            DEFAULT_JOIN_TEXT
                         );
 
                         speakLive(
@@ -484,6 +528,7 @@ public class FloatingService extends Service {
                     type.equals("comment") ||
                     type.equals("chat")
                 ) {
+
                     if (settings.optBoolean("chatEnabled", false)) {
                         String comment = data.optString(
                             "comment",
@@ -504,6 +549,7 @@ public class FloatingService extends Service {
                     }
 
                 } else if (type.equals("gift")) {
+
                     if (settings.optBoolean("giftEnabled", false)) {
                         String gift = data.optString(
                             "giftName",
@@ -561,7 +607,6 @@ public class FloatingService extends Service {
             return;
         }
 
-        // Bersihkan sesi dan suara sebelumnya
         connected = false;
         activeConnectedAt = 0;
         stopSpeech();
@@ -601,11 +646,9 @@ public class FloatingService extends Service {
     private void disconnectLive() {
         pendingConnect = false;
 
-        // Putus sesi lokal lebih dahulu
         connected = false;
         activeConnectedAt = 0;
 
-        // Hentikan semua suara yang sedang berjalan
         stopSpeech();
 
         currentMessage = "LIVE DIPUTUSKAN";
@@ -624,12 +667,10 @@ public class FloatingService extends Service {
     // SISTEM SUARA
     // ==========================================
 
-    // Suara tes manual
     private void speak(String message) {
         putarSuara(message, false, 0);
     }
 
-    // Suara event LIVE harus sesuai sesi aktif
     private void speakLive(String message, long eventSession) {
         if (!connected ||
             activeConnectedAt == 0 ||
@@ -655,10 +696,8 @@ public class FloatingService extends Service {
         final int generation = speechGeneration;
 
         handler.post(() -> {
-            // Batalkan tugas dari generasi lama
             if (generation != speechGeneration) return;
 
-            // Periksa kembali sesi sebelum suara diputar
             if (liveEvent &&
                 (!connected ||
                  activeConnectedAt == 0 ||
@@ -691,7 +730,6 @@ public class FloatingService extends Service {
     }
 
     private void stopSpeech() {
-        // Membatalkan semua tugas suara yang belum dijalankan
         speechGeneration++;
 
         handler.post(() -> {
@@ -773,6 +811,10 @@ public class FloatingService extends Service {
 
         return p;
     }
+
+    // ==========================================
+    // LOGO
+    // ==========================================
 
     private Bitmap loadUnyilLogo() {
         String[] paths = {
@@ -903,6 +945,10 @@ public class FloatingService extends Service {
             bubbleText = null;
         }
     }
+
+    // ==========================================
+    // KOMPONEN PANEL
+    // ==========================================
 
     private TextView title(String text) {
         TextView view = new TextView(this);
@@ -1041,10 +1087,7 @@ public class FloatingService extends Service {
         content.addView(joinEnabled);
 
         joinTextInput = makeEdit(
-            settings.optString(
-                "joinText",
-                "Halo {nama}, selamat datang di live kami!"
-            ),
+            settings.optString("joinText", DEFAULT_JOIN_TEXT),
             "Kalimat ucapan"
         );
 
@@ -1304,6 +1347,10 @@ public class FloatingService extends Service {
         }
     }
 
+    // ==========================================
+    // KEYBOARD DAN PANEL
+    // ==========================================
+
     private void hideKeyboard() {
         try {
             if (usernameInput != null) {
@@ -1349,6 +1396,10 @@ public class FloatingService extends Service {
             startActivity(intent);
         }
     }
+
+    // ==========================================
+    // SERVICE DIHENTIKAN
+    // ==========================================
 
     @Override
     public void onDestroy() {
