@@ -11,6 +11,7 @@ on:
       - "MainActivity.java"
       - "OverlayPlugin.java"
       - "FloatingService.java"
+      - "SoundBoardActivity.java"
       - "unyil_logo.png"
       - ".github/workflows/build-apk.yml"
 
@@ -44,6 +45,7 @@ jobs:
           test -f MainActivity.java
           test -f OverlayPlugin.java
           test -f FloatingService.java
+          test -f SoundBoardActivity.java
           test -f unyil_logo.png
 
       - name: Proses plugin suara dan overlay
@@ -66,9 +68,6 @@ jobs:
           from pathlib import Path
 
           p = Path("android/app/build.gradle")
-          if not p.exists():
-              raise SystemExit("File android/app/build.gradle tidak ditemukan")
-
           content = p.read_text()
           dependency = "implementation('io.socket:socket.io-client:2.1.0')"
 
@@ -90,13 +89,12 @@ jobs:
           cp MainActivity.java android/app/src/main/java/com/unyil/asisten/
           cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
           cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
+          cp SoundBoardActivity.java android/app/src/main/java/com/unyil/asisten/
 
       - name: Pasang logo gelembung
         run: |
           mkdir -p android/app/src/main/res/drawable
           cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
-          echo "Logo berhasil disiapkan:"
-          ls -lh android/app/src/main/res/drawable/unyil_logo.png
 
       - name: Atur izin Android dan service overlay
         run: |
@@ -111,7 +109,8 @@ jobs:
               "android.permission.INTERNET",
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.RECORD_AUDIO"
           ]
 
           for permission in permissions:
@@ -138,6 +137,18 @@ jobs:
 
           if "com.unyil.asisten.FloatingService" not in m:
               m = m.replace("</application>", service + "\n</application>", 1)
+
+          activity = """
+              <activity
+                  android:name="com.unyil.asisten.SoundBoardActivity"
+                  android:exported="false"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:configChanges="orientation|screenSize">
+              </activity>
+          """
+
+          if "com.unyil.asisten.SoundBoardActivity" not in m:
+              m = m.replace("</application>", activity + "\n</application>", 1)
 
           p.write_text(m)
           PY
