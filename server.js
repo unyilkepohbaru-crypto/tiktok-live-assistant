@@ -32,7 +32,7 @@ const io = new Server(httpServer, {
 
 const liveSessions = new Map();
 
-// RIWAYAT KOMENTAR GLOBAL, TIDAK DIHAPUS SAAT RECONNECT
+// RIWAYAT KOMENTAR GLOBAL
 const riwayatKomentar = new Map();
 
 function ambilKomentar(event) {
@@ -109,14 +109,11 @@ function komentarSudahDiproses(username, event, userId, comment) {
   let batasUmur;
 
   if (commentId) {
-    // ID komentar TikTok: simpan selama 1 jam
     commentKey =
       username.toLowerCase() + ":id:" + String(commentId);
 
     batasUmur = 3600000;
-
   } else {
-    // Cadangan jika TikTok tidak memberikan ID komentar
     const teks = String(comment)
       .trim()
       .toLowerCase()
@@ -129,8 +126,6 @@ function komentarSudahDiproses(username, event, userId, comment) {
       ":" +
       teks;
 
-    // Komentar identik dari pengguna sama dalam 30 detik
-    // dianggap sebagai pengiriman ulang.
     batasUmur = 30000;
   }
 
@@ -141,9 +136,7 @@ function komentarSudahDiproses(username, event, userId, comment) {
       ? sebelumnya
       : sebelumnya.waktu;
 
-    const umur = sekarang - waktu;
-
-    if (umur < batasUmur) {
+    if (sekarang - waktu < batasUmur) {
       console.log("Komentar duplikat diabaikan:", comment);
       return true;
     }
@@ -157,10 +150,18 @@ function komentarSudahDiproses(username, event, userId, comment) {
   return false;
 }
 
-// Menandai LIVE benar-benar terputus
+// CEK SESI AKTIF
+function sesiAktif(session, key, generation) {
+  return (
+    liveSessions.get(key) === session &&
+    session.generation === generation &&
+    session.connected
+  );
+}
+
+// Menandai LIVE terputus
 function tandaiTerputus(session, alasan) {
   if (!session) return;
-
   if (liveSessions.get(session.key) !== session) return;
 
   session.generation++;
@@ -257,12 +258,12 @@ async function mulaiLive(username, ownerSocketId) {
     );
   });
 
+  // ======================================
+  // ORANG MASUK
+  // ======================================
+
   connection.on(WebcastEvent.MEMBER, (event) => {
-    if (
-      liveSessions.get(key) !== session ||
-      session.generation !== myGeneration ||
-      !session.connected
-    ) return;
+    if (!sesiAktif(session, key, myGeneration)) return;
 
     const user = event.user || {};
     const name = user.nickname || user.uniqueId || "Teman";
@@ -283,12 +284,12 @@ async function mulaiLive(username, ownerSocketId) {
     });
   });
 
+  // ======================================
+  // KOMENTAR
+  // ======================================
+
   connection.on(WebcastEvent.CHAT, (event) => {
-    if (
-      liveSessions.get(key) !== session ||
-      session.generation !== myGeneration ||
-      !session.connected
-    ) return;
+    if (!sesiAktif(session, key, myGeneration)) return;
 
     const user = event.user || {};
     const name = user.nickname || user.uniqueId || "Teman";
@@ -297,7 +298,6 @@ async function mulaiLive(username, ownerSocketId) {
 
     if (!comment) return;
 
-    // PERIKSA RIWAYAT GLOBAL SEBELUM MENGIRIM KOMENTAR
     if (
       komentarSudahDiproses(
         username,
@@ -305,9 +305,7 @@ async function mulaiLive(username, ownerSocketId) {
         userId,
         comment
       )
-    ) {
-      return;
-    }
+    ) return;
 
     io.to(room).emit("live-event", {
       type: "comment",
@@ -322,12 +320,12 @@ async function mulaiLive(username, ownerSocketId) {
     console.log("Komentar baru:", name, comment);
   });
 
+  // ======================================
+  // GIFT
+  // ======================================
+
   connection.on(WebcastEvent.GIFT, (event) => {
-    if (
-      liveSessions.get(key) !== session ||
-      session.generation !== myGeneration ||
-      !session.connected
-    ) return;
+    if (!sesiAktif(session, key, myGeneration)) return;
 
     const user = event.user || {};
 
@@ -340,6 +338,50 @@ async function mulaiLive(username, ownerSocketId) {
         event.giftName ||
         "Gift",
       repeatCount: event.repeatCount || event.giftCount || 1,
+      at: Date.now(),
+      connectedAt: session.connectedAt
+    });
+  });
+
+  // ======================================
+  // FOLLOW BARU
+  // ======================================
+
+  connection.on(WebcastEvent.FOLLOW, (event) => {
+    if (!sesiAktif(session, key, myGeneration)) return;
+
+    const user = event.user || {};
+    const name = user.nickname || user.uniqueId || "Teman";
+    const userId = user.uniqueId || name;
+
+    console.log("FOLLOW BARU:", name);
+
+    io.to(room).emit("live-event", {
+      type: "follow",
+      name,
+      username: userId,
+      at: Date.now(),
+      connectedAt: session.connectedAt
+    });
+  });
+
+  // ======================================
+  // SHARE LIVE
+  // ======================================
+
+  connection.on(WebcastEvent.SHARE, (event) => {
+    if (!sesiAktif(session, key, myGeneration)) return;
+
+    const user = event.user || {};
+    const name = user.nickname || user.uniqueId || "Teman";
+    const userId = user.uniqueId || name;
+
+    console.log("LIVE DIBAGIKAN:", name);
+
+    io.to(room).emit("live-event", {
+      type: "share",
+      name,
+      username: userId,
       at: Date.now(),
       connectedAt: session.connectedAt
     });
@@ -409,6 +451,10 @@ async function mulaiLive(username, ownerSocketId) {
 
   return session;
 }
+
+// ======================================
+// SOCKET.IO
+// ======================================
 
 io.on("connection", (socket) => {
   console.log("Aplikasi terhubung:", socket.id);
