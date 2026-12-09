@@ -59,6 +59,12 @@ public class FloatingService extends Service {
     private static final String DEFAULT_JOIN_TEXT =
         "Selamat bergabung kakak {nama}";
 
+    private static final String DEFAULT_FOLLOW_TEXT =
+        "Terima kasih {nama} sudah follow UNYIL ASISTEN!";
+
+    private static final String DEFAULT_SHARE_TEXT =
+        "Terima kasih {nama} sudah membagikan live ini!";
+
     private WindowManager wm;
     private View bubble, panel;
     private WindowManager.LayoutParams params;
@@ -66,8 +72,11 @@ public class FloatingService extends Service {
     private TextView bubbleText, statusText;
     private EditText usernameInput;
     private EditText joinTextInput, giftTextInput;
+    private EditText followTextInput, shareTextInput;
 
     private CheckBox joinEnabled, chatEnabled, chatName, giftEnabled;
+    private CheckBox followEnabled, shareEnabled;
+
     private Spinner languageSpinner, voiceSpinner;
     private SeekBar speedBar, volumeBar;
 
@@ -139,8 +148,6 @@ public class FloatingService extends Service {
             settings = new JSONObject();
         }
 
-        // Perbarui ucapan default lama.
-        // Ucapan khusus buatan pengguna tidak diubah.
         String oldText = settings.optString("joinText", "");
 
         if (
@@ -150,11 +157,18 @@ public class FloatingService extends Service {
         ) {
             try {
                 settings.put("joinText", DEFAULT_JOIN_TEXT);
+            } catch (Exception ignored) {}
+        }
 
-                prefs.edit()
-                    .putString("unyilSettings", settings.toString())
-                    .apply();
+        if (settings.optString("followText", "").isEmpty()) {
+            try {
+                settings.put("followText", DEFAULT_FOLLOW_TEXT);
+            } catch (Exception ignored) {}
+        }
 
+        if (settings.optString("shareText", "").isEmpty()) {
+            try {
+                settings.put("shareText", DEFAULT_SHARE_TEXT);
             } catch (Exception ignored) {}
         }
 
@@ -165,6 +179,10 @@ public class FloatingService extends Service {
         }
 
         selectedVoice = settings.optString("voiceSelect", "");
+
+        prefs.edit()
+            .putString("unyilSettings", settings.toString())
+            .apply();
     }
 
     // ==========================================
@@ -174,12 +192,21 @@ public class FloatingService extends Service {
     private void saveSettings() {
         try {
             settings.put("username", currentHandle);
+
             settings.put("joinEnabled", joinEnabled.isChecked());
             settings.put("joinText", joinTextInput.getText().toString());
+
             settings.put("chatEnabled", chatEnabled.isChecked());
             settings.put("chatName", chatName.isChecked());
+
             settings.put("giftEnabled", giftEnabled.isChecked());
             settings.put("giftText", giftTextInput.getText().toString());
+
+            settings.put("followEnabled", followEnabled.isChecked());
+            settings.put("followText", followTextInput.getText().toString());
+
+            settings.put("shareEnabled", shareEnabled.isChecked());
+            settings.put("shareText", shareTextInput.getText().toString());
 
             String language = languageSpinner.getSelectedItem().toString();
 
@@ -467,7 +494,6 @@ public class FloatingService extends Service {
                     data.optLong("connectedAt", 0);
 
                 if (serverConnected && newConnectedAt > 0) {
-
                     if (newConnectedAt != activeConnectedAt) {
                         stopSpeech();
                     }
@@ -488,7 +514,7 @@ public class FloatingService extends Service {
                 updateStatus();
             });
 
-            // EVENT KOMENTAR, GIFT, DAN PENONTON
+            // EVENT KOMENTAR, GIFT, PENONTON, FOLLOW, SHARE
             socket.on("live-event", args -> {
                 if (args.length == 0 ||
                     !(args[0] instanceof JSONObject)) return;
@@ -505,6 +531,7 @@ public class FloatingService extends Service {
                 }
 
                 String type = data.optString("type", "");
+
                 String name = data.optString(
                     "name",
                     data.optString("username", "Teman")
@@ -566,6 +593,32 @@ public class FloatingService extends Service {
                         text = text.replace("{nama}", name);
                         text = text.replace("{gift}", gift);
                         text = text.replace("{jumlah}", String.valueOf(count));
+
+                        speakLive(text, eventSession);
+                    }
+
+                } else if (type.equals("follow")) {
+
+                    if (settings.optBoolean("followEnabled", false)) {
+                        String text = settings.optString(
+                            "followText",
+                            DEFAULT_FOLLOW_TEXT
+                        );
+
+                        text = text.replace("{nama}", name);
+
+                        speakLive(text, eventSession);
+                    }
+
+                } else if (type.equals("share")) {
+
+                    if (settings.optBoolean("shareEnabled", false)) {
+                        String text = settings.optString(
+                            "shareText",
+                            DEFAULT_SHARE_TEXT
+                        );
+
+                        text = text.replace("{nama}", name);
 
                         speakLive(text, eventSession);
                     }
@@ -1077,6 +1130,7 @@ public class FloatingService extends Service {
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
 
+        // UCAPAN ORANG MASUK
         content.addView(title("👋 UCAPAN ORANG MASUK"));
 
         joinEnabled = makeCheck(
@@ -1105,6 +1159,7 @@ public class FloatingService extends Service {
                 .replace("{nama}", "Budi"));
         });
 
+        // PEMBACA KOMENTAR
         content.addView(title("💬 PEMBACA KOMENTAR"));
 
         chatEnabled = makeCheck(
@@ -1137,6 +1192,7 @@ public class FloatingService extends Service {
             );
         });
 
+        // UCAPAN GIFT
         content.addView(title("🎁 UCAPAN PENGIRIM GIFT"));
 
         giftEnabled = makeCheck(
@@ -1173,6 +1229,71 @@ public class FloatingService extends Service {
             speak(text);
         });
 
+        // UCAPAN FOLLOW
+        content.addView(title("❤️ UCAPAN FOLLOW"));
+
+        followEnabled = makeCheck(
+            "Aktifkan suara Follow otomatis",
+            settings.optBoolean("followEnabled", false)
+        );
+
+        content.addView(followEnabled);
+
+        followTextInput = makeEdit(
+            settings.optString("followText", DEFAULT_FOLLOW_TEXT),
+            "Contoh: Terima kasih {nama} sudah follow!"
+        );
+
+        content.addView(followTextInput);
+
+        Button testFollow = makeButton(
+            "TES SUARA FOLLOW",
+            0xFF46556B
+        );
+
+        content.addView(testFollow);
+        testFollow.setOnClickListener(v -> {
+            saveSettings();
+
+            String text = followTextInput.getText().toString()
+                .replace("{nama}", "Budi");
+
+            speak(text);
+        });
+
+        // UCAPAN SHARE
+        content.addView(title("🔁 UCAPAN SHARE"));
+
+        shareEnabled = makeCheck(
+            "Aktifkan suara Share otomatis",
+            settings.optBoolean("shareEnabled", false)
+        );
+
+        content.addView(shareEnabled);
+
+        shareTextInput = makeEdit(
+            settings.optString("shareText", DEFAULT_SHARE_TEXT),
+            "Contoh: Terima kasih {nama} sudah share!"
+        );
+
+        content.addView(shareTextInput);
+
+        Button testShare = makeButton(
+            "TES SUARA SHARE",
+            0xFF46556B
+        );
+
+        content.addView(testShare);
+        testShare.setOnClickListener(v -> {
+            saveSettings();
+
+            String text = shareTextInput.getText().toString()
+                .replace("{nama}", "Budi");
+
+            speak(text);
+        });
+
+        // PENGATURAN SUARA
         content.addView(title("🔊 PENGATURAN SUARA"));
 
         TextView languageLabel = new TextView(this);
@@ -1374,12 +1495,19 @@ public class FloatingService extends Service {
 
             usernameInput = null;
             statusText = null;
+
             joinEnabled = null;
             chatEnabled = null;
             chatName = null;
             giftEnabled = null;
+            followEnabled = null;
+            shareEnabled = null;
+
             joinTextInput = null;
             giftTextInput = null;
+            followTextInput = null;
+            shareTextInput = null;
+
             languageSpinner = null;
             voiceSpinner = null;
             speedBar = null;
