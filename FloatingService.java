@@ -5,17 +5,21 @@ import android.app.Service;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -38,12 +42,15 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -105,6 +112,25 @@ public class FloatingService extends Service {
 
     private final Handler handler =
         new Handler(Looper.getMainLooper());
+
+    // ==========================================
+    // SOUND BOARD
+    // ==========================================
+
+    private LinearLayout soundListLayout;
+    private TextView soundStatus;
+    private SeekBar soundVolumeBar;
+
+    private MediaPlayer soundPlayer;
+    private MediaRecorder soundRecorder;
+
+    private File soundFolder;
+    private File recordingFile;
+
+    private boolean pendingRecording = false;
+    private boolean soundReceiverRegistered = false;
+
+    private int soundVolume = 100;
 
     private int dp(int value) {
         return (int) (value * getResources()
@@ -241,6 +267,12 @@ public class FloatingService extends Service {
 
         loadSettings();
 
+        soundFolder = new File(getFilesDir(), "soundboard");
+
+        if (!soundFolder.exists()) {
+            soundFolder.mkdirs();
+        }
+
         windowType = Build.VERSION.SDK_INT >= 26
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
@@ -249,6 +281,7 @@ public class FloatingService extends Service {
 
         createNotification();
         registerStatusReceiver();
+        registerSoundReceiver();
         initializeTTS();
 
         showBubble();
@@ -479,7 +512,6 @@ public class FloatingService extends Service {
                 updateStatus();
             });
 
-            // STATUS SESI LIVE
             socket.on("status", args -> {
                 if (args.length == 0 ||
                     !(args[0] instanceof JSONObject)) return;
@@ -514,7 +546,6 @@ public class FloatingService extends Service {
                 updateStatus();
             });
 
-            // EVENT KOMENTAR, GIFT, PENONTON, FOLLOW, SHARE
             socket.on("live-event", args -> {
                 if (args.length == 0 ||
                     !(args[0] instanceof JSONObject)) return;
@@ -717,7 +748,7 @@ public class FloatingService extends Service {
     }
 
     // ==========================================
-    // SISTEM SUARA
+    // SISTEM SUARA TTS
     // ==========================================
 
     private void speak(String message) {
@@ -1041,6 +1072,641 @@ public class FloatingService extends Service {
         edit.setPadding(dp(10), dp(8), dp(10), dp(8));
         edit.setBackground(background(Color.WHITE, 8));
         return edit;
+    }
+
+    // ==========================================
+    // SOUND BOARD - RECEIVER
+    // ==========================================
+
+    private void registerSoundReceiver() {
+        IntentFilter filter =
+            new IntentFilter(SoundBoardActivity.ACTION_REFRESH);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(
+                soundRefreshReceiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            registerReceiver(soundRefreshReceiver, filter);
+        }
+
+        soundReceiverRegistered = true;
+    }
+
+    private final BroadcastReceiver soundRefreshReceiver =
+        new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+
+                refreshSoundList();
+
+                if (pendingRecording) {
+                    if (checkSelfPermission(
+                        android.Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED) {
+
+                        pendingRecording = false;
+                        startSoundRecording();
+
+                    } else {
+                        pendingRecording = false;
+                        setSoundStatus("Izin mikrofon tidak diberikan.");
+                    }
+                }
+            }
+        };
+
+    // ==========================================
+    // SOUND BOARD - STATUS
+    // ==========================================
+
+    private void setSoundStatus(String message) {
+        handler.post(() -> {
+            if (soundStatus != null) {
+                soundStatus.setText(message);
+            }
+        });
+    }
+
+    // ==========================================
+    // SOUND BOARD - MEMBUKA HELPER
+    // ==========================================
+
+    private void openSoundHelper(
+        String action,
+        String name,
+        String extension
+    ) {
+        try {
+            Intent intent = new Intent(
+                FloatingService.this,
+                SoundBoardActivity.class
+            );
+
+            intent.putExtra("action", action);
+
+            if (name != null) {
+                intent.putExtra("name", name);
+            }
+
+            if (extension != null) {
+                intent.putExtra("extension", extension);
+            }
+
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+
+        } catch (Exception e) {
+            setSoundStatus("Gagal membuka pemilih suara.");
+        }
+    }
+
+    // ==========================================
+    // SOUND BOARD - IMPORT MP3
+    // ==========================================
+
+    private void importSound() {
+        openSoundHelper("pick", null, null);
+    }
+
+    // ==========================================
+    // SOUND BOARD - REKAM
+    // ==========================================
+
+    private void requestSoundRecording() {
+        if (checkSelfPermission(
+            android.Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED) {
+
+            startSoundRecording();
+
+        } else {
+            pendingRecording = true;
+            setSoundStatus("Menunggu izin mikrofon...");
+            openSoundHelper("permission", null, null);
+        }
+    }
+
+    private void startSoundRecording() {
+        if (soundRecorder != null) {
+            setSoundStatus("Rekaman sedang berjalan.");
+            return;
+        }
+
+        try {
+            if (soundFolder == null) {
+                soundFolder = new File(getFilesDir(), "soundboard");
+            }
+
+            if (!soundFolder.exists()) {
+                soundFolder.mkdirs();
+            }
+
+            String fileName =
+                "Rekaman_" + System.currentTimeMillis() + ".m4a";
+
+            recordingFile = new File(soundFolder, fileName);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                soundRecorder = new MediaRecorder(this);
+            } else {
+                soundRecorder = new MediaRecorder();
+            }
+
+            soundRecorder.setAudioSource(
+                MediaRecorder.AudioSource.MIC
+            );
+
+            soundRecorder.setOutputFormat(
+                MediaRecorder.OutputFormat.MPEG_4
+            );
+
+            soundRecorder.setAudioEncoder(
+                MediaRecorder.AudioEncoder.AAC
+            );
+
+            soundRecorder.setOutputFile(
+                recordingFile.getAbsolutePath()
+            );
+
+            soundRecorder.prepare();
+            soundRecorder.start();
+
+            setSoundStatus("🔴 Sedang merekam: " + fileName);
+
+            Toast.makeText(
+                this,
+                "Rekaman dimulai",
+                Toast.LENGTH_SHORT
+            ).show();
+
+        } catch (Exception e) {
+            releaseRecorder();
+
+            if (recordingFile != null && recordingFile.exists()) {
+                recordingFile.delete();
+            }
+
+            recordingFile = null;
+
+            setSoundStatus("Gagal memulai rekaman.");
+        }
+    }
+
+    private void stopSoundRecording() {
+        if (soundRecorder == null) {
+            setSoundStatus("Tidak ada rekaman yang berjalan.");
+            return;
+        }
+
+        boolean saved = false;
+
+        try {
+            soundRecorder.stop();
+            saved = true;
+        } catch (Exception ignored) {}
+
+        releaseRecorder();
+
+        if (saved &&
+            recordingFile != null &&
+            recordingFile.exists() &&
+            recordingFile.length() > 0) {
+
+            setSoundStatus(
+                "Rekaman tersimpan: " + recordingFile.getName()
+            );
+
+            Toast.makeText(
+                this,
+                "Rekaman berhasil disimpan",
+                Toast.LENGTH_SHORT
+            ).show();
+
+        } else {
+            if (recordingFile != null && recordingFile.exists()) {
+                recordingFile.delete();
+            }
+
+            setSoundStatus("Rekaman gagal atau terlalu singkat.");
+        }
+
+        recordingFile = null;
+        refreshSoundList();
+    }
+
+    private void releaseRecorder() {
+        if (soundRecorder != null) {
+            try {
+                soundRecorder.reset();
+            } catch (Exception ignored) {}
+
+            try {
+                soundRecorder.release();
+            } catch (Exception ignored) {}
+
+            soundRecorder = null;
+        }
+    }
+
+    // ==========================================
+    // SOUND BOARD - PUTAR SUARA
+    // ==========================================
+
+    private void playSound(File file) {
+        if (file == null || !file.exists()) {
+            setSoundStatus("File suara tidak ditemukan.");
+            return;
+        }
+
+        stopSoundPlayback();
+
+        try {
+            soundPlayer = new MediaPlayer();
+
+            soundPlayer.setDataSource(file.getAbsolutePath());
+
+            float volume = soundVolume / 100f;
+
+            soundPlayer.setVolume(volume, volume);
+
+            soundPlayer.setOnCompletionListener(player -> {
+                stopSoundPlayback();
+                setSoundStatus("Selesai memutar: " + file.getName());
+            });
+
+            soundPlayer.prepare();
+            soundPlayer.start();
+
+            setSoundStatus("▶ Memutar: " + file.getName());
+
+        } catch (Exception e) {
+            stopSoundPlayback();
+            setSoundStatus("Gagal memutar file suara.");
+        }
+    }
+
+    private void stopSoundPlayback() {
+        if (soundPlayer != null) {
+            try {
+                if (soundPlayer.isPlaying()) {
+                    soundPlayer.stop();
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                soundPlayer.release();
+            } catch (Exception ignored) {}
+
+            soundPlayer = null;
+        }
+    }
+
+    // ==========================================
+    // SOUND BOARD - DAFTAR FILE
+    // ==========================================
+
+    private void refreshSoundList() {
+        if (soundListLayout == null) return;
+
+        soundListLayout.removeAllViews();
+
+        if (soundFolder == null) {
+            soundFolder = new File(getFilesDir(), "soundboard");
+        }
+
+        if (!soundFolder.exists()) {
+            soundFolder.mkdirs();
+        }
+
+        File[] files = soundFolder.listFiles();
+
+        if (files == null || files.length == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("Belum ada suara. Tambahkan MP3 atau rekam suara.");
+            empty.setTextColor(0xFFBBBBBB);
+            empty.setTextSize(12);
+            empty.setPadding(0, dp(10), 0, dp(10));
+
+            soundListLayout.addView(empty);
+            return;
+        }
+
+        Arrays.sort(files, (a, b) ->
+            a.getName().compareToIgnoreCase(b.getName())
+        );
+
+        for (File file : files) {
+            if (!file.isFile()) continue;
+
+            addSoundFileItem(file);
+        }
+    }
+
+    private void addSoundFileItem(File file) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setPadding(dp(8), dp(8), dp(8), dp(8));
+        item.setBackground(background(0xFF26354C, 10));
+
+        LinearLayout.LayoutParams itemParams =
+            new LinearLayout.LayoutParams(-1, -2);
+
+        itemParams.setMargins(0, dp(4), 0, dp(6));
+
+        TextView fileName = new TextView(this);
+        fileName.setText("🎵 " + file.getName());
+        fileName.setTextColor(Color.WHITE);
+        fileName.setTextSize(13);
+        fileName.setTypeface(null, 1);
+
+        item.addView(fileName);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button play = makeButton("PUTAR", 0xFF16834A);
+        Button rename = makeButton("NAMA", 0xFF46556B);
+        Button replace = makeButton("GANTI", 0xFF087FA8);
+        Button delete = makeButton("HAPUS", 0xFFB83232);
+
+        Button[] controls = {
+            play, rename, replace, delete
+        };
+
+        for (Button control : controls) {
+            control.setTextSize(10);
+            control.setMinWidth(0);
+            control.setPadding(dp(2), 0, dp(2), 0);
+
+            LinearLayout.LayoutParams buttonParams =
+                new LinearLayout.LayoutParams(0, dp(42), 1);
+
+            buttonParams.setMargins(dp(2), dp(4), dp(2), 0);
+
+            buttons.addView(control, buttonParams);
+        }
+
+        play.setOnClickListener(v -> playSound(file));
+
+        rename.setOnClickListener(v -> renameSound(file));
+
+        replace.setOnClickListener(v -> {
+            openSoundHelper(
+                "pick",
+                file.getName(),
+                fileExtension(file)
+            );
+        });
+
+        delete.setOnClickListener(v -> deleteSound(file));
+
+        item.addView(buttons);
+        soundListLayout.addView(item, itemParams);
+    }
+
+    // ==========================================
+    // SOUND BOARD - GANTI NAMA
+    // ==========================================
+
+    private void renameSound(File file) {
+        EditText input = new EditText(this);
+
+        String oldName = file.getName();
+        String extension = fileExtension(file);
+
+        String nameWithoutExtension = oldName;
+
+        if (!extension.isEmpty()) {
+            nameWithoutExtension =
+                oldName.substring(0, oldName.length() - extension.length());
+        }
+
+        input.setText(nameWithoutExtension);
+        input.setSingleLine(true);
+        input.setSelectAllOnFocus(true);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Ganti nama suara")
+            .setMessage("Masukkan nama baru:")
+            .setView(input)
+            .setNegativeButton("BATAL", (dialog, which) -> dialog.dismiss())
+            .setPositiveButton("SIMPAN", (dialog, which) -> {
+
+                String newName = input.getText().toString().trim();
+
+                newName = newName.replaceAll(
+                    "[\\\\/:*?\"<>|]",
+                    "_"
+                );
+
+                if (newName.isEmpty()) {
+                    Toast.makeText(
+                        this,
+                        "Nama tidak boleh kosong",
+                        Toast.LENGTH_SHORT
+                    ).show();
+                    return;
+                }
+
+                File newFile = new File(
+                    soundFolder,
+                    newName + extension
+                );
+
+                if (newFile.exists()) {
+                    Toast.makeText(
+                        this,
+                        "Nama file sudah digunakan",
+                        Toast.LENGTH_SHORT
+                    ).show();
+                    return;
+                }
+
+                if (file.renameTo(newFile)) {
+                    setSoundStatus("Nama suara berhasil diubah.");
+                    refreshSoundList();
+                } else {
+                    setSoundStatus("Gagal mengganti nama suara.");
+                }
+            })
+            .show();
+    }
+
+    private String fileExtension(File file) {
+        String name = file.getName();
+        int dot = name.lastIndexOf(".");
+
+        if (dot < 0) return "";
+
+        return name.substring(dot);
+    }
+
+    // ==========================================
+    // SOUND BOARD - HAPUS
+    // ==========================================
+
+    private void deleteSound(File file) {
+        new AlertDialog.Builder(this)
+            .setTitle("Hapus suara")
+            .setMessage(
+                "Yakin ingin menghapus " + file.getName() + "?"
+            )
+            .setNegativeButton("BATAL", (dialog, which) ->
+                dialog.dismiss()
+            )
+            .setPositiveButton("HAPUS", (dialog, which) -> {
+
+                if (file.exists() && file.delete()) {
+                    setSoundStatus("File berhasil dihapus.");
+
+                    refreshSoundList();
+
+                } else {
+                    setSoundStatus("Gagal menghapus file.");
+                }
+            })
+            .show();
+    }
+
+    // ==========================================
+    // SOUND BOARD - TAMPILAN DI GELEMBUNG
+    // ==========================================
+
+    private void buildSoundBoard(LinearLayout content) {
+        content.addView(title("🎵 SOUND BOARD UNYIL"));
+
+        soundStatus = new TextView(this);
+        soundStatus.setText(
+            "Pilih MP3, rekam suara, lalu putar langsung dari gelembung."
+        );
+        soundStatus.setTextColor(0xFFFFFFFF);
+        soundStatus.setTextSize(12);
+        soundStatus.setPadding(0, dp(4), 0, dp(8));
+
+        content.addView(soundStatus);
+
+        LinearLayout firstRow = new LinearLayout(this);
+        firstRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button importButton = makeButton(
+            "＋ MP3",
+            0xFF087FA8
+        );
+
+        Button recordButton = makeButton(
+            "● REKAM",
+            0xFFB83232
+        );
+
+        firstRow.addView(
+            importButton,
+            new LinearLayout.LayoutParams(0, dp(48), 1)
+        );
+
+        firstRow.addView(
+            recordButton,
+            new LinearLayout.LayoutParams(0, dp(48), 1)
+        );
+
+        content.addView(firstRow);
+
+        importButton.setOnClickListener(v -> importSound());
+
+        recordButton.setOnClickListener(v ->
+            requestSoundRecording()
+        );
+
+        LinearLayout secondRow = new LinearLayout(this);
+        secondRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button stopButton = makeButton(
+            "■ STOP SUARA",
+            0xFF46556B
+        );
+
+        Button stopRecordButton = makeButton(
+            "SELESAI REKAM",
+            0xFF16834A
+        );
+
+        secondRow.addView(
+            stopButton,
+            new LinearLayout.LayoutParams(0, dp(46), 1)
+        );
+
+        secondRow.addView(
+            stopRecordButton,
+            new LinearLayout.LayoutParams(0, dp(46), 1)
+        );
+
+        content.addView(secondRow);
+
+        stopButton.setOnClickListener(v -> {
+            stopSoundPlayback();
+            setSoundStatus("Pemutaran dihentikan.");
+        });
+
+        stopRecordButton.setOnClickListener(v ->
+            stopSoundRecording()
+        );
+
+        TextView volumeLabel = new TextView(this);
+        volumeLabel.setText("Volume Sound Board");
+        volumeLabel.setTextColor(Color.WHITE);
+        volumeLabel.setTextSize(12);
+        volumeLabel.setPadding(0, dp(8), 0, 0);
+
+        content.addView(volumeLabel);
+
+        soundVolumeBar = new SeekBar(this);
+        soundVolumeBar.setMax(100);
+        soundVolumeBar.setProgress(soundVolume);
+
+        soundVolumeBar.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(
+                    SeekBar seekBar,
+                    int progress,
+                    boolean fromUser
+                ) {
+                    soundVolume = progress;
+
+                    if (soundPlayer != null) {
+                        float volume = progress / 100f;
+                        soundPlayer.setVolume(volume, volume);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {}
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {}
+            }
+        );
+
+        content.addView(soundVolumeBar);
+
+        TextView listTitle = new TextView(this);
+        listTitle.setText("DAFTAR SUARA");
+        listTitle.setTextColor(0xFF55DFFF);
+        listTitle.setTextSize(13);
+        listTitle.setTypeface(null, 1);
+        listTitle.setPadding(0, dp(10), 0, dp(4));
+
+        content.addView(listTitle);
+
+        soundListLayout = new LinearLayout(this);
+        soundListLayout.setOrientation(LinearLayout.VERTICAL);
+
+        content.addView(soundListLayout);
+
+        refreshSoundList();
     }
 
     // ==========================================
@@ -1385,48 +2051,10 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
-        // ==========================================
-        // SOUND BOARD UNYIL
-        // ==========================================
+        // SOUND BOARD LANGSUNG DI DALAM GELEMBUNG
+        buildSoundBoard(content);
 
-        content.addView(title("🎵 SOUND BOARD"));
-
-        TextView soundBoardInfo = new TextView(this);
-        soundBoardInfo.setText(
-            "Pilih dan putar suara MP3 atau rekaman dari mikrofon."
-        );
-        soundBoardInfo.setTextColor(Color.WHITE);
-        soundBoardInfo.setTextSize(12);
-        soundBoardInfo.setPadding(0, dp(4), 0, dp(8));
-        content.addView(soundBoardInfo);
-
-        Button soundBoard = makeButton(
-            "🔊 BUKA SOUND BOARD",
-            0xFF087FA8
-        );
-
-        content.addView(soundBoard);
-
-        soundBoard.setOnClickListener(v -> {
-            try {
-                Intent intent = new Intent(
-                    FloatingService.this,
-                    SoundBoardActivity.class
-                );
-
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-
-            } catch (Exception e) {
-                currentMessage = "GAGAL MEMBUKA SOUND BOARD";
-                updateStatus();
-            }
-        });
-
-        // ==========================================
         // SIMPAN PENGATURAN
-        // ==========================================
-
         Button save = makeButton(
             "SIMPAN SEMUA PENGATURAN",
             0xFF16834A
@@ -1554,6 +2182,10 @@ public class FloatingService extends Service {
             voiceSpinner = null;
             speedBar = null;
             volumeBar = null;
+
+            soundListLayout = null;
+            soundStatus = null;
+            soundVolumeBar = null;
         }
     }
 
@@ -1577,6 +2209,12 @@ public class FloatingService extends Service {
         activeConnectedAt = 0;
         stopSpeech();
 
+        stopSoundPlayback();
+
+        if (soundRecorder != null) {
+            stopSoundRecording();
+        }
+
         removePanel();
         removeBubble();
 
@@ -1595,6 +2233,12 @@ public class FloatingService extends Service {
         if (receiverRegistered) {
             try {
                 unregisterReceiver(statusReceiver);
+            } catch (Exception ignored) {}
+        }
+
+        if (soundReceiverRegistered) {
+            try {
+                unregisterReceiver(soundRefreshReceiver);
             } catch (Exception ignored) {}
         }
 
