@@ -1385,6 +1385,48 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
+        // ==========================================
+        // SOUND BOARD UNYIL
+        // ==========================================
+
+        content.addView(title("🎵 SOUND BOARD"));
+
+        TextView soundBoardInfo = new TextView(this);
+        soundBoardInfo.setText(
+            "Pilih dan putar suara MP3 atau rekaman dari mikrofon."
+        );
+        soundBoardInfo.setTextColor(Color.WHITE);
+        soundBoardInfo.setTextSize(12);
+        soundBoardInfo.setPadding(0, dp(4), 0, dp(8));
+        content.addView(soundBoardInfo);
+
+        Button soundBoard = makeButton(
+            "🔊 BUKA SOUND BOARD",
+            0xFF087FA8
+        );
+
+        content.addView(soundBoard);
+
+        soundBoard.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(
+                    FloatingService.this,
+                    SoundBoardActivity.class
+                );
+
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+
+            } catch (Exception e) {
+                currentMessage = "GAGAL MEMBUKA SOUND BOARD";
+                updateStatus();
+            }
+        });
+
+        // ==========================================
+        // SIMPAN PENGATURAN
+        // ==========================================
+
         Button save = makeButton(
             "SIMPAN SEMUA PENGATURAN",
             0xFF16834A
