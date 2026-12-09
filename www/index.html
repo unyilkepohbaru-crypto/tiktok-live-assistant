@@ -78,6 +78,22 @@ input[type=checkbox],input[type=range]{width:auto}
 </div>
 
 <div class="panel">
+<h3>❤️ Ucapan Follow</h3>
+<label><input type="checkbox" id="followEnabled"> Aktifkan ucapan Follow otomatis</label>
+<label>Kalimat ucapan Follow</label>
+<textarea id="followText" rows="2">Terima kasih kak {nama} sudah Follow!</textarea>
+<button class="secondary" onclick="testFollow()">TES UCAPAN FOLLOW</button>
+</div>
+
+<div class="panel">
+<h3>🔄 Ucapan Share</h3>
+<label><input type="checkbox" id="shareEnabled"> Aktifkan ucapan Share otomatis</label>
+<label>Kalimat ucapan Share</label>
+<textarea id="shareText" rows="2">Terima kasih kak {nama} sudah Share live ini!</textarea>
+<button class="secondary" onclick="testShare()">TES UCAPAN SHARE</button>
+</div>
+
+<div class="panel">
 <h3>🔊 Pengaturan Suara Android</h3>
 <label>Bahasa</label>
 <select id="language">
@@ -385,6 +401,20 @@ function testGift(){
   );
 }
 
+function testFollow(){
+  speak(
+    $("followText").value.replaceAll("{nama}","Budi"),
+    "normal"
+  );
+}
+
+function testShare(){
+  speak(
+    $("shareText").value.replaceAll("{nama}","Budi"),
+    "normal"
+  );
+}
+
 // ===============================
 // KONEKSI LIVE
 // ===============================
@@ -604,6 +634,40 @@ socket.on("live-event",event=>{
       );
     }
   }
+
+  else if(type==="follow"){
+    const key="follow:"+String(event.username||name).toLowerCase();
+
+    if(Date.now()-(lastEvents[key]||0)<3000)return;
+
+    lastEvents[key]=Date.now();
+
+    log("❤️ FOLLOW: "+name);
+
+    if($("followEnabled").checked){
+      speak(
+        $("followText").value.replaceAll("{nama}",name),
+        "follow"
+      );
+    }
+  }
+
+  else if(type==="share"){
+    const key="share:"+String(event.username||name).toLowerCase();
+
+    if(Date.now()-(lastEvents[key]||0)<3000)return;
+
+    lastEvents[key]=Date.now();
+
+    log("🔄 SHARE: "+name);
+
+    if($("shareEnabled").checked){
+      speak(
+        $("shareText").value.replaceAll("{nama}",name),
+        "share"
+      );
+    }
+  }
 });
 
 // ===============================
@@ -614,7 +678,9 @@ async function saveSettings(show=true){
   const ids=[
     "username","joinEnabled","joinText",
     "chatEnabled","chatName","giftEnabled",
-    "giftText","language","voiceSelect","speed","volume"
+    "giftText","followEnabled","followText",
+    "shareEnabled","shareText",
+    "language","voiceSelect","speed","volume"
   ];
 
   const data={};
@@ -642,12 +708,19 @@ function loadSettings(){
   try{
     const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 
-    // Perbarui ucapan default lama ke ucapan baru.
     if(
       !data.joinText ||
       data.joinText==="Halo {nama}, selamat datang di live kami!"
     ){
       data.joinText="Selamat bergabung kakak {nama}";
+    }
+
+    if(!data.followText){
+      data.followText="Terima kasih kak {nama} sudah Follow!";
+    }
+
+    if(!data.shareText){
+      data.shareText="Terima kasih kak {nama} sudah Share live ini!";
     }
 
     Object.keys(data).forEach(id=>{
@@ -660,7 +733,6 @@ function loadSettings(){
       }
     });
 
-    // Simpan hasil migrasi pengaturan.
     localStorage.setItem("unyilSettings",JSON.stringify(data));
 
   }catch(e){
@@ -679,6 +751,8 @@ loadSettings();
   "joinEnabled","joinText",
   "chatEnabled","chatName",
   "giftEnabled","giftText",
+  "followEnabled","followText",
+  "shareEnabled","shareText",
   "language","voiceSelect","speed","volume"
 ].forEach(id=>{
   $(id).addEventListener("change",()=>saveSettings(false));
