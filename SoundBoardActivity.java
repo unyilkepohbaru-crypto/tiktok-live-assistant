@@ -21,7 +21,6 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.InputStream;
 import java.io.FileOutputStream;
-import java.util.Locale;
 
 public class SoundBoardActivity extends Activity {
 
@@ -37,7 +36,9 @@ public class SoundBoardActivity extends Activity {
 
     private File soundFolder;
     private File recordingFile;
+
     private String replaceName = null;
+    private String replaceExtension = ".mp3";
 
     private int volume = 100;
 
@@ -69,7 +70,7 @@ public class SoundBoardActivity extends Activity {
 
         Button add = button("PILIH MP3 DARI HP", 0xFF087FA8);
         root.addView(add);
-        add.setOnClickListener(v -> chooseAudio(null));
+        add.setOnClickListener(v -> chooseAudio(null, ".mp3"));
 
         Button record = button("🎙 MULAI REKAM SUARA", 0xFF16834A);
         root.addView(record);
@@ -78,6 +79,13 @@ public class SoundBoardActivity extends Activity {
         Button stopRecord = button("SELESAI REKAM", 0xFFB83232);
         root.addView(stopRecord);
         stopRecord.setOnClickListener(v -> stopRecording());
+
+        Button stopPlay = button("⏹ STOP SUARA", 0xFFB83232);
+        root.addView(stopPlay);
+        stopPlay.setOnClickListener(v -> {
+            stopPlayback();
+            status.setText("Suara dihentikan");
+        });
 
         TextView volumeTitle = new TextView(this);
         volumeTitle.setText("Volume semua suara");
@@ -133,9 +141,7 @@ public class SoundBoardActivity extends Activity {
 
         root.addView(
             scroll,
-            new LinearLayout.LayoutParams(
-                -1, 0, 1
-            )
+            new LinearLayout.LayoutParams(-1, 0, 1)
         );
 
         Button close = button("TUTUP SOUND BOARD", 0xFF46556B);
@@ -160,8 +166,9 @@ public class SoundBoardActivity extends Activity {
         return b;
     }
 
-    private void chooseAudio(String oldName) {
+    private void chooseAudio(String oldName, String oldExtension) {
         replaceName = oldName;
+        replaceExtension = oldExtension;
 
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("audio/*");
@@ -197,17 +204,23 @@ public class SoundBoardActivity extends Activity {
             name = "Suara_" + System.currentTimeMillis();
         }
 
-        File destination = new File(soundFolder, name + ".mp3");
-        File temporary = new File(soundFolder, name + ".tmp");
+        File destination = new File(
+            soundFolder, name + replaceExtension
+        );
 
-        try {
-            InputStream input = getContentResolver()
-                .openInputStream(uri);
+        File temporary = new File(
+            soundFolder, name + ".tmp"
+        );
 
-            if (input == null) throw new Exception("File tidak terbaca");
-
+        try (
+            InputStream input =
+                getContentResolver().openInputStream(uri);
             FileOutputStream output =
-                new FileOutputStream(temporary);
+                new FileOutputStream(temporary)
+        ) {
+            if (input == null) {
+                throw new Exception("File tidak terbaca");
+            }
 
             byte[] buffer = new byte[8192];
             int count;
@@ -216,24 +229,29 @@ public class SoundBoardActivity extends Activity {
                 output.write(buffer, 0, count);
             }
 
-            input.close();
-            output.close();
+            output.flush();
 
-            if (destination.exists()) destination.delete();
+            if (destination.exists() && !destination.delete()) {
+                throw new Exception("Gagal mengganti file lama");
+            }
 
             if (!temporary.renameTo(destination)) {
                 throw new Exception("Gagal menyimpan file");
             }
 
             replaceName = null;
-            status.setText("MP3 berhasil disimpan");
+            replaceExtension = ".mp3";
+
+            status.setText("Suara berhasil disimpan");
             refreshList();
 
         } catch (Exception e) {
             temporary.delete();
-            status.setText("Gagal mengambil MP3");
-            Toast.makeText(this, e.getMessage(),
-                Toast.LENGTH_LONG).show();
+            status.setText("Gagal mengambil suara");
+
+            Toast.makeText(
+                this, e.getMessage(), Toast.LENGTH_LONG
+            ).show();
         }
     }
 
@@ -265,18 +283,9 @@ public class SoundBoardActivity extends Activity {
                 recorder = new MediaRecorder();
             }
 
-            recorder.setAudioSource(
-                MediaRecorder.AudioSource.MIC
-            );
-
-            recorder.setOutputFormat(
-                MediaRecorder.OutputFormat.MPEG_4
-            );
-
-            recorder.setAudioEncoder(
-                MediaRecorder.AudioEncoder.AAC
-            );
-
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
             recorder.setOutputFile(recordingFile.getAbsolutePath());
 
             recorder.prepare();
@@ -287,8 +296,10 @@ public class SoundBoardActivity extends Activity {
         } catch (Exception e) {
             releaseRecorder();
             status.setText("Gagal memulai rekaman");
-            Toast.makeText(this, e.getMessage(),
-                Toast.LENGTH_LONG).show();
+
+            Toast.makeText(
+                this, e.getMessage(), Toast.LENGTH_LONG
+            ).show();
         }
     }
 
@@ -302,8 +313,10 @@ public class SoundBoardActivity extends Activity {
             recorder.stop();
 
             status.setText("Rekaman berhasil disimpan");
-            Toast.makeText(this, "Rekaman tersimpan",
-                Toast.LENGTH_SHORT).show();
+
+            Toast.makeText(
+                this, "Rekaman tersimpan", Toast.LENGTH_SHORT
+            ).show();
 
         } catch (Exception e) {
             if (recordingFile != null) recordingFile.delete();
@@ -332,7 +345,13 @@ public class SoundBoardActivity extends Activity {
             float level = volume / 100f;
             player.setVolume(level, level);
 
-            player.setOnCompletionListener(mp -> stopPlayback());
+            player.setOnCompletionListener(mp -> {
+                stopPlayback();
+                if (status != null) {
+                    status.setText("Pemutaran selesai");
+                }
+            });
+
             player.prepare();
             player.start();
 
@@ -354,6 +373,7 @@ public class SoundBoardActivity extends Activity {
 
     private void rename(File file) {
         EditText input = new EditText(this);
+
         input.setText(
             file.getName().substring(
                 0, file.getName().lastIndexOf('.')
@@ -368,16 +388,19 @@ public class SoundBoardActivity extends Activity {
 
                 if (name.isEmpty()) return;
 
-                name = name.replaceAll("[^a-zA-Z0-9_-]", "_");
+                name = name.replaceAll(
+                    "[^a-zA-Z0-9_-]", "_"
+                );
 
                 File target = new File(
-                    soundFolder,
-                    name + extension(file)
+                    soundFolder, name + extension(file)
                 );
 
                 if (target.exists()) {
-                    Toast.makeText(this, "Nama sudah digunakan",
-                        Toast.LENGTH_SHORT).show();
+                    Toast.makeText(
+                        this, "Nama sudah digunakan",
+                        Toast.LENGTH_SHORT
+                    ).show();
                     return;
                 }
 
@@ -419,7 +442,9 @@ public class SoundBoardActivity extends Activity {
 
         if (files == null || files.length == 0) {
             TextView empty = new TextView(this);
-            empty.setText("Belum ada suara. Pilih MP3 atau rekam suara.");
+            empty.setText(
+                "Belum ada suara. Pilih MP3 atau rekam suara."
+            );
             empty.setTextColor(0xFFFFFFFF);
             listLayout.addView(empty);
             return;
@@ -447,18 +472,31 @@ public class SoundBoardActivity extends Activity {
             Button replace = button("GANTI", 0xFF087FA8);
             Button delete = button("HAPUS", 0xFFB83232);
 
-            buttons.addView(play, new LinearLayout.LayoutParams(0, -2, 1));
-            buttons.addView(rename, new LinearLayout.LayoutParams(0, -2, 1));
-            buttons.addView(replace, new LinearLayout.LayoutParams(0, -2, 1));
-            buttons.addView(delete, new LinearLayout.LayoutParams(0, -2, 1));
+            buttons.addView(
+                play, new LinearLayout.LayoutParams(0, -2, 1)
+            );
+            buttons.addView(
+                rename, new LinearLayout.LayoutParams(0, -2, 1)
+            );
+            buttons.addView(
+                replace, new LinearLayout.LayoutParams(0, -2, 1)
+            );
+            buttons.addView(
+                delete, new LinearLayout.LayoutParams(0, -2, 1)
+            );
 
             play.setOnClickListener(v -> play(file));
             rename.setOnClickListener(v -> rename(file));
-            replace.setOnClickListener(v -> chooseAudio(
-                file.getName().substring(
-                    0, file.getName().lastIndexOf('.')
-                )
-            ));
+
+            replace.setOnClickListener(v -> {
+                chooseAudio(
+                    file.getName().substring(
+                        0, file.getName().lastIndexOf('.')
+                    ),
+                    extension(file)
+                );
+            });
+
             delete.setOnClickListener(v -> deleteSound(file));
 
             item.addView(buttons);
@@ -466,8 +504,10 @@ public class SoundBoardActivity extends Activity {
 
             View line = new View(this);
             line.setBackgroundColor(0xFF46556B);
-            listLayout.addView(line,
-                new LinearLayout.LayoutParams(-1, 1));
+
+            listLayout.addView(
+                line, new LinearLayout.LayoutParams(-1, 1)
+            );
         }
     }
 
@@ -485,9 +525,12 @@ public class SoundBoardActivity extends Activity {
             grantResults.length > 0 &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startRecording();
+
         } else if (requestCode == MIC_PERMISSION) {
-            Toast.makeText(this, "Izin mikrofon diperlukan",
-                Toast.LENGTH_LONG).show();
+            Toast.makeText(
+                this, "Izin mikrofon diperlukan",
+                Toast.LENGTH_LONG
+            ).show();
         }
     }
 
@@ -496,7 +539,11 @@ public class SoundBoardActivity extends Activity {
         stopPlayback();
 
         if (recorder != null) {
-            try { recorder.stop(); } catch (Exception ignored) {}
+            try {
+                recorder.stop();
+                if (recordingFile != null) recordingFile.delete();
+            } catch (Exception ignored) {}
+
             releaseRecorder();
         }
 
