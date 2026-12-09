@@ -92,6 +92,22 @@ label{display:block;margin-top:12px;color:#dcecff}
 </div>
 
 <div class="panel">
+<h3>❤️ Ucapan Follow</h3>
+<label><input type="checkbox" id="followEnabled" style="width:auto"> Aktifkan ucapan Follow otomatis</label>
+<label>Kalimat ucapan Follow</label>
+<textarea id="followText" rows="2">Terima kasih kak {nama} sudah Follow!</textarea>
+<button class="secondary" onclick="testFollow()">TES UCAPAN FOLLOW</button>
+</div>
+
+<div class="panel">
+<h3>🔄 Ucapan Share</h3>
+<label><input type="checkbox" id="shareEnabled" style="width:auto"> Aktifkan ucapan Share otomatis</label>
+<label>Kalimat ucapan Share</label>
+<textarea id="shareText" rows="2">Terima kasih kak {nama} sudah Share live ini!</textarea>
+<button class="secondary" onclick="testShare()">TES UCAPAN SHARE</button>
+</div>
+
+<div class="panel">
 <h3>🔊 Pengaturan Suara Android</h3>
 <label>Bahasa</label>
 <select id="language">
@@ -124,6 +140,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="panel">
 <h3>⚙️ Pengaturan</h3>
 <button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+<div class="small" id="saveStatus"></div>
 </div>
 
 <div class="panel">
@@ -162,12 +179,11 @@ function clearLog(){
  $("log").textContent="Aktivitas dibersihkan.";
 }
 
-// USERNAME
 function ambilUsername(){
  return $("username").value.trim().replace(/^@/,"");
 }
 
-// KIRIM STATUS DAN USERNAME KE GELEMBUNG
+// OVERLAY
 async function updateOverlayStatus(connected,message){
  lastOverlayConnected=!!connected;
  lastOverlayMessage=String(message||"");
@@ -183,27 +199,17 @@ async function updateOverlayStatus(connected,message){
    message:lastOverlayMessage,
    handle:ambilUsername()
   });
-
  }catch(e){
   console.log("Status overlay:",e);
  }
 }
 
-// SINKRONISASI USERNAME DARI WEBSITE KE GELEMBUNG
 async function sinkronUsername(){
- const handle=ambilUsername();
-
- if(!handle)return;
-
- await updateOverlayStatus(
-  lastOverlayConnected,
-  lastOverlayMessage
- );
+ if(!ambilUsername())return;
+ await updateOverlayStatus(lastOverlayConnected,lastOverlayMessage);
 }
 
-// LISTENER PANEL MELAYANG
 async function pasangListenerOverlay(){
-
  if(overlayListenersReady)return;
  if(!window.Capacitor?.isNativePlatform?.())return;
 
@@ -213,9 +219,7 @@ async function pasangListenerOverlay(){
  overlayListenersReady=true;
 
  await plugin.addListener("connectRequested",data=>{
-
-  const handle=String(data?.handle||"")
-   .trim().replace(/^@/,"");
+  const handle=String(data?.handle||"").trim().replace(/^@/,"");
 
   if(!handle){
    log("Username belum diisi dari panel melayang.");
@@ -224,7 +228,6 @@ async function pasangListenerOverlay(){
 
   $("username").value=handle;
   saveSettings(false);
-
   updateOverlayStatus(false,"Menghubungkan ke @"+handle);
 
   if(socket?.connected){
@@ -241,39 +244,7 @@ async function pasangListenerOverlay(){
  });
 
  log("Penghubung panel melayang siap.");
-
- // Kirim username tersimpan ke gelembung
  sinkronUsername();
-}
-
-// KONEKSI SERVER
-function mulaiAplikasi(){
-
- if(typeof io!=="function"){
-  $("status").textContent="Library Socket.IO gagal dimuat.";
-  log("Socket.IO tidak tersedia.");
-  return;
- }
-
- if(socket){
-  socket.removeAllListeners();
-  socket.disconnect();
- }
-
- $("status").textContent="Menghubungkan ke server...";
-
- socket=io(SERVER,{
-  transports:["polling","websocket"],
-  reconnection:true,
-  reconnectionAttempts:Infinity,
-  reconnectionDelay:2000,
-  reconnectionDelayMax:10000,
-  timeout:20000,
-  autoConnect:false
- });
-
- pasangEventSocket();
- socket.connect();
 }
 
 // SUARA
@@ -308,10 +279,8 @@ async function playQueue(){
     new Promise(resolve=>setTimeout(resolve,20000))
    ]);
   }else if("speechSynthesis" in window){
-
    await new Promise(resolve=>{
     const u=new SpeechSynthesisUtterance(message);
-
     u.lang=$("language").value;
     u.rate=Number($("speed").value);
     u.volume=Number($("volume").value);
@@ -320,7 +289,6 @@ async function playQueue(){
     if(v)u.voice=v;
 
     let finished=false;
-
     function done(){
      if(finished)return;
      finished=true;
@@ -329,15 +297,12 @@ async function playQueue(){
 
     u.onend=done;
     u.onerror=done;
-
     speechSynthesis.speak(u);
     setTimeout(done,30000);
    });
-
   }else{
    log("Mesin suara tidak tersedia.");
   }
-
  }catch(e){
   console.error(e);
   log("ERROR SUARA: "+(e.message||e));
@@ -415,9 +380,16 @@ function testGift(){
  );
 }
 
-// TIKTOK LIVE
-function connectLive(){
+function testFollow(){
+ speak($("followText").value.replaceAll("{nama}","Budi"));
+}
 
+function testShare(){
+ speak($("shareText").value.replaceAll("{nama}","Budi"));
+}
+
+// KONEKSI LIVE
+function connectLive(){
  if(!socket||!socket.connected){
   alert("Server belum terhubung.");
   return;
@@ -431,22 +403,16 @@ function connectLive(){
  }
 
  saveSettings(false);
-
  $("status").textContent="Menghubungkan ke TikTok LIVE @"+handle+"...";
-
  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
-
  socket.emit("connect-live",{handle:handle});
 }
 
 function disconnectLive(){
-
  if(!socket)return;
 
  socket.emit("disconnect-live");
-
  $("status").textContent="Memutuskan TikTok LIVE...";
-
  updateOverlayStatus(false,"LIVE DIPUTUSKAN");
 }
 
@@ -454,67 +420,45 @@ function disconnectLive(){
 function pasangEventSocket(){
 
  socket.on("connect",()=>{
-  $("status").textContent=
-   "SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
-
-  updateOverlayStatus(
-   false,
-   "SERVER TERHUBUNG - LIVE BELUM TERHUBUNG"
-  );
-
+  $("status").textContent="SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
+  updateOverlayStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG");
   log("Server terhubung: "+socket.id);
  });
 
  socket.on("disconnect",reason=>{
   $("status").textContent="SERVER TERPUTUS: "+reason;
-
   updateOverlayStatus(false,"SERVER TERPUTUS");
-
   log("Server terputus: "+reason);
  });
 
  socket.on("connect_error",error=>{
   const msg=error?.message||"Kesalahan tidak diketahui";
-
   $("status").textContent="Koneksi server gagal: "+msg;
-
   updateOverlayStatus(false,"SERVER TERPUTUS");
-
   log("Koneksi error: "+msg);
  });
 
  socket.on("status",d=>{
-
   const message=String(d?.message||"Status berubah");
-
   $("status").textContent=message;
 
-  // Mengenali pesan sukses dari server
   const connected=
    /berhasil terhubung ke @/i.test(message) ||
    /terhubung.*@[\w.]+/i.test(message);
 
-  updateOverlayStatus(
-   connected,
-   message
-  );
-
+  updateOverlayStatus(connected,message);
   log(message);
  });
 
  socket.on("live-event",event=>{
-
   if(!event)return;
 
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
 
   if(type==="join"){
-
-   const key="join:"+name;
-
+   const key="join:"+String(event.username||name).toLowerCase();
    if(Date.now()-(lastEvents[key]||0)<60000)return;
-
    lastEvents[key]=Date.now();
 
    log("👋 ORANG MASUK: "+name);
@@ -524,38 +468,28 @@ function pasangEventSocket(){
    }
 
   }else if(type==="comment"||type==="chat"){
-
-   const comment=String(
-    event.comment||event.text||event.message||""
-   ).trim();
-
+   const comment=String(event.comment||event.text||event.message||"").trim();
    if(!comment)return;
 
    log("💬 "+name+": "+comment);
 
    const aktif=$("chatEnabled").checked;
-
-   $("chatStatus").textContent=
-    "STATUS PEMBACA KOMENTAR: "+aktif;
+   $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
 
    if(aktif){
-
     const message=$("chatName").checked
      ?name+" berkomentar: "+comment
      :comment;
-
     speak(message);
    }
 
   }else if(type==="gift"){
-
    const gift=event.giftName||event.gift||"Gift";
    const count=Number(event.repeatCount||event.count||1);
 
    log("🎁 "+name+" mengirim "+gift+" x"+count);
 
    if($("giftEnabled").checked){
-
     speak(
      $("giftText").value
       .replaceAll("{nama}",name)
@@ -563,13 +497,34 @@ function pasangEventSocket(){
       .replaceAll("{jumlah}",String(count))
     );
    }
+
+  }else if(type==="follow"){
+   const key="follow:"+String(event.username||name).toLowerCase();
+   if(Date.now()-(lastEvents[key]||0)<3000)return;
+   lastEvents[key]=Date.now();
+
+   log("❤️ FOLLOW: "+name);
+
+   if($("followEnabled").checked){
+    speak($("followText").value.replaceAll("{nama}",name));
+   }
+
+  }else if(type==="share"){
+   const key="share:"+String(event.username||name).toLowerCase();
+   if(Date.now()-(lastEvents[key]||0)<3000)return;
+   lastEvents[key]=Date.now();
+
+   log("🔄 SHARE: "+name);
+
+   if($("shareEnabled").checked){
+    speak($("shareText").value.replaceAll("{nama}",name));
+   }
   }
  });
 }
 
 // OVERLAY
 async function aktifkanOverlay(){
-
  if(!window.Capacitor?.isNativePlatform?.()){
   alert("Overlay hanya tersedia di APK Android.");
   return;
@@ -577,23 +532,15 @@ async function aktifkanOverlay(){
 
  try{
   await pasangListenerOverlay();
-
   await window.Capacitor.Plugins.FloatingOverlay.show();
-
-  await updateOverlayStatus(
-   lastOverlayConnected,
-   lastOverlayMessage
-  );
-
+  await updateOverlayStatus(lastOverlayConnected,lastOverlayMessage);
   log("Overlay diaktifkan.");
-
  }catch(e){
   alert("Overlay gagal: "+(e.message||e));
  }
 }
 
 async function hentikanOverlay(){
-
  try{
   if(window.Capacitor?.isNativePlatform?.()){
    await window.Capacitor.Plugins.FloatingOverlay.hide();
@@ -604,14 +551,14 @@ async function hentikanOverlay(){
  }
 }
 
-// PENGATURAN
+// SIMPAN PENGATURAN
 function saveSettings(show=true){
-
  const ids=[
   "username","joinEnabled","joinText",
-  "chatEnabled","chatName","giftEnabled",
-  "giftText","language","voiceSelect",
-  "speed","volume"
+  "chatEnabled","chatName","giftEnabled","giftText",
+  "followEnabled","followText",
+  "shareEnabled","shareText",
+  "language","voiceSelect","speed","volume"
  ];
 
  const data={};
@@ -624,9 +571,9 @@ function saveSettings(show=true){
 
  try{
   localStorage.setItem("unyilSettings",JSON.stringify(data));
+  $("saveStatus").textContent="Pengaturan berhasil disimpan.";
 
   if(show)alert("Pengaturan berhasil disimpan.");
-
  }catch(e){
   console.error(e);
   if(show)alert("Gagal menyimpan pengaturan.");
@@ -634,30 +581,34 @@ function saveSettings(show=true){
 }
 
 function loadSettings(){
-
  try{
-  const data=JSON.parse(
-   localStorage.getItem("unyilSettings")||"{}"
-  );
+  const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
+
+  if(!data.followText){
+   data.followText="Terima kasih kak {nama} sudah Follow!";
+  }
+
+  if(!data.shareText){
+   data.shareText="Terima kasih kak {nama} sudah Share live ini!";
+  }
 
   Object.keys(data).forEach(id=>{
-
    if($(id)){
     if($(id).type==="checkbox"){
-     $(id).checked=data[id];
+     $(id).checked=!!data[id];
     }else{
      $(id).value=data[id];
     }
    }
-
   });
 
+  localStorage.setItem("unyilSettings",JSON.stringify(data));
  }catch(e){
   console.error(e);
  }
 }
 
-// MULAI
+// MULAI APLIKASI
 loadSettings();
 
 $("username").addEventListener("input",()=>{
@@ -665,11 +616,19 @@ $("username").addEventListener("input",()=>{
  sinkronUsername();
 });
 
-$("chatEnabled").addEventListener("change",()=>{
- $("chatStatus").textContent=
-  "Pembaca komentar: "+$("chatEnabled").checked;
+[
+ "joinEnabled","joinText",
+ "chatEnabled","chatName",
+ "giftEnabled","giftText",
+ "followEnabled","followText",
+ "shareEnabled","shareText",
+ "language","voiceSelect","speed","volume"
+].forEach(id=>{
+ $(id).addEventListener("change",()=>saveSettings(false));
+});
 
- saveSettings(false);
+$("chatEnabled").addEventListener("change",()=>{
+ $("chatStatus").textContent="Pembaca komentar: "+$("chatEnabled").checked;
 });
 
 $("voiceStatus").textContent=
@@ -678,8 +637,24 @@ $("voiceStatus").textContent=
  :"Mode browser: menggunakan suara perangkat.";
 
 pasangListenerOverlay();
-mulaiAplikasi();
 
+if(typeof io==="function"){
+ socket=io(SERVER,{
+  transports:["polling","websocket"],
+  reconnection:true,
+  reconnectionAttempts:Infinity,
+  reconnectionDelay:2000,
+  reconnectionDelayMax:10000,
+  timeout:20000,
+  autoConnect:false
+ });
+
+ pasangEventSocket();
+ socket.connect();
+}else{
+ $("status").textContent="Library Socket.IO gagal dimuat.";
+ log("Socket.IO tidak tersedia.");
+}
 </script>
 </body>
 </html>
