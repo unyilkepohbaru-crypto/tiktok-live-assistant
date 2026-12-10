@@ -149,17 +149,13 @@ let lastEvents={};
 let speechGeneration=0;
 let activeConnectedAt=0;
 
-// ===============================
 // USERNAME
-// ===============================
 
 function usernameSekarang(){
   return $("username").value.trim().replace(/^@/,"");
 }
 
-// ===============================
 // OVERLAY
-// ===============================
 
 async function aktifkanOverlay(){
   try{
@@ -188,9 +184,7 @@ function kirimStatusOverlay(connected,message){
   }
 }
 
-// ===============================
 // STATUS LIVE
-// ===============================
 
 function perbaruiStatus(connected,message,mode){
   liveConnected=connected;
@@ -213,9 +207,7 @@ function clearLog(){
   $("log").textContent="Aktivitas dibersihkan.";
 }
 
-// ===============================
 // PEMBERSIHAN SESI DAN SUARA
-// ===============================
 
 function bersihkanSesiSuara(){
   queue=[];
@@ -244,11 +236,9 @@ async function stopSpeech(){
   log("Semua antrean suara dihentikan.");
 }
 
-// ===============================
 // SISTEM ANTREAN SUARA
-// ===============================
 
-function speak(message,type="normal"){
+function speak(message,type="normal",language=null){
   if(!message || !String(message).trim())return;
 
   if(type!=="normal" && !liveConnected)return;
@@ -256,6 +246,7 @@ function speak(message,type="normal"){
   const item={
     text:String(message).trim(),
     type,
+    lang:language,
     generation:speechGeneration,
     session:activeConnectedAt
   };
@@ -304,7 +295,7 @@ async function playQueue(){
     if(native){
       await window.UnyilTTS.speak({
         text:item.text,
-        lang:$("language").value,
+        lang:item.lang||$("language").value,
         rate:Number($("speed").value),
         volume:Number($("volume").value),
         pitch:1,
@@ -314,7 +305,7 @@ async function playQueue(){
       await new Promise(resolve=>{
         const u=new SpeechSynthesisUtterance(item.text);
 
-        u.lang=$("language").value;
+        u.lang=item.lang||$("language").value;
         u.rate=Number($("speed").value);
         u.volume=Number($("volume").value);
 
@@ -340,9 +331,7 @@ async function playQueue(){
   }
 }
 
-// ===============================
 // PILIHAN SUARA
-// ===============================
 
 function loadVoices(){
   if(!("speechSynthesis" in window))return;
@@ -367,9 +356,7 @@ if("speechSynthesis" in window){
   loadVoices();
 }
 
-// ===============================
 // TES SUARA
-// ===============================
 
 function testVoice(){
   speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.","normal");
@@ -415,9 +402,7 @@ function testShare(){
   );
 }
 
-// ===============================
 // KONEKSI LIVE
-// ===============================
 
 function connectLive(){
   const handle=usernameSekarang();
@@ -467,9 +452,7 @@ window.UnyilLiveConnect=connectLive;
 window.UnyilLiveDisconnect=disconnectLive;
 window.UnyilSaveSettings=()=>saveSettings(false);
 
-// ===============================
 // STATUS SERVER
-// ===============================
 
 socket.on("connect",()=>{
   log("Server UNYIL ASISTEN terhubung.");
@@ -557,9 +540,7 @@ socket.on("status",d=>{
   perbaruiStatus(liveConnected,pesan,liveConnected?"ok":"bad");
 });
 
-// ===============================
 // EVENT TIKTOK LIVE
-// ===============================
 
 socket.on("live-event",event=>{
   if(!event || !liveConnected)return;
@@ -670,9 +651,7 @@ socket.on("live-event",event=>{
   }
 });
 
-// ===============================
 // SIMPAN PENGATURAN
-// ===============================
 
 async function saveSettings(show=true){
   const ids=[
@@ -743,9 +722,7 @@ function loadSettings(){
 window.UnyilLoadSettings=loadSettings;
 loadSettings();
 
-// ===============================
 // SIMPAN OTOMATIS
-// ===============================
 
 [
   "joinEnabled","joinText",
@@ -769,9 +746,7 @@ $("username").addEventListener("input",()=>{
   }));
 });
 
-// ===============================
 // STATUS AWAL
-// ===============================
 
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
   ?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
@@ -781,6 +756,15 @@ perbaruiStatus(false,"BELUM TERHUBUNG","bad");
 
 window.addEventListener("load",()=>{
   kirimStatusOverlay(false,"BELUM TERHUBUNG");
+
+  // SUARA SAMBUTAN SAAT APLIKASI DIBUKA
+  setTimeout(()=>{
+    speak(
+      "Selamat datang di UNYIL ASISTEN.",
+      "normal",
+      "id-ID"
+    );
+  },1000);
 });
 </script>
 </body>
