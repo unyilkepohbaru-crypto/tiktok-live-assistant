@@ -34,10 +34,6 @@ import android.view.View;
 import android.view.ViewParent;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -82,7 +78,6 @@ public class FloatingService extends Service {
     private View bubble, panel;
     private WindowManager.LayoutParams params;
 
-    // PENGATUR UKURAN PANEL
     private ScrollView panelScroll;
     private SeekBar panelSizeBar;
     private TextView panelSizeLabel;
@@ -119,15 +114,12 @@ public class FloatingService extends Service {
     private String selectedVoice = "";
 
     private JSONObject settings = new JSONObject();
-
     private int windowType;
 
     private final Handler handler =
         new Handler(Looper.getMainLooper());
 
-    // ==========================================
     // SOUND BOARD
-    // ==========================================
 
     private LinearLayout soundListLayout;
     private TextView soundStatus;
@@ -143,14 +135,6 @@ public class FloatingService extends Service {
     private boolean soundReceiverRegistered = false;
 
     private int soundVolume = 100;
-
-    // ==========================================
-    // YOUTUBE
-    // ==========================================
-
-    private WebView youtubeWebView;
-    private EditText youtubeUrlInput;
-    private TextView youtubeStatus;
 
     private int dp(int value) {
         return (int) (value * getResources()
@@ -182,9 +166,7 @@ public class FloatingService extends Service {
             .apply();
     }
 
-    // ==========================================
     // MEMUAT PENGATURAN
-    // ==========================================
 
     private void loadSettings() {
         try {
@@ -194,17 +176,14 @@ public class FloatingService extends Service {
             settings = new JSONObject();
         }
 
-        // MEMUAT UKURAN PANEL YANG TERAKHIR DIPAKAI
         panelSizePercent = prefs.getInt("panelSizePercent", 100);
         panelSizePercent = Math.max(70, Math.min(130, panelSizePercent));
 
         String oldText = settings.optString("joinText", "");
 
-        if (
-            oldText.isEmpty() ||
-            oldText.equals("Halo {nama}, selamat datang di live kami!") ||
-            oldText.equals("Halo {nama}, selamat datang!")
-        ) {
+        if (oldText.isEmpty()
+            || oldText.equals("Halo {nama}, selamat datang di live kami!")
+            || oldText.equals("Halo {nama}, selamat datang!")) {
             try {
                 settings.put("joinText", DEFAULT_JOIN_TEXT);
             } catch (Exception ignored) {}
@@ -235,9 +214,7 @@ public class FloatingService extends Service {
             .apply();
     }
 
-    // ==========================================
     // SIMPAN PENGATURAN
-    // ==========================================
 
     private void saveSettings() {
         try {
@@ -288,7 +265,6 @@ public class FloatingService extends Service {
         super.onCreate();
 
         prefs = getSharedPreferences("unyil_data", MODE_PRIVATE);
-
         loadSettings();
 
         soundFolder = new File(getFilesDir(), "soundboard");
@@ -312,9 +288,7 @@ public class FloatingService extends Service {
         setupSocket();
     }
 
-    // ==========================================
     // NOTIFIKASI
-    // ==========================================
 
     private void createNotification() {
         String channelId = "unyil_overlay";
@@ -353,9 +327,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // STATUS RECEIVER
-    // ==========================================
 
     private void registerStatusReceiver() {
         IntentFilter filter =
@@ -400,9 +372,7 @@ public class FloatingService extends Service {
             }
         };
 
-    // ==========================================
     // TEXT TO SPEECH
-    // ==========================================
 
     private void initializeTTS() {
         tts = new TextToSpeech(
@@ -453,8 +423,7 @@ public class FloatingService extends Service {
             voiceSpinner.setAdapter(adapter);
 
             for (int i = 0; i < availableVoices.size(); i++) {
-                if (availableVoices.get(i).getName()
-                    .equals(selectedVoice)) {
+                if (availableVoices.get(i).getName().equals(selectedVoice)) {
                     voiceSpinner.setSelection(i + 1);
                     break;
                 }
@@ -489,9 +458,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // SOCKET SERVER
-    // ==========================================
 
     private void setupSocket() {
         try {
@@ -593,7 +560,6 @@ public class FloatingService extends Service {
                 );
 
                 if (type.equals("join")) {
-
                     if (settings.optBoolean("joinEnabled", false)) {
                         String text = settings.optString(
                             "joinText",
@@ -606,11 +572,7 @@ public class FloatingService extends Service {
                         );
                     }
 
-                } else if (
-                    type.equals("comment") ||
-                    type.equals("chat")
-                ) {
-
+                } else if (type.equals("comment") || type.equals("chat")) {
                     if (settings.optBoolean("chatEnabled", false)) {
                         String comment = data.optString(
                             "comment",
@@ -631,7 +593,6 @@ public class FloatingService extends Service {
                     }
 
                 } else if (type.equals("gift")) {
-
                     if (settings.optBoolean("giftEnabled", false)) {
                         String gift = data.optString(
                             "giftName",
@@ -653,29 +614,23 @@ public class FloatingService extends Service {
                     }
 
                 } else if (type.equals("follow")) {
-
                     if (settings.optBoolean("followEnabled", false)) {
                         String text = settings.optString(
                             "followText",
                             DEFAULT_FOLLOW_TEXT
                         );
 
-                        text = text.replace("{nama}", name);
-
-                        speakLive(text, eventSession);
+                        speakLive(text.replace("{nama}", name), eventSession);
                     }
 
                 } else if (type.equals("share")) {
-
                     if (settings.optBoolean("shareEnabled", false)) {
                         String text = settings.optString(
                             "shareText",
                             DEFAULT_SHARE_TEXT
                         );
 
-                        text = text.replace("{nama}", name);
-
-                        speakLive(text, eventSession);
+                        speakLive(text.replace("{nama}", name), eventSession);
                     }
                 }
             });
@@ -700,9 +655,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // KONEKSI LIVE
-    // ==========================================
 
     private void connectLive() {
         if (usernameInput != null) {
@@ -771,9 +724,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // SISTEM SUARA TTS
-    // ==========================================
 
     private void speak(String message) {
         putarSuara(message, false, 0);
@@ -816,9 +767,7 @@ public class FloatingService extends Service {
             try {
                 applyVoiceSettings();
 
-                float volume = (float) settings.optDouble(
-                    "volume", 1.0
-                );
+                float volume = (float) settings.optDouble("volume", 1.0);
 
                 Bundle params = new Bundle();
                 params.putFloat(
@@ -849,9 +798,7 @@ public class FloatingService extends Service {
         });
     }
 
-    // ==========================================
     // STATUS GELEMBUNG
-    // ==========================================
 
     private void updateStatus() {
         handler.post(() -> {
@@ -920,9 +867,7 @@ public class FloatingService extends Service {
         return p;
     }
 
-    // ==========================================
     // LOGO
-    // ==========================================
 
     private Bitmap loadUnyilLogo() {
         String[] paths = {
@@ -947,18 +892,13 @@ public class FloatingService extends Service {
         );
 
         if (logoId != 0) {
-            return BitmapFactory.decodeResource(
-                getResources(),
-                logoId
-            );
+            return BitmapFactory.decodeResource(this.getResources(), logoId);
         }
 
         return null;
     }
 
-    // ==========================================
     // GELEMBUNG
-    // ==========================================
 
     private void showBubble() {
         if (bubble != null) return;
@@ -969,15 +909,12 @@ public class FloatingService extends Service {
         layout.setPadding(dp(12), dp(8), dp(12), dp(8));
 
         ImageView logo = new ImageView(this);
-
         Bitmap logoBitmap = loadUnyilLogo();
 
         if (logoBitmap != null) {
             logo.setImageBitmap(logoBitmap);
         } else {
-            logo.setImageResource(
-                android.R.drawable.sym_def_app_icon
-            );
+            logo.setImageResource(android.R.drawable.sym_def_app_icon);
         }
 
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -1054,9 +991,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // KOMPONEN PANEL
-    // ==========================================
 
     private TextView title(String text) {
         TextView view = new TextView(this);
@@ -1098,9 +1033,7 @@ public class FloatingService extends Service {
         return edit;
     }
 
-    // ==========================================
-    // SOUND BOARD - RECEIVER
-    // ==========================================
+    // SOUND BOARD RECEIVER
 
     private void registerSoundReceiver() {
         IntentFilter filter =
@@ -1123,17 +1056,14 @@ public class FloatingService extends Service {
         new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-
                 refreshSoundList();
 
                 if (pendingRecording) {
                     if (checkSelfPermission(
                         android.Manifest.permission.RECORD_AUDIO
                     ) == PackageManager.PERMISSION_GRANTED) {
-
                         pendingRecording = false;
                         startSoundRecording();
-
                     } else {
                         pendingRecording = false;
                         setSoundStatus("Izin mikrofon tidak diberikan.");
@@ -1150,9 +1080,7 @@ public class FloatingService extends Service {
         });
     }
 
-    // ==========================================
-    // SOUND BOARD - MEMBUKA HELPER
-    // ==========================================
+    // SOUND BOARD HELPER
 
     private void openSoundHelper(
         String action,
@@ -1187,17 +1115,13 @@ public class FloatingService extends Service {
         openSoundHelper("pick", null, null);
     }
 
-    // ==========================================
-    // SOUND BOARD - REKAM
-    // ==========================================
+    // SOUND BOARD REKAM
 
     private void requestSoundRecording() {
         if (checkSelfPermission(
             android.Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED) {
-
             startSoundRecording();
-
         } else {
             pendingRecording = true;
             setSoundStatus("Menunggu izin mikrofon...");
@@ -1231,21 +1155,10 @@ public class FloatingService extends Service {
                 soundRecorder = new MediaRecorder();
             }
 
-            soundRecorder.setAudioSource(
-                MediaRecorder.AudioSource.MIC
-            );
-
-            soundRecorder.setOutputFormat(
-                MediaRecorder.OutputFormat.MPEG_4
-            );
-
-            soundRecorder.setAudioEncoder(
-                MediaRecorder.AudioEncoder.AAC
-            );
-
-            soundRecorder.setOutputFile(
-                recordingFile.getAbsolutePath()
-            );
+            soundRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            soundRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            soundRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            soundRecorder.setOutputFile(recordingFile.getAbsolutePath());
 
             soundRecorder.prepare();
             soundRecorder.start();
@@ -1266,7 +1179,6 @@ public class FloatingService extends Service {
             }
 
             recordingFile = null;
-
             setSoundStatus("Gagal memulai rekaman.");
         }
     }
@@ -1327,9 +1239,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
-    // SOUND BOARD - PUTAR SUARA
-    // ==========================================
+    // SOUND BOARD PUTAR SUARA
 
     private void playSound(File file) {
         if (file == null || !file.exists()) {
@@ -1341,11 +1251,9 @@ public class FloatingService extends Service {
 
         try {
             soundPlayer = new MediaPlayer();
-
             soundPlayer.setDataSource(file.getAbsolutePath());
 
             float volume = soundVolume / 100f;
-
             soundPlayer.setVolume(volume, volume);
 
             soundPlayer.setOnCompletionListener(player -> {
@@ -1380,9 +1288,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
-    // SOUND BOARD - DAFTAR FILE
-    // ==========================================
+    // SOUND BOARD DAFTAR FILE
 
     private void refreshSoundList() {
         if (soundListLayout == null) return;
@@ -1415,9 +1321,9 @@ public class FloatingService extends Service {
         );
 
         for (File file : files) {
-            if (!file.isFile()) continue;
-
-            addSoundFileItem(file);
+            if (file.isFile()) {
+                addSoundFileItem(file);
+            }
         }
     }
 
@@ -1449,9 +1355,7 @@ public class FloatingService extends Service {
         Button replace = makeButton("GANTI", 0xFF087FA8);
         Button delete = makeButton("HAPUS", 0xFFB83232);
 
-        Button[] controls = {
-            play, rename, replace, delete
-        };
+        Button[] controls = {play, rename, replace, delete};
 
         for (Button control : controls) {
             control.setTextSize(10);
@@ -1462,21 +1366,15 @@ public class FloatingService extends Service {
                 new LinearLayout.LayoutParams(0, dp(42), 1);
 
             buttonParams.setMargins(dp(2), dp(4), dp(2), 0);
-
             buttons.addView(control, buttonParams);
         }
 
         play.setOnClickListener(v -> playSound(file));
-
         rename.setOnClickListener(v -> renameSound(file));
 
-        replace.setOnClickListener(v -> {
-            openSoundHelper(
-                "pick",
-                file.getName(),
-                fileExtension(file)
-            );
-        });
+        replace.setOnClickListener(v ->
+            openSoundHelper("pick", file.getName(), fileExtension(file))
+        );
 
         delete.setOnClickListener(v -> deleteSound(file));
 
@@ -1484,16 +1382,13 @@ public class FloatingService extends Service {
         soundListLayout.addView(item, itemParams);
     }
 
-    // ==========================================
-    // SOUND BOARD - GANTI NAMA
-    // ==========================================
+    // SOUND BOARD GANTI NAMA
 
     private void renameSound(File file) {
         EditText input = new EditText(this);
 
         String oldName = file.getName();
         String extension = fileExtension(file);
-
         String nameWithoutExtension = oldName;
 
         if (!extension.isEmpty()) {
@@ -1511,7 +1406,6 @@ public class FloatingService extends Service {
             .setView(input)
             .setNegativeButton("BATAL", (dialog, which) -> dialog.dismiss())
             .setPositiveButton("SIMPAN", (dialog, which) -> {
-
                 String newName = input.getText().toString().trim();
 
                 newName = newName.replaceAll(
@@ -1528,10 +1422,7 @@ public class FloatingService extends Service {
                     return;
                 }
 
-                File newFile = new File(
-                    soundFolder,
-                    newName + extension
-                );
+                File newFile = new File(soundFolder, newName + extension);
 
                 if (newFile.exists()) {
                     Toast.makeText(
@@ -1555,32 +1446,23 @@ public class FloatingService extends Service {
     private String fileExtension(File file) {
         String name = file.getName();
         int dot = name.lastIndexOf(".");
-
         if (dot < 0) return "";
-
         return name.substring(dot);
     }
 
-    // ==========================================
-    // SOUND BOARD - HAPUS
-    // ==========================================
+    // SOUND BOARD HAPUS
 
     private void deleteSound(File file) {
         new AlertDialog.Builder(this)
             .setTitle("Hapus suara")
-            .setMessage(
-                "Yakin ingin menghapus " + file.getName() + "?"
-            )
+            .setMessage("Yakin ingin menghapus " + file.getName() + "?")
             .setNegativeButton("BATAL", (dialog, which) ->
                 dialog.dismiss()
             )
             .setPositiveButton("HAPUS", (dialog, which) -> {
-
                 if (file.exists() && file.delete()) {
                     setSoundStatus("File berhasil dihapus.");
-
                     refreshSoundList();
-
                 } else {
                     setSoundStatus("Gagal menghapus file.");
                 }
@@ -1588,9 +1470,7 @@ public class FloatingService extends Service {
             .show();
     }
 
-    // ==========================================
-    // SOUND BOARD - TAMPILAN DI GELEMBUNG
-    // ==========================================
+    // SOUND BOARD TAMPILAN
 
     private void buildSoundBoard(LinearLayout content) {
         content.addView(title("🎵 SOUND BOARD UNYIL"));
@@ -1608,15 +1488,8 @@ public class FloatingService extends Service {
         LinearLayout firstRow = new LinearLayout(this);
         firstRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        Button importButton = makeButton(
-            "＋ MP3",
-            0xFF087FA8
-        );
-
-        Button recordButton = makeButton(
-            "● REKAM",
-            0xFFB83232
-        );
+        Button importButton = makeButton("＋ MP3", 0xFF087FA8);
+        Button recordButton = makeButton("● REKAM", 0xFFB83232);
 
         firstRow.addView(
             importButton,
@@ -1631,23 +1504,13 @@ public class FloatingService extends Service {
         content.addView(firstRow);
 
         importButton.setOnClickListener(v -> importSound());
-
-        recordButton.setOnClickListener(v ->
-            requestSoundRecording()
-        );
+        recordButton.setOnClickListener(v -> requestSoundRecording());
 
         LinearLayout secondRow = new LinearLayout(this);
         secondRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        Button stopButton = makeButton(
-            "■ STOP SUARA",
-            0xFF46556B
-        );
-
-        Button stopRecordButton = makeButton(
-            "SELESAI REKAM",
-            0xFF16834A
-        );
+        Button stopButton = makeButton("■ STOP SUARA", 0xFF46556B);
+        Button stopRecordButton = makeButton("SELESAI REKAM", 0xFF16834A);
 
         secondRow.addView(
             stopButton,
@@ -1666,9 +1529,7 @@ public class FloatingService extends Service {
             setSoundStatus("Pemutaran dihentikan.");
         });
 
-        stopRecordButton.setOnClickListener(v ->
-            stopSoundRecording()
-        );
+        stopRecordButton.setOnClickListener(v -> stopSoundRecording());
 
         TextView volumeLabel = new TextView(this);
         volumeLabel.setText("Volume Sound Board");
@@ -1725,284 +1586,53 @@ public class FloatingService extends Service {
         refreshSoundList();
     }
 
-    // ==========================================
-    // YOUTUBE - PANEL DAN MODE MENGAMBANG
-    // ==========================================
+    // MEDIA PLAYER - MENGGANTIKAN YOUTUBE
 
-    private boolean isYouTubeUrl(String url) {
-        try {
-            Uri uri = Uri.parse(url);
-            String host = uri.getHost();
+    private void buildMediaPlayer(LinearLayout content) {
+        content.addView(title("▶ MEDIA PLAYER"));
 
-            return host != null &&
-                (host.equals("youtube.com") ||
-                 host.endsWith(".youtube.com") ||
-                 host.equals("youtu.be"));
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private String makeYouTubeUrl(String input) {
-        if (input == null || input.trim().isEmpty()) {
-            return "https://m.youtube.com/";
-        }
-
-        String value = input.trim();
-
-        if (value.startsWith("https://") ||
-            value.startsWith("http://")) {
-
-            if (isYouTubeUrl(value)) {
-                return value;
-            }
-
-            return null;
-        }
-
-        return "https://m.youtube.com/results?search_query="
-            + Uri.encode(value);
-    }
-
-    private void openYouTubeFloating() {
-        try {
-            String url = null;
-
-            if (youtubeWebView != null) {
-                String currentUrl = youtubeWebView.getUrl();
-
-                if (currentUrl != null &&
-                    isYouTubeUrl(currentUrl) &&
-                    !currentUrl.equals("about:blank")) {
-                    url = currentUrl;
-                }
-            }
-
-            if (url == null && youtubeUrlInput != null) {
-                url = makeYouTubeUrl(
-                    youtubeUrlInput.getText().toString()
-                );
-            }
-
-            if (url == null) {
-                youtubeStatus.setText(
-                    "Link tidak valid. Gunakan link YouTube."
-                );
-                return;
-            }
-
-            Intent intent = new Intent(
-                FloatingService.this,
-                YouTubeActivity.class
-            );
-
-            intent.putExtra(YouTubeActivity.EXTRA_URL, url);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            startActivity(intent);
-
-            if (youtubeStatus != null) {
-                youtubeStatus.setText(
-                    "YouTube dibuka. Tekan MENGAMBANG di halaman YouTube."
-                );
-            }
-
-        } catch (Exception e) {
-            if (youtubeStatus != null) {
-                youtubeStatus.setText(
-                    "Gagal membuka YouTube mengambang."
-                );
-            }
-
-            Toast.makeText(
-                this,
-                "YouTube gagal dibuka",
-                Toast.LENGTH_SHORT
-            ).show();
-        }
-    }
-
-    private void buildYouTube(LinearLayout content) {
-        content.addView(title("▶ YOUTUBE"));
-
-        youtubeStatus = new TextView(this);
-        youtubeStatus.setText("YouTube siap dibuka.");
-        youtubeStatus.setTextColor(Color.WHITE);
-        youtubeStatus.setTextSize(12);
-        youtubeStatus.setPadding(0, dp(5), 0, dp(8));
-        content.addView(youtubeStatus);
-
-        youtubeUrlInput = makeEdit(
-            "",
-            "Cari video atau tempel link YouTube"
+        TextView description = new TextView(this);
+        description.setText(
+            "Putar video dari galeri atau buka pemutar musik. " +
+            "Video dapat menggunakan mode MENGAMBANG jika perangkat mendukung PiP."
         );
-        youtubeUrlInput.setSingleLine(true);
-        content.addView(youtubeUrlInput);
+        description.setTextColor(Color.WHITE);
+        description.setTextSize(12);
+        description.setPadding(0, dp(5), 0, dp(8));
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(description);
 
-        Button openButton = makeButton("BUKA", 0xFFB83232);
-        Button homeButton = makeButton("BERANDA", 0xFF46556B);
-        Button floatingButton = makeButton("MENGAMBANG", 0xFF16834A);
-        Button closeButton = makeButton("TUTUP", 0xFF087FA8);
-
-        Button[] list = {
-            openButton,
-            homeButton,
-            floatingButton,
-            closeButton
-        };
-
-        for (Button button : list) {
-            button.setTextSize(9);
-            button.setMinWidth(0);
-            button.setPadding(dp(1), 0, dp(1), 0);
-
-            LinearLayout.LayoutParams buttonParams =
-                new LinearLayout.LayoutParams(0, dp(44), 1);
-
-            buttonParams.setMargins(dp(2), 0, dp(2), 0);
-            buttons.addView(button, buttonParams);
-        }
-
-        content.addView(buttons);
-
-        Button backButton = makeButton("◀ KEMBALI", 0xFF46556B);
-
-        LinearLayout.LayoutParams backParams =
-            new LinearLayout.LayoutParams(-1, dp(42));
-
-        backParams.setMargins(0, dp(5), 0, dp(5));
-        content.addView(backButton, backParams);
-
-        youtubeWebView = new WebView(this);
-
-        WebSettings webSettings = youtubeWebView.getSettings();
-        webSettings.setJavaScriptEnabled(true);
-        webSettings.setDomStorageEnabled(true);
-        webSettings.setLoadWithOverviewMode(true);
-        webSettings.setUseWideViewPort(true);
-        webSettings.setMediaPlaybackRequiresUserGesture(true);
-        webSettings.setSupportZoom(true);
-        webSettings.setBuiltInZoomControls(true);
-        webSettings.setDisplayZoomControls(false);
-
-        youtubeWebView.setVerticalScrollBarEnabled(true);
-        youtubeWebView.setHorizontalScrollBarEnabled(false);
-        youtubeWebView.setNestedScrollingEnabled(true);
-        youtubeWebView.setOverScrollMode(
-            View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        Button openMedia = makeButton(
+            "BUKA MEDIA PLAYER",
+            0xFF16834A
         );
 
-        youtubeWebView.setWebViewClient(new WebViewClient());
-        youtubeWebView.setWebChromeClient(new WebChromeClient());
+        LinearLayout.LayoutParams buttonParams =
+            new LinearLayout.LayoutParams(-1, dp(48));
 
-        youtubeWebView.setOnTouchListener((view, event) -> {
-            ViewParent parent = view.getParent();
+        content.addView(openMedia, buttonParams);
 
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                case MotionEvent.ACTION_MOVE:
-                    if (parent != null) {
-                        parent.requestDisallowInterceptTouchEvent(true);
-                    }
-                    break;
-
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (parent != null) {
-                        parent.requestDisallowInterceptTouchEvent(false);
-                    }
-                    break;
-            }
-
-            return false;
-        });
-
-        LinearLayout.LayoutParams webParams =
-            new LinearLayout.LayoutParams(-1, dp(420));
-
-        webParams.setMargins(0, dp(8), 0, dp(8));
-        content.addView(youtubeWebView, webParams);
-
-        youtubeWebView.loadUrl("https://m.youtube.com/");
-
-        openButton.setOnClickListener(v -> {
-            String input = youtubeUrlInput.getText()
-                .toString()
-                .trim();
-
-            if (input.isEmpty()) {
-                youtubeUrlInput.setError(
-                    "Masukkan link atau kata pencarian"
+        openMedia.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(
+                    FloatingService.this,
+                    YouTubeActivity.class
                 );
-                return;
+
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+
+            } catch (Exception e) {
+                Toast.makeText(
+                    this,
+                    "Media Player gagal dibuka. Periksa YouTubeActivity.java.",
+                    Toast.LENGTH_LONG
+                ).show();
             }
-
-            String url = makeYouTubeUrl(input);
-
-            if (url == null) {
-                youtubeStatus.setText(
-                    "Gunakan link YouTube yang valid."
-                );
-                return;
-            }
-
-            youtubeStatus.setText("Membuka YouTube...");
-            youtubeWebView.loadUrl(url);
-            hideYouTubeKeyboard();
-        });
-
-        homeButton.setOnClickListener(v -> {
-            youtubeStatus.setText("Membuka beranda YouTube...");
-            youtubeWebView.loadUrl("https://m.youtube.com/");
-        });
-
-        floatingButton.setOnClickListener(v -> {
-            hideYouTubeKeyboard();
-            openYouTubeFloating();
-        });
-
-        backButton.setOnClickListener(v -> {
-            if (youtubeWebView != null) {
-                if (youtubeWebView.canGoBack()) {
-                    youtubeWebView.goBack();
-                } else {
-                    youtubeWebView.loadUrl("https://m.youtube.com/");
-                }
-            }
-        });
-
-        closeButton.setOnClickListener(v -> {
-            if (youtubeWebView != null) {
-                youtubeWebView.stopLoading();
-                youtubeWebView.loadUrl("about:blank");
-            }
-
-            youtubeStatus.setText("YouTube ditutup.");
         });
     }
 
-    private void hideYouTubeKeyboard() {
-        try {
-            if (youtubeUrlInput != null) {
-                InputMethodManager imm =
-                    (InputMethodManager) getSystemService(
-                        INPUT_METHOD_SERVICE
-                    );
-
-                imm.hideSoftInputFromWindow(
-                    youtubeUrlInput.getWindowToken(),
-                    0
-                );
-            }
-        } catch (Exception ignored) {}
-    }
-
-    // ==========================================
     // PENGATUR UKURAN PANEL
-    // ==========================================
 
     private void updatePanelSizeLabel() {
         if (panelSizeLabel != null) {
@@ -2134,9 +1764,7 @@ public class FloatingService extends Service {
         );
     }
 
-    // ==========================================
     // PANEL PENGATURAN GELEMBUNG
-    // ==========================================
 
     private void showPanel() {
         if (panel != null) return;
@@ -2163,6 +1791,7 @@ public class FloatingService extends Service {
         );
 
         Button minimize = makeButton("—", 0xFF46556B);
+
         header.addView(
             minimize,
             new LinearLayout.LayoutParams(dp(48), dp(44))
@@ -2170,7 +1799,6 @@ public class FloatingService extends Service {
 
         root.addView(header);
 
-        // KONTROL UKURAN PANEL
         buildPanelSizeControl(root);
 
         panelScroll = new ScrollView(this);
@@ -2226,9 +1854,11 @@ public class FloatingService extends Service {
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
 
-        buildYouTube(content);
+        // MENU MEDIA PLAYER PENGGANTI YOUTUBE
+        buildMediaPlayer(content);
 
         // UCAPAN ORANG MASUK
+
         content.addView(title("👋 UCAPAN ORANG MASUK"));
 
         joinEnabled = makeCheck(
@@ -2258,6 +1888,7 @@ public class FloatingService extends Service {
         });
 
         // PEMBACA KOMENTAR
+
         content.addView(title("💬 PEMBACA KOMENTAR"));
 
         chatEnabled = makeCheck(
@@ -2291,6 +1922,7 @@ public class FloatingService extends Service {
         });
 
         // UCAPAN GIFT
+
         content.addView(title("🎁 UCAPAN PENGIRIM GIFT"));
 
         giftEnabled = makeCheck(
@@ -2328,6 +1960,7 @@ public class FloatingService extends Service {
         });
 
         // UCAPAN FOLLOW
+
         content.addView(title("❤️ UCAPAN FOLLOW"));
 
         followEnabled = makeCheck(
@@ -2360,6 +1993,7 @@ public class FloatingService extends Service {
         });
 
         // UCAPAN SHARE
+
         content.addView(title("🔁 UCAPAN SHARE"));
 
         shareEnabled = makeCheck(
@@ -2392,6 +2026,7 @@ public class FloatingService extends Service {
         });
 
         // PENGATURAN SUARA
+
         content.addView(title("🔊 PENGATURAN SUARA"));
 
         TextView languageLabel = new TextView(this);
@@ -2445,6 +2080,7 @@ public class FloatingService extends Service {
         speedBar.setMax(15);
 
         double speed = settings.optDouble("speed", 1.0);
+
         speedBar.setProgress(
             Math.max(0, Math.min(15, (int)Math.round((speed - 0.5) * 10)))
         );
@@ -2486,6 +2122,7 @@ public class FloatingService extends Service {
         buildSoundBoard(content);
 
         // SIMPAN PENGATURAN
+
         Button save = makeButton(
             "SIMPAN SEMUA PENGATURAN",
             0xFF16834A
@@ -2573,9 +2210,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // KEYBOARD DAN PANEL
-    // ==========================================
 
     private void hideKeyboard() {
         try {
@@ -2595,17 +2230,6 @@ public class FloatingService extends Service {
 
     private void removePanel() {
         if (panel != null) {
-            if (youtubeWebView != null) {
-                try {
-                    youtubeWebView.stopLoading();
-                    youtubeWebView.loadUrl("about:blank");
-                    youtubeWebView.removeAllViews();
-                    youtubeWebView.destroy();
-                } catch (Exception ignored) {}
-
-                youtubeWebView = null;
-            }
-
             if (panel.getParent() != null) {
                 try {
                     wm.removeView(panel);
@@ -2638,10 +2262,6 @@ public class FloatingService extends Service {
             soundStatus = null;
             soundVolumeBar = null;
 
-            youtubeUrlInput = null;
-            youtubeStatus = null;
-
-            // BERSIHKAN KONTROL UKURAN PANEL
             panelScroll = null;
             panelSizeBar = null;
             panelSizeLabel = null;
@@ -2658,9 +2278,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ==========================================
     // SERVICE DIHENTIKAN
-    // ==========================================
 
     @Override
     public void onDestroy() {
