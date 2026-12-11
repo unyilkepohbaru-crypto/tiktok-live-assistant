@@ -26,6 +26,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -54,6 +55,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 import io.socket.client.IO;
 import io.socket.client.Socket;
@@ -116,6 +119,16 @@ public class FloatingService extends Service {
 
     private final Handler handler =
         new Handler(Looper.getMainLooper());
+
+    // GELEMBUNG KOMENTAR TRANSPARAN
+
+    private TextView commentOverlay;
+    private WindowManager.LayoutParams commentParams;
+
+    private final Map<String, String> commentQueue =
+        new ConcurrentHashMap<>();
+
+    private volatile String activeCommentUtteranceId = "";
 
     // SOUND BOARD
 
@@ -437,6 +450,37 @@ public class FloatingService extends Service {
                 if (result == TextToSpeech.SUCCESS) {
                     ttsReady = true;
 
+                    tts.setOnUtteranceProgressListener(
+                        new UtteranceProgressListener() {
+                            @Override
+                            public void onStart(String utteranceId) {
+                                if (commentQueue.containsKey(utteranceId)) {
+                                    handler.post(() ->
+                                        showCommentOverlay(utteranceId)
+                                    );
+                                }
+                            }
+
+                            @Override
+                            public void onDone(String utteranceId) {
+                                finishCommentOverlay(utteranceId);
+                            }
+
+                            @Override
+                            public void onError(String utteranceId) {
+                                finishCommentOverlay(utteranceId);
+                            }
+
+                            @Override
+                            public void onStop(
+                                String utteranceId,
+                                boolean interrupted
+                            ) {
+                                finishCommentOverlay(utteranceId);
+                            }
+                        }
+                    );
+
                     handler.post(() -> {
                         loadAvailableVoices();
                         applyVoiceSettings();
@@ -444,6 +488,101 @@ public class FloatingService extends Service {
                 }
             }
         );
+    }
+
+    // TAMPILKAN KOMENTAR DI LAYAR
+
+    private void showCommentOverlay(String utteranceId) {
+        if (wm == null) return;
+
+        String displayText = commentQueue.get(utteranceId);
+
+        if (displayText == null || displayText.trim().isEmpty()) {
+            return;
+        }
+
+        activeCommentUtteranceId = utteranceId;
+
+        if (commentOverlay == null) {
+            commentOverlay = new TextView(this);
+            commentOverlay.setTextColor(Color.WHITE);
+            commentOverlay.setTextSize(17);
+            commentOverlay.setTypeface(null, 1);
+            commentOverlay.setGravity(Gravity.CENTER);
+            commentOverlay.setPadding(
+                dp(14),
+                dp(8),
+                dp(14),
+                dp(8)
+            );
+
+            // Teks memiliki bayangan agar terbaca,
+            // tetapi tidak memakai kotak atau latar hitam.
+            commentOverlay.setShadowLayer(
+                dp(5),
+                1,
+                2,
+                Color.BLACK
+            );
+
+            commentOverlay.setMaxWidth(getScreenWidth() - dp(32));
+            commentOverlay.setBackgroundColor(Color.TRANSPARENT);
+
+            commentParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                windowType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            );
+
+            commentParams.gravity =
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+
+            commentParams.x = 0;
+            commentParams.y = dp(150);
+        }
+
+        commentOverlay.setText(displayText);
+
+        try {
+            if (commentOverlay.getParent() == null) {
+                wm.addView(commentOverlay, commentParams);
+            } else {
+                wm.updateViewLayout(commentOverlay, commentParams);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // HILANGKAN KOMENTAR DARI LAYAR
+
+    private void removeCommentOverlay() {
+        handler.post(() -> {
+            activeCommentUtteranceId = "";
+
+            if (commentOverlay != null) {
+                try {
+                    if (commentOverlay.getParent() != null) {
+                        wm.removeView(commentOverlay);
+                    }
+                } catch (Exception ignored) {}
+
+                commentOverlay = null;
+                commentParams = null;
+            }
+        });
+    }
+
+    private void finishCommentOverlay(String utteranceId) {
+        commentQueue.remove(utteranceId);
+
+        handler.post(() -> {
+            if (utteranceId.equals(activeCommentUtteranceId)) {
+                removeCommentOverlay();
+            }
+        });
     }
 
     private void loadAvailableVoices() {
@@ -639,10 +778,10 @@ public class FloatingService extends Service {
                             boolean sayName =
                                 settings.optBoolean("chatName", false);
 
-                            speakLive(
-                                sayName
-                                    ? name + " berkomentar: " + comment
-                                    : comment,
+                            speakCommentLive(
+                                name,
+                                comment,
+                                sayName,
                                 eventSession
                             );
                         }
@@ -783,7 +922,7 @@ public class FloatingService extends Service {
     // SISTEM SUARA TTS
 
     private void speak(String message) {
-        putarSuara(message, false, 0);
+        putarSuara(message, false, 0, null);
     }
 
     private void speakLive(String message, long eventSession) {
@@ -793,13 +932,50 @@ public class FloatingService extends Service {
             return;
         }
 
-        putarSuara(message, true, eventSession);
+        putarSuara(message, true, eventSession, null);
+    }
+
+    // KHUSUS KOMENTAR LIVE
+
+    private void speakCommentLive(
+        String name,
+        String comment,
+        boolean sayName,
+        long eventSession
+    ) {
+        if (!connected ||
+            activeConnectedAt == 0 ||
+            eventSession != activeConnectedAt) {
+            return;
+        }
+
+        String spokenText = sayName
+            ? name + " berkomentar: " + comment
+            : comment;
+
+        String overlayText = "@" + name + "\n" + comment;
+
+        putarSuara(
+            spokenText,
+            true,
+            eventSession,
+            overlayText
+        );
     }
 
     private void putarSuara(
         String message,
         boolean liveEvent,
         long eventSession
+    ) {
+        putarSuara(message, liveEvent, eventSession, null);
+    }
+
+    private void putarSuara(
+        String message,
+        boolean liveEvent,
+        long eventSession,
+        String overlayText
     ) {
         if (!ttsReady ||
             tts == null ||
@@ -810,13 +986,25 @@ public class FloatingService extends Service {
 
         final int generation = speechGeneration;
 
+        final String utteranceId =
+            "unyil_" + System.currentTimeMillis()
+            + "_" + System.nanoTime();
+
+        if (overlayText != null) {
+            commentQueue.put(utteranceId, overlayText);
+        }
+
         handler.post(() -> {
-            if (generation != speechGeneration) return;
+            if (generation != speechGeneration) {
+                commentQueue.remove(utteranceId);
+                return;
+            }
 
             if (liveEvent &&
                 (!connected ||
                  activeConnectedAt == 0 ||
                  eventSession != activeConnectedAt)) {
+                commentQueue.remove(utteranceId);
                 return;
             }
 
@@ -831,19 +1019,28 @@ public class FloatingService extends Service {
                     volume
                 );
 
-                tts.speak(
+                int result = tts.speak(
                     message,
                     TextToSpeech.QUEUE_ADD,
                     params,
-                    "unyil_" + System.currentTimeMillis()
+                    utteranceId
                 );
 
-            } catch (Exception ignored) {}
+                if (result == TextToSpeech.ERROR) {
+                    commentQueue.remove(utteranceId);
+                }
+
+            } catch (Exception ignored) {
+                commentQueue.remove(utteranceId);
+            }
         });
     }
 
     private void stopSpeech() {
         speechGeneration++;
+
+        commentQueue.clear();
+        removeCommentOverlay();
 
         handler.post(() -> {
             if (tts != null) {
@@ -2348,6 +2545,9 @@ public class FloatingService extends Service {
         connected = false;
         activeConnectedAt = 0;
         stopSpeech();
+
+        commentQueue.clear();
+        removeCommentOverlay();
 
         stopSoundPlayback();
 
