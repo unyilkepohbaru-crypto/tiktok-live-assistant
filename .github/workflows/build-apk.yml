@@ -41,22 +41,18 @@ jobs:
 
       - name: Periksa file aplikasi
         run: |
-          echo "Memeriksa file UNYIL ASISTEN"
           test -f www/index.html
-          test -f www/mobile-tts.js
-          test -f www/mobile-overlay.js
           test -f MainActivity.java
           test -f OverlayPlugin.java
           test -f FloatingService.java
           test -f SoundBoardActivity.java
           test -f YouTubeActivity.java
-          echo "Semua file utama tersedia"
+          echo "File UNYIL ASISTEN tersedia"
 
-      - name: Proses plugin suara dan overlay
+      - name: Proses file JavaScript
         run: |
           npx --yes esbuild@0.25.5 ./www/mobile-tts.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-tts.bundle.js
           cp /tmp/mobile-tts.bundle.js ./www/mobile-tts.js
-
           npx --yes esbuild@0.25.5 ./www/mobile-overlay.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-overlay.bundle.js
           cp /tmp/mobile-overlay.bundle.js ./www/mobile-overlay.js
 
@@ -66,18 +62,16 @@ jobs:
       - name: Sinkronisasi aplikasi
         run: npx cap sync android
 
-      - name: Pasang Media3 versi kompatibel
+      - name: Pasang dependensi Android
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           p = Path("android/app/build.gradle")
-          if not p.exists():
-              raise SystemExit("File android/app/build.gradle tidak ditemukan")
-
           content = p.read_text()
 
           dependencies = [
+              'implementation "io.socket:socket.io-client:2.1.0"',
               'implementation "androidx.media3:media3-exoplayer:1.7.1"',
               'implementation "androidx.media3:media3-ui:1.7.1"',
               'implementation "androidx.media3:media3-exoplayer-hls:1.7.1"',
@@ -94,7 +88,7 @@ jobs:
                   )
 
           p.write_text(content)
-          print("Media3 1.7.1 berhasil dipasang")
+          print("Socket.IO dan Media3 berhasil dipasang")
           PY
 
       - name: Pasang file Java UNYIL
@@ -113,7 +107,7 @@ jobs:
             cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
           fi
 
-      - name: Atur izin Android dan aktivitas
+      - name: Atur AndroidManifest
         run: |
           python3 - <<'PY'
           import re
@@ -170,7 +164,7 @@ jobs:
               m = m.replace("</application>", activities + "\n</application>", 1)
 
           p.write_text(m)
-          print("Manifest UNYIL berhasil diperbarui")
+          print("Manifest selesai")
           PY
 
       - name: Build APK
