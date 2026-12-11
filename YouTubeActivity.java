@@ -5,12 +5,11 @@ import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
-import android.view.View;
 import android.view.Gravity;
+import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -25,6 +24,7 @@ public class YouTubeActivity extends Activity {
 
     private WebView webView;
     private LinearLayout toolbar;
+    private boolean sedangPiP = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,12 +83,13 @@ public class YouTubeActivity extends Activity {
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
 
+        webView.setBackgroundColor(Color.BLACK);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
 
         root.addView(
             webView,
-            new LinearLayout.LayoutParams( -1, 0, 1)
+            new LinearLayout.LayoutParams(-1, 0, 1)
         );
 
         setContentView(root);
@@ -101,26 +102,38 @@ public class YouTubeActivity extends Activity {
     }
 
     private void masukPiP() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                PictureInPictureParams params =
-                    new PictureInPictureParams.Builder()
-                        .setAspectRatio(new Rational(16, 9))
-                        .build();
 
-                enterPictureInPictureMode(params);
-
-            } catch (Exception e) {
-                Toast.makeText(
-                    this,
-                    "Mode mengambang tidak tersedia.",
-                    Toast.LENGTH_SHORT
-                ).show();
-            }
-        } else {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             Toast.makeText(
                 this,
                 "PiP membutuhkan Android 8 atau lebih baru.",
+                Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        try {
+            PictureInPictureParams params =
+                new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(16, 9))
+                    .build();
+
+            setPictureInPictureParams(params);
+
+            boolean berhasil = enterPictureInPictureMode(params);
+
+            if (!berhasil) {
+                Toast.makeText(
+                    this,
+                    "Gagal masuk mode mengambang.",
+                    Toast.LENGTH_SHORT
+                ).show();
+            }
+
+        } catch (Exception e) {
+            Toast.makeText(
+                this,
+                "Mode mengambang tidak tersedia: " + e.getMessage(),
                 Toast.LENGTH_LONG
             ).show();
         }
@@ -136,16 +149,18 @@ public class YouTubeActivity extends Activity {
             newConfig
         );
 
+        sedangPiP = isInPictureInPictureMode;
+
         if (toolbar != null) {
             toolbar.setVisibility(
-                isInPictureInPictureMode ? View.GONE : View.VISIBLE
+                sedangPiP ? View.GONE : View.VISIBLE
             );
         }
     }
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
+        if (!sedangPiP && webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
