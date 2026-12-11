@@ -31,6 +31,7 @@ import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
@@ -1773,16 +1774,46 @@ public class FloatingService extends Service {
         webSettings.setLoadWithOverviewMode(true);
         webSettings.setUseWideViewPort(true);
         webSettings.setMediaPlaybackRequiresUserGesture(true);
+        webSettings.setSupportZoom(true);
+        webSettings.setBuiltInZoomControls(true);
+        webSettings.setDisplayZoomControls(false);
 
         youtubeWebView.setVerticalScrollBarEnabled(true);
         youtubeWebView.setHorizontalScrollBarEnabled(false);
         youtubeWebView.setNestedScrollingEnabled(true);
+        youtubeWebView.setOverScrollMode(
+            View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        );
 
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setWebChromeClient(new WebChromeClient());
 
+        // PERBAIKAN: AGAR WEBVIEW BISA DIGULIR
+        youtubeWebView.setOnTouchListener((view, event) -> {
+            ViewParent parent = view.getParent();
+
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                case MotionEvent.ACTION_MOVE:
+                    if (parent != null) {
+                        parent.requestDisallowInterceptTouchEvent(true);
+                    }
+                    break;
+
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (parent != null) {
+                        parent.requestDisallowInterceptTouchEvent(false);
+                    }
+                    break;
+            }
+
+            return false;
+        });
+
+        // TINGGI YOUTUBE DITAMBAH
         LinearLayout.LayoutParams webParams =
-            new LinearLayout.LayoutParams(-1, dp(280));
+            new LinearLayout.LayoutParams(-1, dp(420));
 
         webParams.setMargins(0, dp(8), 0, dp(8));
         content.addView(youtubeWebView, webParams);
