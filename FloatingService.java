@@ -1,4 +1,3 @@
-
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -20,7 +19,6 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,7 +29,6 @@ import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewParent;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
@@ -139,6 +136,62 @@ public class FloatingService extends Service {
     private int dp(int value) {
         return (int) (value * getResources()
             .getDisplayMetrics().density);
+    }
+
+    private int getScreenWidth() {
+        return getResources().getDisplayMetrics().widthPixels;
+    }
+
+    private int getScreenHeight() {
+        return getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private int getPanelWidth() {
+        int wanted = dp(320 * panelSizePercent / 100);
+        int maximum = getScreenWidth() - dp(16);
+        return Math.max(dp(220), Math.min(wanted, maximum));
+    }
+
+    private int getPanelScrollHeight() {
+        int wanted = dp(490 * panelSizePercent / 100);
+        int maximum = getScreenHeight() - dp(190);
+        return Math.max(dp(150), Math.min(wanted, maximum));
+    }
+
+    private void updatePanelGeometry() {
+        if (panel == null || params == null) return;
+
+        int scrollHeight = getPanelScrollHeight();
+
+        if (panelScroll != null &&
+            panelScroll.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+
+            LinearLayout.LayoutParams lp =
+                (LinearLayout.LayoutParams) panelScroll.getLayoutParams();
+
+            lp.height = scrollHeight;
+            panelScroll.setLayoutParams(lp);
+        }
+
+        params.width = getPanelWidth();
+        params.height = -2;
+
+        int estimatedPanelHeight = scrollHeight + dp(165);
+        int bottomMargin = dp(20);
+
+        params.x = Math.max(
+            0,
+            Math.min(params.x, getScreenWidth() - params.width)
+        );
+
+        params.y = Math.max(
+            dp(8),
+            getScreenHeight() - estimatedPanelHeight - bottomMargin
+        );
+
+        try {
+            wm.updateViewLayout(panel, params);
+        } catch (Exception ignored) {}
     }
 
     private GradientDrawable background(int color, int radius) {
@@ -1586,7 +1639,7 @@ public class FloatingService extends Service {
         refreshSoundList();
     }
 
-    // MEDIA PLAYER - MENGGANTIKAN YOUTUBE
+    // MEDIA PLAYER
 
     private void buildMediaPlayer(LinearLayout content) {
         content.addView(title("▶ MEDIA PLAYER"));
@@ -1658,25 +1711,7 @@ public class FloatingService extends Service {
         }
 
         updatePanelSizeLabel();
-
-        if (panel != null && params != null) {
-            params.width = dp(320 * panelSizePercent / 100);
-
-            if (panelScroll != null) {
-                LinearLayout.LayoutParams scrollParams =
-                    (LinearLayout.LayoutParams)
-                        panelScroll.getLayoutParams();
-
-                scrollParams.height =
-                    dp(490 * panelSizePercent / 100);
-
-                panelScroll.setLayoutParams(scrollParams);
-            }
-
-            try {
-                wm.updateViewLayout(panel, params);
-            } catch (Exception ignored) {}
-        }
+        updatePanelGeometry();
     }
 
     private void buildPanelSizeControl(LinearLayout root) {
@@ -1802,6 +1837,9 @@ public class FloatingService extends Service {
         buildPanelSizeControl(root);
 
         panelScroll = new ScrollView(this);
+        panelScroll.setFillViewport(false);
+        panelScroll.setVerticalScrollBarEnabled(true);
+
         ScrollView scroll = panelScroll;
 
         LinearLayout content = new LinearLayout(this);
@@ -1854,10 +1892,7 @@ public class FloatingService extends Service {
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
 
-        // MENU MEDIA PLAYER PENGGANTI YOUTUBE
         buildMediaPlayer(content);
-
-        // UCAPAN ORANG MASUK
 
         content.addView(title("👋 UCAPAN ORANG MASUK"));
 
@@ -1886,8 +1921,6 @@ public class FloatingService extends Service {
             speak(joinTextInput.getText().toString()
                 .replace("{nama}", "Budi"));
         });
-
-        // PEMBACA KOMENTAR
 
         content.addView(title("💬 PEMBACA KOMENTAR"));
 
@@ -1920,8 +1953,6 @@ public class FloatingService extends Service {
                     : "Halo semuanya, apa kabar?"
             );
         });
-
-        // UCAPAN GIFT
 
         content.addView(title("🎁 UCAPAN PENGIRIM GIFT"));
 
@@ -1959,8 +1990,6 @@ public class FloatingService extends Service {
             speak(text);
         });
 
-        // UCAPAN FOLLOW
-
         content.addView(title("❤️ UCAPAN FOLLOW"));
 
         followEnabled = makeCheck(
@@ -1992,8 +2021,6 @@ public class FloatingService extends Service {
             speak(text);
         });
 
-        // UCAPAN SHARE
-
         content.addView(title("🔁 UCAPAN SHARE"));
 
         shareEnabled = makeCheck(
@@ -2024,8 +2051,6 @@ public class FloatingService extends Service {
 
             speak(text);
         });
-
-        // PENGATURAN SUARA
 
         content.addView(title("🔊 PENGATURAN SUARA"));
 
@@ -2121,8 +2146,6 @@ public class FloatingService extends Service {
 
         buildSoundBoard(content);
 
-        // SIMPAN PENGATURAN
-
         Button save = makeButton(
             "SIMPAN SEMUA PENGATURAN",
             0xFF16834A
@@ -2143,26 +2166,29 @@ public class FloatingService extends Service {
         content.addView(openApp);
         openApp.setOnClickListener(v -> openMainApp());
 
+        int scrollHeight = getPanelScrollHeight();
+
         root.addView(
             scroll,
-            new LinearLayout.LayoutParams(
-                -1,
-                dp(490 * panelSizePercent / 100)
-            )
+            new LinearLayout.LayoutParams(-1, scrollHeight)
         );
 
         panel = root;
 
-        params = createParams(
-            dp(320 * panelSizePercent / 100),
-            -2
-        );
+        params = createParams(getPanelWidth(), -2);
 
         params.flags =
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
 
         params.softInputMode =
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+
+        int estimatedPanelHeight = scrollHeight + dp(165);
+        params.x = dp(8);
+        params.y = Math.max(
+            dp(8),
+            getScreenHeight() - estimatedPanelHeight - dp(20)
+        );
 
         minimize.setOnClickListener(v -> {
             if (usernameInput != null) {
@@ -2195,7 +2221,20 @@ public class FloatingService extends Service {
                         params.y = startY +
                             (int)(event.getRawY() - touchY);
 
-                        wm.updateViewLayout(panel, params);
+                        params.x = Math.max(
+                            0,
+                            Math.min(params.x, getScreenWidth() - params.width)
+                        );
+
+                        params.y = Math.max(
+                            dp(8),
+                            Math.min(params.y, getScreenHeight() - dp(100))
+                        );
+
+                        try {
+                            wm.updateViewLayout(panel, params);
+                        } catch (Exception ignored) {}
+
                         return true;
                 }
 
