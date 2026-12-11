@@ -82,6 +82,12 @@ public class FloatingService extends Service {
     private View bubble, panel;
     private WindowManager.LayoutParams params;
 
+    // PENGATUR UKURAN PANEL
+    private ScrollView panelScroll;
+    private SeekBar panelSizeBar;
+    private TextView panelSizeLabel;
+    private int panelSizePercent = 100;
+
     private TextView bubbleText, statusText;
     private EditText usernameInput;
     private EditText joinTextInput, giftTextInput;
@@ -187,6 +193,10 @@ public class FloatingService extends Service {
         } catch (Exception e) {
             settings = new JSONObject();
         }
+
+        // MEMUAT UKURAN PANEL YANG TERAKHIR DIPAKAI
+        panelSizePercent = prefs.getInt("panelSizePercent", 100);
+        panelSizePercent = Math.max(70, Math.min(130, panelSizePercent));
 
         String oldText = settings.optString("joinText", "");
 
@@ -1991,6 +2001,140 @@ public class FloatingService extends Service {
     }
 
     // ==========================================
+    // PENGATUR UKURAN PANEL
+    // ==========================================
+
+    private void updatePanelSizeLabel() {
+        if (panelSizeLabel != null) {
+            panelSizeLabel.setText(
+                "Ukuran panel: " + panelSizePercent + "%"
+            );
+        }
+    }
+
+    private void setPanelSize(int size) {
+        panelSizePercent = Math.max(70, Math.min(130, size));
+
+        prefs.edit()
+            .putInt("panelSizePercent", panelSizePercent)
+            .apply();
+
+        if (panelSizeBar != null) {
+            int progress = panelSizePercent - 70;
+
+            if (panelSizeBar.getProgress() != progress) {
+                panelSizeBar.setProgress(progress);
+            }
+        }
+
+        updatePanelSizeLabel();
+
+        if (panel != null && params != null) {
+            params.width = dp(320 * panelSizePercent / 100);
+
+            if (panelScroll != null) {
+                LinearLayout.LayoutParams scrollParams =
+                    (LinearLayout.LayoutParams)
+                        panelScroll.getLayoutParams();
+
+                scrollParams.height =
+                    dp(490 * panelSizePercent / 100);
+
+                panelScroll.setLayoutParams(scrollParams);
+            }
+
+            try {
+                wm.updateViewLayout(panel, params);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void buildPanelSizeControl(LinearLayout root) {
+        LinearLayout sizeRow = new LinearLayout(this);
+        sizeRow.setOrientation(LinearLayout.HORIZONTAL);
+        sizeRow.setGravity(Gravity.CENTER_VERTICAL);
+        sizeRow.setPadding(0, dp(3), 0, dp(3));
+
+        TextView sizeTitle = new TextView(this);
+        sizeTitle.setText("UKURAN PANEL");
+        sizeTitle.setTextColor(Color.WHITE);
+        sizeTitle.setTextSize(11);
+        sizeTitle.setTypeface(null, 1);
+
+        sizeRow.addView(
+            sizeTitle,
+            new LinearLayout.LayoutParams(0, dp(42), 1)
+        );
+
+        Button smaller = makeButton("−", 0xFF46556B);
+        smaller.setTextSize(18);
+
+        sizeRow.addView(
+            smaller,
+            new LinearLayout.LayoutParams(dp(42), dp(40))
+        );
+
+        panelSizeBar = new SeekBar(this);
+        panelSizeBar.setMax(60);
+        panelSizeBar.setProgress(panelSizePercent - 70);
+
+        LinearLayout.LayoutParams barParams =
+            new LinearLayout.LayoutParams(0, dp(42), 2);
+
+        barParams.setMargins(dp(5), 0, dp(5), 0);
+        sizeRow.addView(panelSizeBar, barParams);
+
+        Button bigger = makeButton("+", 0xFF087FA8);
+        bigger.setTextSize(18);
+
+        sizeRow.addView(
+            bigger,
+            new LinearLayout.LayoutParams(dp(42), dp(40))
+        );
+
+        root.addView(sizeRow);
+
+        panelSizeLabel = new TextView(this);
+        panelSizeLabel.setTextColor(0xFF55DFFF);
+        panelSizeLabel.setTextSize(11);
+        panelSizeLabel.setGravity(Gravity.CENTER);
+        panelSizeLabel.setPadding(0, 0, 0, dp(4));
+
+        root.addView(panelSizeLabel);
+
+        updatePanelSizeLabel();
+
+        smaller.setOnClickListener(v ->
+            setPanelSize(panelSizePercent - 5)
+        );
+
+        bigger.setOnClickListener(v ->
+            setPanelSize(panelSizePercent + 5)
+        );
+
+        panelSizeBar.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(
+                    SeekBar bar,
+                    int progress,
+                    boolean fromUser
+                ) {
+                    if (fromUser) {
+                        setPanelSize(progress + 70);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {}
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {}
+            }
+        );
+    }
+
+    // ==========================================
     // PANEL PENGATURAN GELEMBUNG
     // ==========================================
 
@@ -2026,7 +2170,12 @@ public class FloatingService extends Service {
 
         root.addView(header);
 
-        ScrollView scroll = new ScrollView(this);
+        // KONTROL UKURAN PANEL
+        buildPanelSizeControl(root);
+
+        panelScroll = new ScrollView(this);
+        ScrollView scroll = panelScroll;
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
 
@@ -2361,13 +2510,17 @@ public class FloatingService extends Service {
             scroll,
             new LinearLayout.LayoutParams(
                 -1,
-                dp(490)
+                dp(490 * panelSizePercent / 100)
             )
         );
 
         panel = root;
 
-        params = createParams(dp(320), -2);
+        params = createParams(
+            dp(320 * panelSizePercent / 100),
+            -2
+        );
+
         params.flags =
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
 
@@ -2487,6 +2640,11 @@ public class FloatingService extends Service {
 
             youtubeUrlInput = null;
             youtubeStatus = null;
+
+            // BERSIHKAN KONTROL UKURAN PANEL
+            panelScroll = null;
+            panelSizeBar = null;
+            panelSizeLabel = null;
         }
     }
 
