@@ -1,3 +1,4 @@
+
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -1756,6 +1757,14 @@ public class FloatingService extends Service {
 
         content.addView(buttons);
 
+        Button backButton = makeButton("◀ KEMBALI", 0xFF46556B);
+
+        LinearLayout.LayoutParams backParams =
+            new LinearLayout.LayoutParams(-1, dp(42));
+
+        backParams.setMargins(0, dp(5), 0, dp(5));
+        content.addView(backButton, backParams);
+
         youtubeWebView = new WebView(this);
 
         WebSettings webSettings = youtubeWebView.getSettings();
@@ -1764,6 +1773,10 @@ public class FloatingService extends Service {
         webSettings.setLoadWithOverviewMode(true);
         webSettings.setUseWideViewPort(true);
         webSettings.setMediaPlaybackRequiresUserGesture(true);
+
+        youtubeWebView.setVerticalScrollBarEnabled(true);
+        youtubeWebView.setHorizontalScrollBarEnabled(false);
+        youtubeWebView.setNestedScrollingEnabled(true);
 
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setWebChromeClient(new WebChromeClient());
@@ -1822,6 +1835,16 @@ public class FloatingService extends Service {
         homeButton.setOnClickListener(v -> {
             youtubeStatus.setText("Membuka beranda YouTube...");
             youtubeWebView.loadUrl("https://m.youtube.com/");
+        });
+
+        backButton.setOnClickListener(v -> {
+            if (youtubeWebView != null) {
+                if (youtubeWebView.canGoBack()) {
+                    youtubeWebView.goBack();
+                } else {
+                    youtubeWebView.loadUrl("https://m.youtube.com/");
+                }
+            }
         });
 
         closeButton.setOnClickListener(v -> {
@@ -1936,6 +1959,9 @@ public class FloatingService extends Service {
 
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
+
+        // YOUTUBE TEPAT DI BAWAH TOMBOL KONEKSI LIVE
+        buildYouTube(content);
 
         // UCAPAN ORANG MASUK
         content.addView(title("👋 UCAPAN ORANG MASUK"));
@@ -2192,11 +2218,8 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
-        // SOUND BOARD DI PANEL YANG SAMA
+        // SOUND BOARD TETAP DI BAWAH PENGATURAN SUARA
         buildSoundBoard(content);
-
-        // YOUTUBE DI PANEL YANG SAMA
-        buildYouTube(content);
 
         // SIMPAN PENGATURAN
         Button save = makeButton(
