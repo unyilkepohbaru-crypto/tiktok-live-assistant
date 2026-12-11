@@ -1716,8 +1716,101 @@ public class FloatingService extends Service {
     }
 
     // ==========================================
-    // YOUTUBE - TAMPILAN DALAM PANEL
+    // YOUTUBE - PANEL DAN MODE MENGAMBANG
     // ==========================================
+
+    private boolean isYouTubeUrl(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            String host = uri.getHost();
+
+            return host != null &&
+                (host.equals("youtube.com") ||
+                 host.endsWith(".youtube.com") ||
+                 host.equals("youtu.be"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String makeYouTubeUrl(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            return "https://m.youtube.com/";
+        }
+
+        String value = input.trim();
+
+        if (value.startsWith("https://") ||
+            value.startsWith("http://")) {
+
+            if (isYouTubeUrl(value)) {
+                return value;
+            }
+
+            return null;
+        }
+
+        return "https://m.youtube.com/results?search_query="
+            + Uri.encode(value);
+    }
+
+    private void openYouTubeFloating() {
+        try {
+            String url = null;
+
+            if (youtubeWebView != null) {
+                String currentUrl = youtubeWebView.getUrl();
+
+                if (currentUrl != null &&
+                    isYouTubeUrl(currentUrl) &&
+                    !currentUrl.equals("about:blank")) {
+                    url = currentUrl;
+                }
+            }
+
+            if (url == null && youtubeUrlInput != null) {
+                url = makeYouTubeUrl(
+                    youtubeUrlInput.getText().toString()
+                );
+            }
+
+            if (url == null) {
+                youtubeStatus.setText(
+                    "Link tidak valid. Gunakan link YouTube."
+                );
+                return;
+            }
+
+            Intent intent = new Intent(
+                FloatingService.this,
+                YouTubeActivity.class
+            );
+
+            intent.putExtra(YouTubeActivity.EXTRA_URL, url);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            startActivity(intent);
+
+            if (youtubeStatus != null) {
+                youtubeStatus.setText(
+                    "YouTube dibuka. Tekan MENGAMBANG di halaman YouTube."
+                );
+            }
+
+        } catch (Exception e) {
+            if (youtubeStatus != null) {
+                youtubeStatus.setText(
+                    "Gagal membuka YouTube mengambang."
+                );
+            }
+
+            Toast.makeText(
+                this,
+                "YouTube gagal dibuka",
+                Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
 
     private void buildYouTube(LinearLayout content) {
         content.addView(title("▶ YOUTUBE"));
@@ -1741,13 +1834,20 @@ public class FloatingService extends Service {
 
         Button openButton = makeButton("BUKA", 0xFFB83232);
         Button homeButton = makeButton("BERANDA", 0xFF46556B);
+        Button floatingButton = makeButton("MENGAMBANG", 0xFF16834A);
         Button closeButton = makeButton("TUTUP", 0xFF087FA8);
 
-        Button[] list = {openButton, homeButton, closeButton};
+        Button[] list = {
+            openButton,
+            homeButton,
+            floatingButton,
+            closeButton
+        };
 
         for (Button button : list) {
-            button.setTextSize(10);
-            button.setPadding(dp(2), 0, dp(2), 0);
+            button.setTextSize(9);
+            button.setMinWidth(0);
+            button.setPadding(dp(1), 0, dp(1), 0);
 
             LinearLayout.LayoutParams buttonParams =
                 new LinearLayout.LayoutParams(0, dp(44), 1);
@@ -1788,7 +1888,6 @@ public class FloatingService extends Service {
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setWebChromeClient(new WebChromeClient());
 
-        // PERBAIKAN: AGAR WEBVIEW BISA DIGULIR
         youtubeWebView.setOnTouchListener((view, event) -> {
             ViewParent parent = view.getParent();
 
@@ -1811,7 +1910,6 @@ public class FloatingService extends Service {
             return false;
         });
 
-        // TINGGI YOUTUBE DITAMBAH
         LinearLayout.LayoutParams webParams =
             new LinearLayout.LayoutParams(-1, dp(420));
 
@@ -1832,30 +1930,13 @@ public class FloatingService extends Service {
                 return;
             }
 
-            String url;
+            String url = makeYouTubeUrl(input);
 
-            if (input.startsWith("https://") ||
-                input.startsWith("http://")) {
-
-                Uri uri = Uri.parse(input);
-                String host = uri.getHost();
-
-                if (host == null ||
-                    !(host.equals("youtube.com") ||
-                      host.endsWith(".youtube.com") ||
-                      host.equals("youtu.be"))) {
-
-                    youtubeStatus.setText(
-                        "Gunakan link YouTube yang valid."
-                    );
-                    return;
-                }
-
-                url = input;
-
-            } else {
-                url = "https://m.youtube.com/results?search_query="
-                    + Uri.encode(input);
+            if (url == null) {
+                youtubeStatus.setText(
+                    "Gunakan link YouTube yang valid."
+                );
+                return;
             }
 
             youtubeStatus.setText("Membuka YouTube...");
@@ -1866,6 +1947,11 @@ public class FloatingService extends Service {
         homeButton.setOnClickListener(v -> {
             youtubeStatus.setText("Membuka beranda YouTube...");
             youtubeWebView.loadUrl("https://m.youtube.com/");
+        });
+
+        floatingButton.setOnClickListener(v -> {
+            hideYouTubeKeyboard();
+            openYouTubeFloating();
         });
 
         backButton.setOnClickListener(v -> {
@@ -1991,7 +2077,6 @@ public class FloatingService extends Service {
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
 
-        // YOUTUBE TEPAT DI BAWAH TOMBOL KONEKSI LIVE
         buildYouTube(content);
 
         // UCAPAN ORANG MASUK
@@ -2249,7 +2334,6 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
-        // SOUND BOARD TETAP DI BAWAH PENGATURAN SUARA
         buildSoundBoard(content);
 
         // SIMPAN PENGATURAN
@@ -2358,7 +2442,6 @@ public class FloatingService extends Service {
 
     private void removePanel() {
         if (panel != null) {
-            // Tutup WebView YouTube sebelum panel dilepas
             if (youtubeWebView != null) {
                 try {
                     youtubeWebView.stopLoading();
