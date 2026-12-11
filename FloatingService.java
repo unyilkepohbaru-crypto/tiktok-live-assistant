@@ -1,3 +1,4 @@
+
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -158,26 +159,28 @@ public class FloatingService extends Service {
         return Math.max(dp(150), Math.min(wanted, maximum));
     }
 
+    // PERBAIKAN UKURAN PANEL
+
     private void updatePanelGeometry() {
         if (panel == null || params == null) return;
 
         int scrollHeight = getPanelScrollHeight();
+        int headerHeight = dp(165);
 
-        if (panelScroll != null &&
-            panelScroll.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-
+        if (panelScroll != null) {
             LinearLayout.LayoutParams lp =
                 (LinearLayout.LayoutParams) panelScroll.getLayoutParams();
 
+            lp.width = -1;
             lp.height = scrollHeight;
             panelScroll.setLayoutParams(lp);
+
+            panelScroll.setFillViewport(true);
+            panelScroll.setVerticalScrollBarEnabled(true);
         }
 
         params.width = getPanelWidth();
-        params.height = -2;
-
-        int estimatedPanelHeight = scrollHeight + dp(165);
-        int bottomMargin = dp(20);
+        params.height = scrollHeight + headerHeight;
 
         params.x = Math.max(
             0,
@@ -186,7 +189,7 @@ public class FloatingService extends Service {
 
         params.y = Math.max(
             dp(8),
-            getScreenHeight() - estimatedPanelHeight - bottomMargin
+            getScreenHeight() - params.height - dp(20)
         );
 
         try {
@@ -1038,7 +1041,10 @@ public class FloatingService extends Service {
 
     private void removeBubble() {
         if (bubble != null) {
-            wm.removeView(bubble);
+            try {
+                wm.removeView(bubble);
+            } catch (Exception ignored) {}
+
             bubble = null;
             bubbleText = null;
         }
@@ -1837,7 +1843,7 @@ public class FloatingService extends Service {
         buildPanelSizeControl(root);
 
         panelScroll = new ScrollView(this);
-        panelScroll.setFillViewport(false);
+        panelScroll.setFillViewport(true);
         panelScroll.setVerticalScrollBarEnabled(true);
 
         ScrollView scroll = panelScroll;
@@ -2166,7 +2172,12 @@ public class FloatingService extends Service {
         content.addView(openApp);
         openApp.setOnClickListener(v -> openMainApp());
 
+        // PERBAIKAN: TINGGI SCROLLVIEW DAN PANEL DITENTUKAN JELAS
+
         int scrollHeight = getPanelScrollHeight();
+
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
 
         root.addView(
             scroll,
@@ -2175,7 +2186,10 @@ public class FloatingService extends Service {
 
         panel = root;
 
-        params = createParams(getPanelWidth(), -2);
+        params = createParams(
+            getPanelWidth(),
+            scrollHeight + dp(165)
+        );
 
         params.flags =
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
@@ -2183,12 +2197,14 @@ public class FloatingService extends Service {
         params.softInputMode =
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
-        int estimatedPanelHeight = scrollHeight + dp(165);
         params.x = dp(8);
+
         params.y = Math.max(
             dp(8),
-            getScreenHeight() - estimatedPanelHeight - dp(20)
+            getScreenHeight() - params.height - dp(20)
         );
+
+        // TOMBOL PERKECIL PANEL
 
         minimize.setOnClickListener(v -> {
             if (usernameInput != null) {
@@ -2199,6 +2215,8 @@ public class FloatingService extends Service {
             removePanel();
             showBubble();
         });
+
+        // GESER PANEL MELALUI BAGIAN JUDUL
 
         header.setOnTouchListener(new View.OnTouchListener() {
             int startX, startY;
@@ -2223,12 +2241,18 @@ public class FloatingService extends Service {
 
                         params.x = Math.max(
                             0,
-                            Math.min(params.x, getScreenWidth() - params.width)
+                            Math.min(
+                                params.x,
+                                getScreenWidth() - params.width
+                            )
                         );
 
                         params.y = Math.max(
                             dp(8),
-                            Math.min(params.y, getScreenHeight() - dp(100))
+                            Math.min(
+                                params.y,
+                                getScreenHeight() - params.height
+                            )
                         );
 
                         try {
