@@ -1,3 +1,4 @@
+
 name: Build APK UNYIL ASISTEN
 
 on:
@@ -63,23 +64,33 @@ jobs:
       - name: Sinkronisasi aplikasi
         run: npx cap sync android
 
-      - name: Tambahkan pustaka Socket.IO Android
+      - name: Tambahkan pustaka Socket.IO dan Media3
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           p = Path("android/app/build.gradle")
           content = p.read_text()
-          dependency = "implementation('io.socket:socket.io-client:2.1.0')"
 
-          if dependency not in content:
-              if "dependencies {" not in content:
-                  raise SystemExit("Blok dependencies tidak ditemukan")
-              content = content.replace(
-                  "dependencies {",
-                  "dependencies {\n    " + dependency,
-                  1
-              )
+          dependencies = [
+              'implementation("io.socket:socket.io-client:2.1.0")',
+              'implementation("androidx.media3:media3-exoplayer:1.11.1")',
+              'implementation("androidx.media3:media3-ui:1.11.1")',
+              'implementation("androidx.media3:media3-exoplayer-hls:1.11.1")',
+              'implementation("androidx.media3:media3-exoplayer-dash:1.11.1")'
+          ]
+
+          if "dependencies {" not in content:
+              raise SystemExit("Blok dependencies tidak ditemukan")
+
+          for dependency in dependencies:
+              artifact = dependency.split(":")[1]
+              if artifact not in content:
+                  content = content.replace(
+                      "dependencies {",
+                      "dependencies {\n    " + dependency,
+                      1
+                  )
 
           p.write_text(content)
           PY
