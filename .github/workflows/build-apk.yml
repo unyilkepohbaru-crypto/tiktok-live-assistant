@@ -1,5 +1,5 @@
 
-name: Build APK UNYIL ASISTEN
+name: Build UNYIL ASISTEN APK
 
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ on:
     paths:
       - "www/**"
       - "package.json"
+      - "package-lock.json"
       - "capacitor.config.json"
       - "MainActivity.java"
       - "OverlayPlugin.java"
@@ -52,12 +53,16 @@ jobs:
           test -f unyil_logo.png
           test -f splash.png
 
-      - name: Proses plugin suara dan overlay
+      - name: Bundle mobile scripts
         run: |
-          npx --yes esbuild@0.25.5 ./www/mobile-tts.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-tts.bundle.js
+          npx --yes esbuild@0.25.5 ./www/mobile-tts.js \
+            --bundle --platform=browser --format=esm \
+            --target=es2020 --outfile=/tmp/mobile-tts.bundle.js
           cp /tmp/mobile-tts.bundle.js ./www/mobile-tts.js
 
-          npx --yes esbuild@0.25.5 ./www/mobile-overlay.js --bundle --platform=browser --format=esm --target=es2020 --outfile=/tmp/mobile-overlay.bundle.js
+          npx --yes esbuild@0.25.5 ./www/mobile-overlay.js \
+            --bundle --platform=browser --format=esm \
+            --target=es2020 --outfile=/tmp/mobile-overlay.bundle.js
           cp /tmp/mobile-overlay.bundle.js ./www/mobile-overlay.js
 
       - name: Pasang Splash Screen UNYIL
@@ -88,14 +93,12 @@ jobs:
               opacity: 1;
               transition: opacity .5s ease;
             }
-
             #unyil-splash-screen img {
               width: 100%;
               height: 100%;
               object-fit: contain;
             }
           </style>
-
           <script>
           (function () {
             try {
@@ -117,12 +120,10 @@ jobs:
 
               setTimeout(function () {
                 splash.style.opacity = "0";
-
                 setTimeout(function () {
                   splash.remove();
                 }, 500);
               }, 2500);
-
             } catch (e) {
               console.log("Splash screen:", e);
             }
@@ -141,13 +142,12 @@ jobs:
 
               file.write_text(html, encoding="utf-8")
 
-          print("Splash Screen UNYIL berhasil dipasang.")
-          PY
+          print("Splash Screen UNYIL berhasil dipasang")
 
-      - name: Buat folder Android
+      - name: Buat proyek Android
         run: npx cap add android
 
-      - name: Sinkronisasi aplikasi
+      - name: Sinkronisasi Capacitor
         run: npx cap sync android
 
       - name: Tambahkan pustaka Socket.IO dan Media3
@@ -160,19 +160,17 @@ jobs:
 
           dependencies = [
               'implementation("io.socket:socket.io-client:2.1.0")',
-              'implementation("androidx.media3:media3-exoplayer:1.11.1")',
-              'implementation("androidx.media3:media3-ui:1.11.1")',
-              'implementation("androidx.media3:media3-exoplayer-hls:1.11.1")',
-              'implementation("androidx.media3:media3-exoplayer-dash:1.11.1")'
+              'implementation("androidx.media3:media3-exoplayer:1.8.0")',
+              'implementation("androidx.media3:media3-ui:1.8.0")',
+              'implementation("androidx.media3:media3-exoplayer-hls:1.8.0")',
+              'implementation("androidx.media3:media3-exoplayer-dash:1.8.0")'
           ]
 
           if "dependencies {" not in content:
               raise SystemExit("Blok dependencies tidak ditemukan")
 
           for dependency in dependencies:
-              artifact = dependency.split(":")[1]
-
-              if artifact not in content:
+              if dependency not in content:
                   content = content.replace(
                       "dependencies {",
                       "dependencies {\n    " + dependency,
@@ -180,23 +178,26 @@ jobs:
                   )
 
           p.write_text(content)
+          print("Semua dependencies berhasil dipasang")
           PY
 
       - name: Pasang file Java UNYIL
         run: |
-          mkdir -p android/app/src/main/java/com/unyil/asisten
-          cp MainActivity.java android/app/src/main/java/com/unyil/asisten/
-          cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
-          cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
-          cp SoundBoardActivity.java android/app/src/main/java/com/unyil/asisten/
-          cp YouTubeActivity.java android/app/src/main/java/com/unyil/asisten/
+          DEST="android/app/src/main/java/com/unyil/asisten"
+          mkdir -p "$DEST"
+
+          cp MainActivity.java "$DEST/"
+          cp OverlayPlugin.java "$DEST/"
+          cp FloatingService.java "$DEST/"
+          cp SoundBoardActivity.java "$DEST/"
+          cp YouTubeActivity.java "$DEST/"
 
       - name: Pasang logo gelembung
         run: |
           mkdir -p android/app/src/main/res/drawable
           cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
 
-      - name: Atur izin Android, service, dan YouTube PiP
+      - name: Atur Manifest Android
         run: |
           python3 - <<'PY'
           import re
@@ -223,7 +224,8 @@ jobs:
                       count=1
                   )
 
-          service = """
+          components = [
+              """
               <service
                   android:name="com.unyil.asisten.FloatingService"
                   android:enabled="true"
@@ -233,38 +235,41 @@ jobs:
                       android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                       android:value="Unyil Asisten floating overlay and LIVE connection" />
               </service>
-          """
-
-          if "com.unyil.asisten.FloatingService" not in m:
-              m = m.replace("</application>", service + "\n</application>", 1)
-
-          sound_activity = """
+              """,
+              """
               <activity
                   android:name="com.unyil.asisten.SoundBoardActivity"
                   android:exported="false"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:configChanges="orientation|screenSize">
-              </activity>
-          """
-
-          if "com.unyil.asisten.SoundBoardActivity" not in m:
-              m = m.replace("</application>", sound_activity + "\n</application>", 1)
-
-          youtube_activity = """
+                  android:configChanges="orientation|screenSize" />
+              """,
+              """
               <activity
                   android:name="com.unyil.asisten.YouTubeActivity"
                   android:exported="false"
                   android:supportsPictureInPicture="true"
                   android:resizeableActivity="true"
                   android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
-              </activity>
-          """
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+              """
+          ]
 
-          if "com.unyil.asisten.YouTubeActivity" not in m:
-              m = m.replace("</application>", youtube_activity + "\n</application>", 1)
+          names = [
+              "com.unyil.asisten.FloatingService",
+              "com.unyil.asisten.SoundBoardActivity",
+              "com.unyil.asisten.YouTubeActivity"
+          ]
+
+          for name, component in zip(names, components):
+              if name not in m:
+                  m = m.replace(
+                      "</application>",
+                      component + "\n</application>",
+                      1
+                  )
 
           p.write_text(m)
+          print("Manifest berhasil diperbarui")
           PY
 
       - name: Build APK
