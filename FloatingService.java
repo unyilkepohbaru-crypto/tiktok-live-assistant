@@ -1,4 +1,3 @@
-
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -20,6 +19,7 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -32,6 +32,10 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -131,6 +135,14 @@ public class FloatingService extends Service {
     private boolean soundReceiverRegistered = false;
 
     private int soundVolume = 100;
+
+    // ==========================================
+    // YOUTUBE
+    // ==========================================
+
+    private WebView youtubeWebView;
+    private EditText youtubeUrlInput;
+    private TextView youtubeStatus;
 
     private int dp(int value) {
         return (int) (value * getResources()
@@ -1118,10 +1130,6 @@ public class FloatingService extends Service {
             }
         };
 
-    // ==========================================
-    // SOUND BOARD - STATUS
-    // ==========================================
-
     private void setSoundStatus(String message) {
         handler.post(() -> {
             if (soundStatus != null) {
@@ -1162,10 +1170,6 @@ public class FloatingService extends Service {
             setSoundStatus("Gagal membuka pemilih suara.");
         }
     }
-
-    // ==========================================
-    // SOUND BOARD - IMPORT MP3
-    // ==========================================
 
     private void importSound() {
         openSoundHelper("pick", null, null);
@@ -1710,6 +1714,143 @@ public class FloatingService extends Service {
     }
 
     // ==========================================
+    // YOUTUBE - TAMPILAN DALAM PANEL
+    // ==========================================
+
+    private void buildYouTube(LinearLayout content) {
+        content.addView(title("▶ YOUTUBE"));
+
+        youtubeStatus = new TextView(this);
+        youtubeStatus.setText("YouTube siap dibuka.");
+        youtubeStatus.setTextColor(Color.WHITE);
+        youtubeStatus.setTextSize(12);
+        youtubeStatus.setPadding(0, dp(5), 0, dp(8));
+        content.addView(youtubeStatus);
+
+        youtubeUrlInput = makeEdit(
+            "",
+            "Cari video atau tempel link YouTube"
+        );
+        youtubeUrlInput.setSingleLine(true);
+        content.addView(youtubeUrlInput);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button openButton = makeButton("BUKA", 0xFFB83232);
+        Button homeButton = makeButton("BERANDA", 0xFF46556B);
+        Button closeButton = makeButton("TUTUP", 0xFF087FA8);
+
+        Button[] list = {openButton, homeButton, closeButton};
+
+        for (Button button : list) {
+            button.setTextSize(10);
+            button.setPadding(dp(2), 0, dp(2), 0);
+
+            LinearLayout.LayoutParams buttonParams =
+                new LinearLayout.LayoutParams(0, dp(44), 1);
+
+            buttonParams.setMargins(dp(2), 0, dp(2), 0);
+            buttons.addView(button, buttonParams);
+        }
+
+        content.addView(buttons);
+
+        youtubeWebView = new WebView(this);
+
+        WebSettings webSettings = youtubeWebView.getSettings();
+        webSettings.setJavaScriptEnabled(true);
+        webSettings.setDomStorageEnabled(true);
+        webSettings.setLoadWithOverviewMode(true);
+        webSettings.setUseWideViewPort(true);
+        webSettings.setMediaPlaybackRequiresUserGesture(true);
+
+        youtubeWebView.setWebViewClient(new WebViewClient());
+        youtubeWebView.setWebChromeClient(new WebChromeClient());
+
+        LinearLayout.LayoutParams webParams =
+            new LinearLayout.LayoutParams(-1, dp(280));
+
+        webParams.setMargins(0, dp(8), 0, dp(8));
+        content.addView(youtubeWebView, webParams);
+
+        youtubeWebView.loadUrl("https://m.youtube.com/");
+
+        openButton.setOnClickListener(v -> {
+            String input = youtubeUrlInput.getText()
+                .toString()
+                .trim();
+
+            if (input.isEmpty()) {
+                youtubeUrlInput.setError(
+                    "Masukkan link atau kata pencarian"
+                );
+                return;
+            }
+
+            String url;
+
+            if (input.startsWith("https://") ||
+                input.startsWith("http://")) {
+
+                Uri uri = Uri.parse(input);
+                String host = uri.getHost();
+
+                if (host == null ||
+                    !(host.equals("youtube.com") ||
+                      host.endsWith(".youtube.com") ||
+                      host.equals("youtu.be"))) {
+
+                    youtubeStatus.setText(
+                        "Gunakan link YouTube yang valid."
+                    );
+                    return;
+                }
+
+                url = input;
+
+            } else {
+                url = "https://m.youtube.com/results?search_query="
+                    + Uri.encode(input);
+            }
+
+            youtubeStatus.setText("Membuka YouTube...");
+            youtubeWebView.loadUrl(url);
+            hideYouTubeKeyboard();
+        });
+
+        homeButton.setOnClickListener(v -> {
+            youtubeStatus.setText("Membuka beranda YouTube...");
+            youtubeWebView.loadUrl("https://m.youtube.com/");
+        });
+
+        closeButton.setOnClickListener(v -> {
+            if (youtubeWebView != null) {
+                youtubeWebView.stopLoading();
+                youtubeWebView.loadUrl("about:blank");
+            }
+
+            youtubeStatus.setText("YouTube ditutup.");
+        });
+    }
+
+    private void hideYouTubeKeyboard() {
+        try {
+            if (youtubeUrlInput != null) {
+                InputMethodManager imm =
+                    (InputMethodManager) getSystemService(
+                        INPUT_METHOD_SERVICE
+                    );
+
+                imm.hideSoftInputFromWindow(
+                    youtubeUrlInput.getWindowToken(),
+                    0
+                );
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // ==========================================
     // PANEL PENGATURAN GELEMBUNG
     // ==========================================
 
@@ -2051,8 +2192,11 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
-        // SOUND BOARD LANGSUNG DI DALAM GELEMBUNG
+        // SOUND BOARD DI PANEL YANG SAMA
         buildSoundBoard(content);
+
+        // YOUTUBE DI PANEL YANG SAMA
+        buildYouTube(content);
 
         // SIMPAN PENGATURAN
         Button save = makeButton(
@@ -2160,7 +2304,24 @@ public class FloatingService extends Service {
 
     private void removePanel() {
         if (panel != null) {
-            wm.removeView(panel);
+            // Tutup WebView YouTube sebelum panel dilepas
+            if (youtubeWebView != null) {
+                try {
+                    youtubeWebView.stopLoading();
+                    youtubeWebView.loadUrl("about:blank");
+                    youtubeWebView.removeAllViews();
+                    youtubeWebView.destroy();
+                } catch (Exception ignored) {}
+
+                youtubeWebView = null;
+            }
+
+            if (panel.getParent() != null) {
+                try {
+                    wm.removeView(panel);
+                } catch (Exception ignored) {}
+            }
+
             panel = null;
 
             usernameInput = null;
@@ -2186,6 +2347,9 @@ public class FloatingService extends Service {
             soundListLayout = null;
             soundStatus = null;
             soundVolumeBar = null;
+
+            youtubeUrlInput = null;
+            youtubeStatus = null;
         }
     }
 
