@@ -15,12 +15,16 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.MediaController;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.VideoView;
-import android.media.MediaPlayer;
 import android.widget.Toast;
+
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
 
 public class YouTubeActivity extends Activity {
 
@@ -29,8 +33,8 @@ public class YouTubeActivity extends Activity {
     private static final int PILIH_VIDEO = 201;
     private static final int PILIH_MUSIK = 202;
 
-    private VideoView videoView;
-    private MediaPlayer mediaPlayer;
+    private ExoPlayer player;
+    private PlayerView playerView;
 
     private TextView statusVideo;
     private TextView statusMusik;
@@ -38,22 +42,87 @@ public class YouTubeActivity extends Activity {
     private Uri videoUri;
     private Uri musikUri;
 
-    private Button tombolVideo;
-    private Button tombolMusik;
-    private Button tombolPiP;
-
     private boolean sedangPiP = false;
+    private boolean modeVideo = true;
     private boolean videoSiap = false;
+
+    private int dp(float nilai) {
+        return (int) (nilai * getResources()
+                .getDisplayMetrics().density + 0.5f);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buatTampilan();
+        buatPlayer();
     }
 
-    private int dp(float nilai) {
-        return (int) (nilai * getResources()
-                .getDisplayMetrics().density + 0.5f);
+    private void buatPlayer() {
+        player = new ExoPlayer.Builder(this).build();
+
+        playerView.setPlayer(player);
+        playerView.setResizeMode(
+                AspectRatioFrameLayout.RESIZE_MODE_FIT
+        );
+        playerView.setUseController(true);
+
+        player.addListener(new Player.Listener() {
+
+            @Override
+            public void onPlaybackStateChanged(int state) {
+
+                if (!modeVideo) {
+                    return;
+                }
+
+                if (state == Player.STATE_READY) {
+                    videoSiap = true;
+                    statusVideo.setText("Video siap diputar");
+
+                } else if (state == Player.STATE_BUFFERING) {
+                    statusVideo.setText("Memuat video...");
+
+                } else if (state == Player.STATE_ENDED) {
+                    statusVideo.setText("Video selesai");
+
+                } else if (state == Player.STATE_IDLE) {
+                    videoSiap = false;
+                }
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+
+                if (!modeVideo) {
+                    return;
+                }
+
+                if (isPlaying) {
+                    statusVideo.setText("Video sedang diputar");
+                }
+            }
+
+            @Override
+            public void onPlayerError(PlaybackException error) {
+
+                if (modeVideo) {
+                    statusVideo.setText(
+                            "Video gagal diputar: format tidak didukung"
+                    );
+                } else {
+                    statusMusik.setText(
+                            "Musik gagal diputar"
+                    );
+                }
+
+                Toast.makeText(
+                        YouTubeActivity.this,
+                        "Media tidak dapat diputar",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
     }
 
     private void buatTampilan() {
@@ -76,54 +145,28 @@ public class YouTubeActivity extends Activity {
         judul.setPadding(5, dp(8), 5, dp(8));
         root.addView(judul);
 
-        tombolVideo = buatTombol("PILIH VIDEO DARI GALERI");
-        root.addView(tombolVideo);
+        Button pilihVideo = buatTombol(
+                "PILIH VIDEO DARI GALERI"
+        );
+        root.addView(pilihVideo);
 
-        statusVideo = buatStatus("Belum ada video dipilih");
+        statusVideo = buatStatus(
+                "Belum ada video dipilih"
+        );
         root.addView(statusVideo);
 
-        videoView = new VideoView(this);
-        videoView.setBackgroundColor(Color.BLACK);
+        playerView = new PlayerView(this);
+        playerView.setBackgroundColor(Color.BLACK);
+        playerView.setKeepContentOnPlayerReset(true);
 
         LinearLayout.LayoutParams videoParams =
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(220)
+                        dp(210)
                 );
 
         videoParams.setMargins(0, dp(5), 0, dp(5));
-        root.addView(videoView, videoParams);
-
-        MediaController controller = new MediaController(this);
-        videoView.setMediaController(controller);
-        controller.setAnchorView(videoView);
-
-        videoView.setOnPreparedListener(mp -> {
-            videoSiap = true;
-            mp.setLooping(false);
-
-            statusVideo.setText("Video siap diputar");
-
-            videoView.start();
-            statusVideo.setText("Video sedang diputar");
-        });
-
-        videoView.setOnCompletionListener(mp -> {
-            statusVideo.setText("Video selesai");
-        });
-
-        videoView.setOnErrorListener((mp, what, extra) -> {
-            videoSiap = false;
-            statusVideo.setText("Video gagal diputar. Coba video lain.");
-
-            Toast.makeText(
-                    this,
-                    "Format video tidak didukung atau video tidak bisa dibuka",
-                    Toast.LENGTH_LONG
-            ).show();
-
-            return true;
-        });
+        root.addView(playerView, videoParams);
 
         LinearLayout kontrolVideo = new LinearLayout(this);
         kontrolVideo.setOrientation(LinearLayout.HORIZONTAL);
@@ -132,43 +175,62 @@ public class YouTubeActivity extends Activity {
         Button jedaVideo = buatTombol("JEDA");
         Button stopVideo = buatTombol("STOP");
 
-        kontrolVideo.addView(putarVideo,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolVideo.addView(
+                putarVideo,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
-        kontrolVideo.addView(jedaVideo,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolVideo.addView(
+                jedaVideo,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
-        kontrolVideo.addView(stopVideo,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolVideo.addView(
+                stopVideo,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
         root.addView(kontrolVideo);
 
-        tombolVideo.setOnClickListener(v -> pilihVideo());
+        pilihVideo.setOnClickListener(v -> pilihVideo());
 
         putarVideo.setOnClickListener(v -> {
+
             if (videoUri == null) {
                 pilihVideo();
-            } else if (videoSiap) {
-                videoView.start();
-                statusVideo.setText("Video sedang diputar");
-            } else {
-                videoView.setVideoURI(videoUri);
-                statusVideo.setText("Menyiapkan video...");
+                return;
             }
+
+            if (!modeVideo) {
+                modeVideo = true;
+                playerView.setVisibility(View.VISIBLE);
+                player.setMediaItem(MediaItem.fromUri(videoUri));
+                player.prepare();
+                player.play();
+                return;
+            }
+
+            if (player.getPlaybackState() == Player.STATE_IDLE) {
+                player.setMediaItem(MediaItem.fromUri(videoUri));
+                player.prepare();
+            }
+
+            player.play();
         });
 
         jedaVideo.setOnClickListener(v -> {
-            if (videoView != null && videoView.isPlaying()) {
-                videoView.pause();
+            if (player != null && modeVideo) {
+                player.pause();
                 statusVideo.setText("Video dijeda");
             }
         });
 
         stopVideo.setOnClickListener(v -> {
-            if (videoUri != null) {
-                videoView.stopPlayback();
+
+            if (player != null && modeVideo) {
+                player.stop();
+                player.clearMediaItems();
                 videoSiap = false;
-                videoView.setVideoURI(videoUri);
                 statusVideo.setText("Video dihentikan");
             }
         });
@@ -180,10 +242,14 @@ public class YouTubeActivity extends Activity {
         garis.setPadding(0, dp(7), 0, dp(7));
         root.addView(garis);
 
-        tombolMusik = buatTombol("PILIH MUSIK / MP3");
-        root.addView(tombolMusik);
+        Button pilihMusik = buatTombol(
+                "PILIH MUSIK / MP3"
+        );
+        root.addView(pilihMusik);
 
-        statusMusik = buatStatus("Belum ada musik dipilih");
+        statusMusik = buatStatus(
+                "Belum ada musik dipilih"
+        );
         root.addView(statusMusik);
 
         LinearLayout kontrolMusik = new LinearLayout(this);
@@ -193,46 +259,63 @@ public class YouTubeActivity extends Activity {
         Button jedaMusik = buatTombol("JEDA");
         Button stopMusik = buatTombol("STOP");
 
-        kontrolMusik.addView(putarMusik,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolMusik.addView(
+                putarMusik,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
-        kontrolMusik.addView(jedaMusik,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolMusik.addView(
+                jedaMusik,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
-        kontrolMusik.addView(stopMusik,
-                new LinearLayout.LayoutParams(0, dp(45), 1));
+        kontrolMusik.addView(
+                stopMusik,
+                new LinearLayout.LayoutParams(0, dp(45), 1)
+        );
 
         root.addView(kontrolMusik);
 
-        tombolMusik.setOnClickListener(v -> pilihMusik());
+        pilihMusik.setOnClickListener(v -> pilihMusik());
 
         putarMusik.setOnClickListener(v -> {
+
             if (musikUri == null) {
                 pilihMusik();
-            } else {
-                putarAudio();
+                return;
             }
+
+            putarAudio();
         });
 
         jedaMusik.setOnClickListener(v -> {
-            if (mediaPlayer != null && mediaPlayer.isPlaying()) {
-                mediaPlayer.pause();
+
+            if (player != null && !modeVideo) {
+                player.pause();
                 statusMusik.setText("Musik dijeda");
             }
         });
 
         stopMusik.setOnClickListener(v -> {
-            hentikanMusik();
-            statusMusik.setText("Musik dihentikan");
+
+            if (player != null && !modeVideo) {
+                player.stop();
+                player.clearMediaItems();
+                statusMusik.setText("Musik dihentikan");
+            }
         });
 
-        tombolPiP = buatTombol("MENGAMBANG SAAT BUKA TIKTOK");
-        tombolPiP.setBackgroundColor(Color.rgb(0, 125, 170));
-        root.addView(tombolPiP);
+        Button pip = buatTombol(
+                "MENGAMBANG SAAT BUKA TIKTOK"
+        );
+        pip.setBackgroundColor(Color.rgb(0, 125, 170));
+        root.addView(pip);
 
-        tombolPiP.setOnClickListener(v -> masukPiP());
+        pip.setOnClickListener(v -> masukPiP());
 
-        Button tutup = buatTombol("TUTUP MEDIA PLAYER");
+        Button tutup = buatTombol(
+                "TUTUP MEDIA PLAYER"
+        );
         tutup.setBackgroundColor(Color.rgb(170, 40, 40));
         root.addView(tutup);
 
@@ -242,6 +325,7 @@ public class YouTubeActivity extends Activity {
     }
 
     private Button buatTombol(String tulisan) {
+
         Button button = new Button(this);
         button.setText(tulisan);
         button.setTextColor(Color.WHITE);
@@ -262,71 +346,53 @@ public class YouTubeActivity extends Activity {
     }
 
     private TextView buatStatus(String tulisan) {
+
         TextView text = new TextView(this);
         text.setText(tulisan);
         text.setTextColor(Color.WHITE);
         text.setTextSize(12);
         text.setPadding(5, dp(5), 5, dp(5));
+
         return text;
     }
 
-    // PILIH VIDEO LANGSUNG DARI GALERI
     private void pilihVideo() {
-        try {
-            Intent intent = new Intent(
-                    Intent.ACTION_PICK,
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            );
 
-            intent.setType("video/*");
+        try {
+            Intent intent = new Intent(Intent.ACTION_PICK);
+            intent.setDataAndType(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    "video/*"
+            );
 
             startActivityForResult(intent, PILIH_VIDEO);
 
         } catch (Exception e) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.setType("video/*");
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-
-                startActivityForResult(intent, PILIH_VIDEO);
-
-            } catch (Exception ex) {
-                Toast.makeText(
-                        this,
-                        "Galeri video tidak ditemukan",
-                        Toast.LENGTH_LONG
-                ).show();
-            }
+            Toast.makeText(
+                    this,
+                    "Galeri video tidak ditemukan",
+                    Toast.LENGTH_LONG
+            ).show();
         }
     }
 
-    // PILIH MUSIK
     private void pilihMusik() {
-        try {
-            Intent intent = new Intent(
-                    Intent.ACTION_PICK,
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            );
 
-            intent.setType("audio/*");
+        try {
+            Intent intent = new Intent(Intent.ACTION_PICK);
+            intent.setDataAndType(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    "audio/*"
+            );
 
             startActivityForResult(intent, PILIH_MUSIK);
 
         } catch (Exception e) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.setType("audio/*");
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-
-                startActivityForResult(intent, PILIH_MUSIK);
-
-            } catch (Exception ex) {
-                Toast.makeText(
-                        this,
-                        "Pemilih musik tidak ditemukan",
-                        Toast.LENGTH_LONG
-                ).show();
-            }
+            Toast.makeText(
+                    this,
+                    "Galeri musik tidak ditemukan",
+                    Toast.LENGTH_LONG
+            ).show();
         }
     }
 
@@ -336,7 +402,11 @@ public class YouTubeActivity extends Activity {
             int resultCode,
             Intent data) {
 
-        super.onActivityResult(requestCode, resultCode, data);
+        super.onActivityResult(
+                requestCode,
+                resultCode,
+                data
+        );
 
         if (resultCode != RESULT_OK ||
                 data == null ||
@@ -349,16 +419,20 @@ public class YouTubeActivity extends Activity {
         if (requestCode == PILIH_VIDEO) {
 
             videoUri = uri;
+            modeVideo = true;
             videoSiap = false;
 
-            try {
-                videoView.stopPlayback();
-            } catch (Exception ignored) {
-            }
+            playerView.setVisibility(View.VISIBLE);
 
-            videoView.setVideoURI(videoUri);
+            player.stop();
+            player.setMediaItem(
+                    MediaItem.fromUri(videoUri)
+            );
 
-            statusVideo.setText("Menyiapkan video...");
+            player.prepare();
+            player.play();
+
+            statusVideo.setText("Memuat video...");
 
             Toast.makeText(
                     this,
@@ -368,98 +442,77 @@ public class YouTubeActivity extends Activity {
         }
 
         if (requestCode == PILIH_MUSIK) {
+
             musikUri = uri;
             statusMusik.setText("Musik dipilih");
+
             putarAudio();
         }
     }
 
     private void putarAudio() {
-        if (musikUri == null) {
+
+        if (musikUri == null || player == null) {
             return;
         }
 
-        try {
-            hentikanMusik();
+        modeVideo = false;
+        videoSiap = false;
 
-            mediaPlayer = new MediaPlayer();
+        playerView.setVisibility(View.GONE);
 
-            mediaPlayer.setDataSource(this, musikUri);
+        player.stop();
+        player.setMediaItem(
+                MediaItem.fromUri(musikUri)
+        );
 
-            mediaPlayer.setOnPreparedListener(mp -> {
-                mp.start();
-                statusMusik.setText("Musik sedang diputar");
-            });
+        player.prepare();
+        player.play();
 
-            mediaPlayer.setOnCompletionListener(mp -> {
-                statusMusik.setText("Musik selesai");
-            });
-
-            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                statusMusik.setText("Gagal memutar musik");
-                return true;
-            });
-
-            mediaPlayer.prepareAsync();
-
-        } catch (Exception e) {
-            statusMusik.setText("Tidak dapat memutar musik");
-
-            Toast.makeText(
-                    this,
-                    "Gagal membuka musik",
-                    Toast.LENGTH_LONG
-            ).show();
-        }
-    }
-
-    private void hentikanMusik() {
-        if (mediaPlayer != null) {
-            try {
-                if (mediaPlayer.isPlaying()) {
-                    mediaPlayer.stop();
-                }
-            } catch (Exception ignored) {
-            }
-
-            try {
-                mediaPlayer.release();
-            } catch (Exception ignored) {
-            }
-
-            mediaPlayer = null;
-        }
+        statusMusik.setText("Musik sedang diputar");
     }
 
     private void masukPiP() {
+
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+
             Toast.makeText(
                     this,
                     "Mengambang membutuhkan Android 8 atau lebih baru",
                     Toast.LENGTH_LONG
             ).show();
+
             return;
         }
 
-        if (videoUri == null || !videoSiap) {
+        if (player == null ||
+                !modeVideo ||
+                videoUri == null ||
+                !player.isPlaying()) {
+
             Toast.makeText(
                     this,
-                    "Pilih dan putar video terlebih dahulu",
+                    "Putar video terlebih dahulu",
                     Toast.LENGTH_LONG
             ).show();
+
             return;
         }
 
         try {
+
             PictureInPictureParams params =
                     new PictureInPictureParams.Builder()
-                            .setAspectRatio(new Rational(16, 9))
+                            .setAspectRatio(
+                                    new Rational(16, 9)
+                            )
                             .build();
 
             setPictureInPictureParams(params);
             enterPictureInPictureMode(params);
 
         } catch (Exception e) {
+
             Toast.makeText(
                     this,
                     "Mode mengambang gagal dibuka",
@@ -470,14 +523,16 @@ public class YouTubeActivity extends Activity {
 
     @Override
     public void onUserLeaveHint() {
+
         super.onUserLeaveHint();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (videoUri != null &&
-                    videoView != null &&
-                    videoView.isPlaying()) {
-                masukPiP();
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                player != null &&
+                modeVideo &&
+                videoUri != null &&
+                player.isPlaying()) {
+
+            masukPiP();
         }
     }
 
@@ -493,21 +548,24 @@ public class YouTubeActivity extends Activity {
 
         sedangPiP = isInPictureInPictureMode;
 
-        if (sedangPiP && videoView != null) {
-            videoView.setMediaController(null);
+        if (sedangPiP && playerView != null) {
+            playerView.setUseController(false);
+        } else if (playerView != null) {
+            playerView.setUseController(true);
         }
     }
 
     @Override
     protected void onDestroy() {
-        if (videoView != null) {
-            try {
-                videoView.stopPlayback();
-            } catch (Exception ignored) {
-            }
+
+        if (playerView != null) {
+            playerView.setPlayer(null);
         }
 
-        hentikanMusik();
+        if (player != null) {
+            player.release();
+            player = null;
+        }
 
         super.onDestroy();
     }
