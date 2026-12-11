@@ -10,12 +10,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Rational;
 import android.view.Gravity;
 import android.view.View;
@@ -32,7 +33,13 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.UUID;
 
 public class YouTubeActivity extends Activity {
 
@@ -52,12 +59,16 @@ public class YouTubeActivity extends Activity {
 
     private TextView statusVideo;
     private TextView statusMusik;
+    private TextView jumlahVideo;
 
     private LinearLayout root;
+    private LinearLayout daftarVideo;
     private ScrollView scroll;
 
     private Uri videoUri;
     private Uri musikUri;
+
+    private File folderVideo;
 
     private boolean sedangPiP = false;
     private boolean modeVideo = true;
@@ -92,9 +103,16 @@ public class YouTubeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        folderVideo = new File(getFilesDir(), "koleksi_video");
+
+        if (!folderVideo.exists()) {
+            folderVideo.mkdirs();
+        }
+
         daftarReceiver();
         buatTampilan();
         buatPlayer();
+        muatDaftarVideo();
     }
 
     private void daftarReceiver() {
@@ -135,6 +153,7 @@ public class YouTubeActivity extends Activity {
 
                 if (state == Player.STATE_READY) {
                     videoDisiapkan = true;
+
                     statusVideo.setText(
                             player.isPlaying()
                                     ? "Video sedang diputar"
@@ -209,7 +228,7 @@ public class YouTubeActivity extends Activity {
         root.addView(judul);
 
         Button pilihVideo = buatTombol(
-                "PILIH VIDEO DARI GALERI"
+                "TAMBAH BANYAK VIDEO DARI GALERI"
         );
         root.addView(pilihVideo);
 
@@ -287,12 +306,33 @@ public class YouTubeActivity extends Activity {
             }
         });
 
-        TextView garis = new TextView(this);
-        garis.setText("━━━━━━━━━━━━━━━━━━━━");
-        garis.setTextColor(Color.GRAY);
-        garis.setGravity(Gravity.CENTER);
-        garis.setPadding(0, dp(7), 0, dp(7));
-        root.addView(garis);
+        TextView pemisah = new TextView(this);
+        pemisah.setText("━━━━━━━━━━━━━━━━━━━━");
+        pemisah.setTextColor(Color.GRAY);
+        pemisah.setGravity(Gravity.CENTER);
+        pemisah.setPadding(0, dp(7), 0, dp(7));
+        root.addView(pemisah);
+
+        TextView judulKoleksi = new TextView(this);
+        judulKoleksi.setText("KOLEKSI VIDEO TERSIMPAN");
+        judulKoleksi.setTextColor(Color.WHITE);
+        judulKoleksi.setTextSize(15);
+        judulKoleksi.setPadding(4, dp(8), 4, dp(5));
+        root.addView(judulKoleksi);
+
+        jumlahVideo = buatStatus("0 video tersimpan");
+        root.addView(jumlahVideo);
+
+        daftarVideo = new LinearLayout(this);
+        daftarVideo.setOrientation(LinearLayout.VERTICAL);
+        root.addView(daftarVideo);
+
+        TextView garisMusik = new TextView(this);
+        garisMusik.setText("━━━━━━━━━━━━━━━━━━━━");
+        garisMusik.setTextColor(Color.GRAY);
+        garisMusik.setGravity(Gravity.CENTER);
+        garisMusik.setPadding(0, dp(7), 0, dp(7));
+        root.addView(garisMusik);
 
         Button pilihMusik = buatTombol("PILIH MUSIK / MP3");
         root.addView(pilihMusik);
@@ -401,11 +441,10 @@ public class YouTubeActivity extends Activity {
     private void pilihVideo() {
 
         try {
-            Intent intent = new Intent(Intent.ACTION_PICK);
-            intent.setDataAndType(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    "video/*"
-            );
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("video/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
 
             startActivityForResult(intent, PILIH_VIDEO);
 
@@ -421,11 +460,9 @@ public class YouTubeActivity extends Activity {
     private void pilihMusik() {
 
         try {
-            Intent intent = new Intent(Intent.ACTION_PICK);
-            intent.setDataAndType(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                    "audio/*"
-            );
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("audio/*");
 
             startActivityForResult(intent, PILIH_MUSIK);
 
@@ -435,6 +472,277 @@ public class YouTubeActivity extends Activity {
                     "Galeri musik tidak ditemukan",
                     Toast.LENGTH_LONG
             ).show();
+        }
+    }
+
+    private String ambilNama(Uri uri) {
+
+        String nama = "video";
+
+        Cursor cursor = null;
+
+        try {
+            cursor = getContentResolver().query(
+                    uri,
+                    new String[]{OpenableColumns.DISPLAY_NAME},
+                    null,
+                    null,
+                    null
+            );
+
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(
+                        OpenableColumns.DISPLAY_NAME
+                );
+
+                if (index >= 0) {
+                    nama = cursor.getString(index);
+                }
+            }
+
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+
+        if (nama == null || nama.trim().isEmpty()) {
+            nama = "video";
+        }
+
+        return nama;
+    }
+
+    private String namaAman(String nama) {
+
+        nama = nama.replaceAll("[^a-zA-Z0-9._-]", "_");
+
+        if (nama.length() > 90) {
+            nama = nama.substring(nama.length() - 90);
+        }
+
+        return nama;
+    }
+
+    private void salinVideo(Uri uri) {
+
+        String namaAsli = ambilNama(uri);
+        String namaAman = namaAman(namaAsli);
+
+        int titik = namaAman.lastIndexOf(".");
+        String ekstensi = titik >= 0
+                ? namaAman.substring(titik)
+                : ".mp4";
+
+        String namaFile =
+                "unyil_" + UUID.randomUUID().toString()
+                        + ekstensi;
+
+        File tujuan = new File(folderVideo, namaFile);
+
+        try (
+                InputStream input =
+                        getContentResolver().openInputStream(uri);
+
+                FileOutputStream output =
+                        new FileOutputStream(tujuan)
+        ) {
+
+            if (input == null) {
+                throw new Exception("File tidak dapat dibaca");
+            }
+
+            byte[] buffer = new byte[8192];
+            int panjang;
+
+            while ((panjang = input.read(buffer)) != -1) {
+                output.write(buffer, 0, panjang);
+            }
+
+            output.flush();
+
+            runOnUiThread(() -> {
+                Toast.makeText(
+                        YouTubeActivity.this,
+                        "Video berhasil disimpan: " + namaAsli,
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                muatDaftarVideo();
+            });
+
+        } catch (Exception e) {
+
+            if (tujuan.exists()) {
+                tujuan.delete();
+            }
+
+            runOnUiThread(() ->
+                    Toast.makeText(
+                            YouTubeActivity.this,
+                            "Gagal menyimpan video: " + namaAsli,
+                            Toast.LENGTH_LONG
+                    ).show()
+            );
+        }
+    }
+
+    private void mulaiSalin(ArrayList<Uri> daftar) {
+
+        if (daftar.isEmpty()) return;
+
+        statusVideo.setText(
+                "Menyimpan " + daftar.size() + " video..."
+        );
+
+        new Thread(() -> {
+
+            for (Uri uri : daftar) {
+                salinVideo(uri);
+            }
+
+            runOnUiThread(() -> {
+                statusVideo.setText(
+                        "Selesai menyimpan video"
+                );
+                muatDaftarVideo();
+            });
+
+        }).start();
+    }
+
+    private void muatDaftarVideo() {
+
+        if (daftarVideo == null || folderVideo == null) return;
+
+        daftarVideo.removeAllViews();
+
+        File[] files = folderVideo.listFiles();
+
+        if (files == null) files = new File[0];
+
+        ArrayList<File> daftar = new ArrayList<>();
+
+        for (File file : files) {
+            if (file.isFile()) {
+                daftar.add(file);
+            }
+        }
+
+        Collections.sort(
+                daftar,
+                (a, b) -> Long.compare(
+                        b.lastModified(),
+                        a.lastModified()
+                )
+        );
+
+        jumlahVideo.setText(
+                daftar.size() + " video tersimpan di UNYIL ASISTEN"
+        );
+
+        if (daftar.isEmpty()) {
+            TextView kosong = buatStatus(
+                    "Belum ada video. Tekan TAMBAH BANYAK VIDEO DARI GALERI."
+            );
+            daftarVideo.addView(kosong);
+            return;
+        }
+
+        for (File file : daftar) {
+
+            LinearLayout baris = new LinearLayout(this);
+            baris.setOrientation(LinearLayout.HORIZONTAL);
+            baris.setGravity(Gravity.CENTER_VERTICAL);
+            baris.setPadding(2, dp(3), 2, dp(3));
+
+            TextView nama = new TextView(this);
+            nama.setText(file.getName());
+            nama.setTextColor(Color.WHITE);
+            nama.setTextSize(11);
+            nama.setMaxLines(2);
+            nama.setGravity(Gravity.CENTER_VERTICAL);
+
+            LinearLayout.LayoutParams namaParams =
+                    new LinearLayout.LayoutParams(0, dp(48), 1);
+
+            baris.addView(nama, namaParams);
+
+            Button pilih = new Button(this);
+            pilih.setText("PILIH");
+            pilih.setTextSize(10);
+            pilih.setTextColor(Color.WHITE);
+            pilih.setBackgroundColor(Color.rgb(0, 120, 80));
+
+            baris.addView(
+                    pilih,
+                    new LinearLayout.LayoutParams(dp(72), dp(43))
+            );
+
+            Button hapus = new Button(this);
+            hapus.setText("HAPUS");
+            hapus.setTextSize(10);
+            hapus.setTextColor(Color.WHITE);
+            hapus.setBackgroundColor(Color.rgb(160, 40, 40));
+
+            baris.addView(
+                    hapus,
+                    new LinearLayout.LayoutParams(dp(72), dp(43))
+            );
+
+            pilih.setOnClickListener(v -> {
+
+                videoUri = Uri.fromFile(file);
+
+                siapkanVideo(false);
+
+                statusVideo.setText(
+                        "Video dipilih: " + file.getName()
+                );
+
+                Toast.makeText(
+                        this,
+                        "Video siap dalam keadaan jeda",
+                        Toast.LENGTH_SHORT
+                ).show();
+            });
+
+            hapus.setOnClickListener(v -> {
+
+                if (videoUri != null &&
+                        videoUri.toString().equals(
+                                Uri.fromFile(file).toString()
+                        )) {
+
+                    if (player != null) {
+                        player.stop();
+                        player.clearMediaItems();
+                    }
+
+                    videoUri = null;
+                    videoDisiapkan = false;
+                    statusVideo.setText("Video dihapus dari pilihan");
+                }
+
+                boolean berhasil = file.delete();
+
+                if (berhasil) {
+                    Toast.makeText(
+                            this,
+                            "Video dihapus dari koleksi",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                } else {
+                    Toast.makeText(
+                            this,
+                            "Video gagal dihapus",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+
+                muatDaftarVideo();
+            });
+
+            daftarVideo.addView(baris);
         }
     }
 
@@ -470,29 +778,33 @@ public class YouTubeActivity extends Activity {
 
         super.onActivityResult(requestCode, resultCode, data);
 
-        if (resultCode != RESULT_OK ||
-                data == null ||
-                data.getData() == null) {
+        if (resultCode != RESULT_OK || data == null) {
             return;
         }
 
-        Uri uri = data.getData();
-
         if (requestCode == PILIH_VIDEO) {
 
-            videoUri = uri;
-            siapkanVideo(false);
+            ArrayList<Uri> pilihan = new ArrayList<>();
 
-            Toast.makeText(
-                    this,
-                    "Video dipilih dan disiapkan dalam keadaan jeda",
-                    Toast.LENGTH_SHORT
-            ).show();
+            if (data.getClipData() != null) {
+
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                    pilihan.add(
+                            data.getClipData().getItemAt(i).getUri()
+                    );
+                }
+
+            } else if (data.getData() != null) {
+                pilihan.add(data.getData());
+            }
+
+            mulaiSalin(pilihan);
         }
 
-        if (requestCode == PILIH_MUSIK) {
+        if (requestCode == PILIH_MUSIK &&
+                data.getData() != null) {
 
-            musikUri = uri;
+            musikUri = data.getData();
             statusMusik.setText("Musik dipilih");
 
             putarAudio();
@@ -594,7 +906,7 @@ public class YouTubeActivity extends Activity {
 
             Toast.makeText(
                     this,
-                    "Pilih video dari galeri terlebih dahulu",
+                    "Pilih video dari koleksi terlebih dahulu",
                     Toast.LENGTH_LONG
             ).show();
             return;
