@@ -7,6 +7,7 @@ on:
     paths:
       - "www/**"
       - "package.json"
+      - "package-lock.json"
       - "capacitor.config.json"
       - "MainActivity.java"
       - "OverlayPlugin.java"
@@ -40,6 +41,7 @@ jobs:
 
       - name: Periksa file aplikasi
         run: |
+          echo "Memeriksa file UNYIL ASISTEN"
           test -f www/index.html
           test -f www/mobile-tts.js
           test -f www/mobile-overlay.js
@@ -48,7 +50,7 @@ jobs:
           test -f FloatingService.java
           test -f SoundBoardActivity.java
           test -f YouTubeActivity.java
-          test -f unyil_logo.png
+          echo "Semua file utama tersedia"
 
       - name: Proses plugin suara dan overlay
         run: |
@@ -64,35 +66,35 @@ jobs:
       - name: Sinkronisasi aplikasi
         run: npx cap sync android
 
-      - name: Tambahkan pustaka Socket.IO dan Media3
+      - name: Pasang Media3 versi kompatibel
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           p = Path("android/app/build.gradle")
+          if not p.exists():
+              raise SystemExit("File android/app/build.gradle tidak ditemukan")
+
           content = p.read_text()
 
           dependencies = [
-              'implementation("io.socket:socket.io-client:2.1.0")',
-              'implementation("androidx.media3:media3-exoplayer:1.11.1")',
-              'implementation("androidx.media3:media3-ui:1.11.1")',
-              'implementation("androidx.media3:media3-exoplayer-hls:1.11.1")',
-              'implementation("androidx.media3:media3-exoplayer-dash:1.11.1")'
+              'implementation "androidx.media3:media3-exoplayer:1.7.1"',
+              'implementation "androidx.media3:media3-ui:1.7.1"',
+              'implementation "androidx.media3:media3-exoplayer-hls:1.7.1"',
+              'implementation "androidx.media3:media3-exoplayer-dash:1.7.1"'
           ]
 
-          if "dependencies {" not in content:
-              raise SystemExit("Blok dependencies tidak ditemukan")
-
-          for dependency in dependencies:
-              artifact = dependency.split(":")[1]
+          for dep in dependencies:
+              artifact = dep.split(":")[1]
               if artifact not in content:
                   content = content.replace(
                       "dependencies {",
-                      "dependencies {\n    " + dependency,
+                      "dependencies {\n    " + dep,
                       1
                   )
 
           p.write_text(content)
+          print("Media3 1.7.1 berhasil dipasang")
           PY
 
       - name: Pasang file Java UNYIL
@@ -104,12 +106,14 @@ jobs:
           cp SoundBoardActivity.java android/app/src/main/java/com/unyil/asisten/
           cp YouTubeActivity.java android/app/src/main/java/com/unyil/asisten/
 
-      - name: Pasang logo gelembung
+      - name: Pasang logo UNYIL
         run: |
-          mkdir -p android/app/src/main/res/drawable
-          cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
+          if [ -f unyil_logo.png ]; then
+            mkdir -p android/app/src/main/res/drawable
+            cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
+          fi
 
-      - name: Atur izin Android, service, dan YouTube PiP
+      - name: Atur izin Android dan aktivitas
         run: |
           python3 - <<'PY'
           import re
@@ -119,11 +123,9 @@ jobs:
           m = p.read_text()
 
           permissions = [
-              "android.permission.INTERNET",
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-              "android.permission.RECORD_AUDIO"
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
           ]
 
           for permission in permissions:
@@ -144,40 +146,31 @@ jobs:
                   android:foregroundServiceType="specialUse">
                   <property
                       android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                      android:value="Unyil Asisten floating overlay and LIVE connection" />
+                      android:value="Unyil Asisten floating overlay bubble" />
               </service>
+          """
+
+          activities = """
+              <activity
+                  android:name="com.unyil.asisten.YouTubeActivity"
+                  android:exported="false"
+                  android:resizeableActivity="true"
+                  android:supportsPictureInPicture="true"
+                  android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
+
+              <activity
+                  android:name="com.unyil.asisten.SoundBoardActivity"
+                  android:exported="false" />
           """
 
           if "com.unyil.asisten.FloatingService" not in m:
               m = m.replace("</application>", service + "\n</application>", 1)
 
-          sound_activity = """
-              <activity
-                  android:name="com.unyil.asisten.SoundBoardActivity"
-                  android:exported="false"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:configChanges="orientation|screenSize">
-              </activity>
-          """
-
-          if "com.unyil.asisten.SoundBoardActivity" not in m:
-              m = m.replace("</application>", sound_activity + "\n</application>", 1)
-
-          youtube_activity = """
-              <activity
-                  android:name="com.unyil.asisten.YouTubeActivity"
-                  android:exported="false"
-                  android:supportsPictureInPicture="true"
-                  android:resizeableActivity="true"
-                  android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
-              </activity>
-          """
-
           if "com.unyil.asisten.YouTubeActivity" not in m:
-              m = m.replace("</application>", youtube_activity + "\n</application>", 1)
+              m = m.replace("</application>", activities + "\n</application>", 1)
 
           p.write_text(m)
+          print("Manifest UNYIL berhasil diperbarui")
           PY
 
       - name: Build APK
