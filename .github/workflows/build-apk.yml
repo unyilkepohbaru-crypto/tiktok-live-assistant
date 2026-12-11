@@ -1,4 +1,3 @@
-
 name: Build APK UNYIL ASISTEN
 
 on:
@@ -12,6 +11,7 @@ on:
       - "OverlayPlugin.java"
       - "FloatingService.java"
       - "SoundBoardActivity.java"
+      - "YouTubeActivity.java"
       - "unyil_logo.png"
       - ".github/workflows/build-apk.yml"
 
@@ -46,6 +46,7 @@ jobs:
           test -f OverlayPlugin.java
           test -f FloatingService.java
           test -f SoundBoardActivity.java
+          test -f YouTubeActivity.java
           test -f unyil_logo.png
 
       - name: Proses plugin suara dan overlay
@@ -90,13 +91,14 @@ jobs:
           cp OverlayPlugin.java android/app/src/main/java/com/unyil/asisten/
           cp FloatingService.java android/app/src/main/java/com/unyil/asisten/
           cp SoundBoardActivity.java android/app/src/main/java/com/unyil/asisten/
+          cp YouTubeActivity.java android/app/src/main/java/com/unyil/asisten/
 
       - name: Pasang logo gelembung
         run: |
           mkdir -p android/app/src/main/res/drawable
           cp unyil_logo.png android/app/src/main/res/drawable/unyil_logo.png
 
-      - name: Atur izin Android dan service overlay
+      - name: Atur izin Android, service, dan YouTube PiP
         run: |
           python3 - <<'PY'
           import re
@@ -138,7 +140,7 @@ jobs:
           if "com.unyil.asisten.FloatingService" not in m:
               m = m.replace("</application>", service + "\n</application>", 1)
 
-          activity = """
+          sound_activity = """
               <activity
                   android:name="com.unyil.asisten.SoundBoardActivity"
                   android:exported="false"
@@ -148,7 +150,21 @@ jobs:
           """
 
           if "com.unyil.asisten.SoundBoardActivity" not in m:
-              m = m.replace("</application>", activity + "\n</application>", 1)
+              m = m.replace("</application>", sound_activity + "\n</application>", 1)
+
+          youtube_activity = """
+              <activity
+                  android:name="com.unyil.asisten.YouTubeActivity"
+                  android:exported="false"
+                  android:supportsPictureInPicture="true"
+                  android:resizeableActivity="true"
+                  android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              </activity>
+          """
+
+          if "com.unyil.asisten.YouTubeActivity" not in m:
+              m = m.replace("</application>", youtube_activity + "\n</application>", 1)
 
           p.write_text(m)
           PY
