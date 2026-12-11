@@ -1,4 +1,3 @@
-
 package com.unyil.asisten;
 
 import android.app.Service;
@@ -516,8 +515,6 @@ public class FloatingService extends Service {
                 dp(8)
             );
 
-            // Teks memiliki bayangan agar terbaca,
-            // tetapi tidak memakai kotak atau latar hitam.
             commentOverlay.setShadowLayer(
                 dp(5),
                 1,
@@ -553,7 +550,13 @@ public class FloatingService extends Service {
             } else {
                 wm.updateViewLayout(commentOverlay, commentParams);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            android.util.Log.e(
+                "UNYIL_COMMENT",
+                "Gagal menampilkan komentar",
+                e
+            );
+        }
     }
 
     // HILANGKAN KOMENTAR DARI LAYAR
@@ -2147,14 +2150,23 @@ public class FloatingService extends Service {
         );
 
         content.addView(testChat);
+
+        // PERBAIKAN TES KOMENTAR:
+        // SUARA DAN GELEMBUNG KOMENTAR MUNCUL BERSAMAAN.
+
         testChat.setOnClickListener(v -> {
             saveSettings();
 
-            speak(
-                chatName.isChecked()
-                    ? "Budi berkomentar: Halo semuanya, apa kabar?"
-                    : "Halo semuanya, apa kabar?"
-            );
+            String nama = "unyil_tes";
+            String komentar = "Halo semuanya, apa kabar?";
+
+            String suara = chatName.isChecked()
+                ? "Budi berkomentar: " + komentar
+                : komentar;
+
+            String tampilan = "@" + nama + "\n" + komentar;
+
+            putarSuara(suara, false, 0, tampilan);
         });
 
         content.addView(title("🎁 UCAPAN PENGIRIM GIFT"));
@@ -2368,8 +2380,6 @@ public class FloatingService extends Service {
 
         content.addView(openApp);
         openApp.setOnClickListener(v -> openMainApp());
-
-        // PERBAIKAN: TINGGI SCROLLVIEW DAN PANEL DITENTUKAN JELAS
 
         int scrollHeight = getPanelScrollHeight();
 
