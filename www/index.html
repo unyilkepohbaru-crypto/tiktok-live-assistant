@@ -28,12 +28,13 @@ label{display:block;margin-top:12px;color:#dce8f5}
 #log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
 input[type=checkbox],input[type=range]{width:auto}
 /* Tampilan APK: halaman utama hanya untuk mengaktifkan atau mematikan gelembung. */
-body.native-app .panel:not(:first-of-type){display:none}
-body.native-app .panel:first-of-type h3,
-body.native-app .panel:first-of-type p,
-body.native-app .panel:first-of-type .status{display:none}
-body.native-app .panel:first-of-type{margin-top:22px}
-body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size:16px}
+/* Panel overlay adalah div kedua di dalam main; div pertama adalah subtitle. */
+body.native-app main > .panel:not(:nth-of-type(2)){display:none}
+body.native-app main > .panel:nth-of-type(2) h3,
+body.native-app main > .panel:nth-of-type(2) p,
+body.native-app main > .panel:nth-of-type(2) .status{display:none}
+body.native-app main > .panel:nth-of-type(2){display:block;margin-top:22px}
+body.native-app main > .panel:nth-of-type(2) button{display:block;margin:10px 0;padding:16px;font-size:16px}
 </style>
 </head>
 
