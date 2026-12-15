@@ -62,6 +62,9 @@ import io.socket.client.Socket;
 
 public class FloatingService extends Service {
 
+    public static final String ACTION_SHOW_BUBBLE =
+        "com.unyil.asisten.SHOW_BUBBLE";
+
     private static final String SERVER =
         "https://tiktok-live-assistant-production-ba932767.up.railway.app";
 
@@ -354,6 +357,16 @@ public class FloatingService extends Service {
 
         showBubble();
         setupSocket();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_SHOW_BUBBLE.equals(intent.getAction())) {
+            if (bubble == null && panel == null) {
+                showBubble();
+            }
+        }
+        return START_STICKY;
     }
 
     // NOTIFIKASI
@@ -1192,6 +1205,17 @@ public class FloatingService extends Service {
             bubbleText,
             new LinearLayout.LayoutParams(0, -2, 1)
         );
+
+        // X hanya menyembunyikan gelembung; service dan LIVE tetap berjalan.
+        Button closeBubble = makeButton("×", 0xFFB83232);
+        closeBubble.setTextSize(18);
+        closeBubble.setMinWidth(0);
+        closeBubble.setPadding(0, 0, 0, 0);
+        layout.addView(
+            closeBubble,
+            new LinearLayout.LayoutParams(dp(36), dp(36))
+        );
+        closeBubble.setOnClickListener(v -> removeBubble());
 
         bubble = layout;
         updateStatus();
