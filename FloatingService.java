@@ -1176,7 +1176,10 @@ public class FloatingService extends Service {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.HORIZONTAL);
         layout.setGravity(Gravity.CENTER_VERTICAL);
-        layout.setPadding(dp(12), dp(8), dp(12), dp(8));
+        layout.setPadding(dp(10), dp(7), dp(8), dp(7));
+        // Satu latar membungkus logo, tulisan, dan tombol X.
+        layout.setBackground(background(0xEE102A43, 32));
+        layout.setClipToOutline(true);
 
         ImageView logo = new ImageView(this);
         Bitmap logoBitmap = loadUnyilLogo();
@@ -1210,11 +1213,14 @@ public class FloatingService extends Service {
         Button closeBubble = makeButton("×", 0xFFB83232);
         closeBubble.setTextSize(18);
         closeBubble.setMinWidth(0);
+        closeBubble.setMinHeight(0);
+        closeBubble.setGravity(Gravity.CENTER);
         closeBubble.setPadding(0, 0, 0, 0);
-        layout.addView(
-            closeBubble,
-            new LinearLayout.LayoutParams(dp(36), dp(36))
-        );
+        closeBubble.setBackground(background(0xFFB83232, 18));
+        LinearLayout.LayoutParams closeParams =
+            new LinearLayout.LayoutParams(dp(32), dp(32));
+        closeParams.leftMargin = dp(6);
+        layout.addView(closeBubble, closeParams);
         closeBubble.setOnClickListener(v -> removeBubble());
 
         bubble = layout;
