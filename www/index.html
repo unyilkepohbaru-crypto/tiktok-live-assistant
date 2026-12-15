@@ -31,10 +31,7 @@ input[type=checkbox],input[type=range]{width:auto}
 /* Panel overlay adalah div kedua di dalam main; div pertama adalah subtitle. */
 body.native-app main > .panel{display:none}
 body.native-app #activateBubbleButton{display:flex}
-body.native-app #stopBubbleButton{display:block}
-body.native-app #bubbleControls{display:block;margin-top:12px}
-body.native-app #bubbleControls .status{display:none}
-body.native-app #bubbleControls button{margin:8px 0;padding:14px;font-size:15px}
+body.native-app #bubbleControls{display:none}
 </style>
 </head>
 
@@ -50,7 +47,6 @@ body.native-app #bubbleControls button{margin:8px 0;padding:14px;font-size:15px}
 <div class="panel" id="bubbleControls">
 <h3>🔵 OVERLAY ANDROID</h3>
 <p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
-<button id="stopBubbleButton" class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
 <div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
 </div>
 
