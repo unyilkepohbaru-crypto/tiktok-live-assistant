@@ -640,7 +640,7 @@ public class FloatingService extends Service {
             : new Locale("id", "ID");
 
         tts.setLanguage(locale);
-        tts.setPitch(1.3f);
+        tts.setPitch(1.1f);
 
         double speed = settings.optDouble("speed", 1.0);
         tts.setSpeechRate((float) speed);
