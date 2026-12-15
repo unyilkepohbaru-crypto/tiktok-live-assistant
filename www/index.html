@@ -29,12 +29,12 @@ label{display:block;margin-top:12px;color:#dce8f5}
 input[type=checkbox],input[type=range]{width:auto}
 /* Tampilan APK: halaman utama hanya untuk mengaktifkan atau mematikan gelembung. */
 /* Panel overlay adalah div kedua di dalam main; div pertama adalah subtitle. */
-body.native-app main > .panel:not(:nth-of-type(2)){display:none}
-body.native-app main > .panel:nth-of-type(2) h3,
-body.native-app main > .panel:nth-of-type(2) p,
-body.native-app main > .panel:nth-of-type(2) .status{display:none}
-body.native-app main > .panel:nth-of-type(2){display:block;margin-top:22px}
-body.native-app main > .panel:nth-of-type(2) button{display:block;margin:10px 0;padding:16px;font-size:16px}
+body.native-app main > .panel{display:none}
+body.native-app #activateBubbleButton{display:flex}
+body.native-app #stopBubbleButton{display:block}
+body.native-app #bubbleControls{display:block;margin-top:12px}
+body.native-app #bubbleControls .status{display:none}
+body.native-app #bubbleControls button{margin:8px 0;padding:14px;font-size:15px}
 </style>
 </head>
 
@@ -43,14 +43,14 @@ body.native-app main > .panel:nth-of-type(2) button{display:block;margin:10px 0;
 <main>
 
 <img src="./logo-unyil.png" class="logo" alt="Logo UNYIL ASISTEN">
+<button id="activateBubbleButton" onclick="aktifkanOverlay()" style="display:none;width:132px;height:132px;margin:14px auto;border-radius:50%;background:linear-gradient(145deg,#12c9f2,#0879c8);border:4px solid #8cecff;box-shadow:0 0 22px #08a9d6;color:white;font-weight:bold;font-size:16px;line-height:1.25">AKTIFKAN<br>GELEMBUNG</button>
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
 
-<div class="panel">
+<div class="panel" id="bubbleControls">
 <h3>🔵 OVERLAY ANDROID</h3>
 <p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
-<button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
-<button class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
+<button id="stopBubbleButton" class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
 <div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
 </div>
 
