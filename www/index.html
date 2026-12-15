@@ -27,10 +27,18 @@ label{display:block;margin-top:12px;color:#dce8f5}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
 input[type=checkbox],input[type=range]{width:auto}
+/* Tampilan APK: halaman utama hanya untuk mengaktifkan atau mematikan gelembung. */
+body.native-app .panel:not(:first-of-type){display:none}
+body.native-app .panel:first-of-type h3,
+body.native-app .panel:first-of-type p,
+body.native-app .panel:first-of-type .status{display:none}
+body.native-app .panel:first-of-type{margin-top:22px}
+body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size:16px}
 </style>
 </head>
 
 <body>
+<script>if(window.Capacitor?.isNativePlatform?.())document.body.classList.add("native-app");</script>
 <main>
 
 <img src="./logo-unyil.png" class="logo" alt="Logo UNYIL ASISTEN">
@@ -41,7 +49,7 @@ input[type=checkbox],input[type=range]{width:auto}
 <h3>🔵 OVERLAY ANDROID</h3>
 <p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
 <button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
-<button class="danger" onclick="hentikanOverlay()">HENTIKAN GELEMBUNG</button>
+<button class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
 <div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
 </div>
 
