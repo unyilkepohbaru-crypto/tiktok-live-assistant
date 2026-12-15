@@ -22,6 +22,13 @@ label{display:block;margin-top:12px;color:#dce8f5}
 .status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
+/* Tampilan APK: hanya kontrol gelembung; pengaturan tetap tersedia di dalam gelembung. */
+body.native-app .panel:not(:first-of-type){display:none}
+body.native-app .panel:first-of-type h3,
+body.native-app .panel:first-of-type p,
+body.native-app .panel:first-of-type .status{display:none}
+body.native-app .panel:first-of-type{margin-top:22px}
+body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size:16px}
 </style>
 </head>
 <body>
@@ -35,7 +42,7 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <h3>🔵 OVERLAY ANDROID</h3>
 <p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
 <button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
-<button class="danger" onclick="hentikanOverlay()">HENTIKAN GELEMBUNG</button>
+<button class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
 <div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
 </div>
 
@@ -107,6 +114,7 @@ label{display:block;margin-top:12px;color:#dce8f5}
 <script src="./mobile-overlay.js"></script>
 
 <script>
+if(window.Capacitor?.isNativePlatform?.())document.body.classList.add("native-app");
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
 const socket=io(SERVER);
 const $=id=>document.getElementById(id);
