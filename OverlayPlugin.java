@@ -130,6 +130,7 @@ public class OverlayPlugin extends Plugin {
                 getContext(),
                 FloatingService.class
             );
+            service.setAction(FloatingService.ACTION_SHOW_BUBBLE);
 
             if (Build.VERSION.SDK_INT >= 26) {
                 getContext().startForegroundService(service);
