@@ -205,6 +205,12 @@ speaking=false;
 log("Suara dihentikan");
 }
 
+function pilihSuaraGoogle(){
+if(!voices.length || window.Capacitor?.isNativePlatform?.())return;
+const google=voices.find(v=>/google/i.test(v.name)&&/^id[-_]ID$/i.test(v.lang))
+|| voices.find(v=>/^id[-_]ID$/i.test(v.lang));
+if(google)$("voiceSelect").value=google.name;
+}
 function loadVoices(){
 if(!("speechSynthesis" in window))return;
 voices=speechSynthesis.getVoices();
@@ -215,6 +221,7 @@ o.value=v.name;
 o.textContent=v.name+" ("+v.lang+")";
 $("voiceSelect").appendChild(o);
 });
+pilihSuaraGoogle();
 }
 if("speechSynthesis" in window){
 speechSynthesis.onvoiceschanged=loadVoices;
@@ -290,12 +297,13 @@ const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 Object.keys(data).forEach(id=>{
 if($(id)){
 if($(id).type==="checkbox")$(id).checked=data[id];
-else $(id).value=data[id];
+else if(id!=="voiceSelect")$(id).value=data[id];
 }
 });
 }catch(e){}
 }
 loadSettings();
+pilihSuaraGoogle();
 
 $("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
 ?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
