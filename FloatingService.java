@@ -278,7 +278,8 @@ public class FloatingService extends Service {
             currentHandle = settings.optString("username", "");
         }
 
-        selectedVoice = settings.optString("voiceSelect", "");
+        selectedVoice = "";
+        try { settings.put("voiceSelect", ""); } catch (Exception ignored) {}
 
         prefs.edit()
             .putString("unyilSettings", settings.toString())
@@ -653,7 +654,7 @@ public class FloatingService extends Service {
             : new Locale("id", "ID");
 
         tts.setLanguage(locale);
-        tts.setPitch(1.1f);
+        tts.setPitch(1.0f);
 
         double speed = settings.optDouble("speed", 1.0);
         tts.setSpeechRate((float) speed);
