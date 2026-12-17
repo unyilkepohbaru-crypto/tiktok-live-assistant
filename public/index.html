@@ -283,7 +283,7 @@ async function playQueue(){
     u.lang=$("language").value;
     u.rate=Number($("speed").value);
     u.volume=Number($("volume").value);
-    u.pitch=1.2;
+    u.pitch=0.95;
 
     const v=voices.find(x=>x.name===$("voiceSelect").value);
     if(v)u.voice=v;
