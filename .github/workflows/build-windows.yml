@@ -1,0 +1,48 @@
+name: Build UNYIL ASISTEN Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "windows-app/**"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install PySide6 PyInstaller Pillow
+
+      - name: Prepare app icon
+        run: |
+          python -c "from PIL import Image; Image.open('unyil_logo.png').convert('RGBA').save('windows-app/unyil_logo.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])"
+
+      - name: Build Windows application
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onefile --name "UNYIL-ASISTEN" --icon "windows-app/unyil_logo.ico" --add-data "windows-app/unyil_logo.ico;." windows-app/unyil_asisten.py
+
+      - name: Package
+        run: |
+          Compress-Archive -Path "dist/UNYIL-ASISTEN.exe" -DestinationPath "UNYIL-ASISTEN-Windows.zip" -Force
+
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNYIL-ASISTEN-Windows
+          path: UNYIL-ASISTEN-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
