@@ -71,7 +71,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>👋 Ucapan Orang Masuk</h3>
 <label><input type="checkbox" id="joinEnabled" style="width:auto"> Aktifkan ucapan orang masuk</label>
 <label>Kalimat ucapan</label>
-<input id="joinText" value="Halo {nama}, selamat datang di live kami!">
+<input id="joinText" value="Halo {nama}, sugeng rawuh rek! Monggo pinarak.">
 <button class="secondary" onclick="testJoin()">TES UCAPAN MASUK</button>
 </div>
 
@@ -87,7 +87,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>🎁 Ucapan Pengirim Gift</h3>
 <label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
 <label>Kalimat ucapan gift</label>
-<textarea id="giftText" rows="3">Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!</textarea>
+<textarea id="giftText" rows="3">Matur nuwun {nama} wis ngirim {gift}. Mugo rejekine tambah lancar, rek!</textarea>
 <button class="secondary" onclick="testGift()">TES UCAPAN GIFT</button>
 </div>
 
@@ -95,7 +95,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>❤️ Ucapan Follow</h3>
 <label><input type="checkbox" id="followEnabled" style="width:auto"> Aktifkan ucapan Follow otomatis</label>
 <label>Kalimat ucapan Follow</label>
-<textarea id="followText" rows="2">Terima kasih kak {nama} sudah Follow!</textarea>
+<textarea id="followText" rows="2">Matur nuwun {nama} wis follow, rek!</textarea>
 <button class="secondary" onclick="testFollow()">TES UCAPAN FOLLOW</button>
 </div>
 
@@ -103,7 +103,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>🔄 Ucapan Share</h3>
 <label><input type="checkbox" id="shareEnabled" style="width:auto"> Aktifkan ucapan Share otomatis</label>
 <label>Kalimat ucapan Share</label>
-<textarea id="shareText" rows="2">Terima kasih kak {nama} sudah Share live ini!</textarea>
+<textarea id="shareText" rows="2">Matur nuwun {nama} wis share live iki, rek!</textarea>
 <button class="secondary" onclick="testShare()">TES UCAPAN SHARE</button>
 </div>
 
@@ -111,8 +111,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>🔊 Pengaturan Suara Android</h3>
 <label>Bahasa</label>
 <select id="language">
-<option value="id-ID">Bahasa Indonesia</option>
-<option value="en-US">English</option>
+<option value="id-ID">Bahasa Jawa Timuran</option>
 </select>
 
 <label>Pilihan suara</label>
@@ -357,7 +356,7 @@ if("speechSynthesis" in window){
 }
 
 function testVoice(){
- speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");
+ speak("Halo rek, iki swarane Unyil Asisten. Matur nuwun wis gabung.");
 }
 
 function testJoin(){
@@ -367,8 +366,8 @@ function testJoin(){
 function testComment(){
  speak(
   $("chatName").checked
-  ?"Budi berkomentar: Halo semuanya, apa kabar?"
-  :"Halo semuanya, apa kabar?"
+  ?"Budi ngomong: Halo rek, piye kabare kabeh?"
+  :"Halo rek, piye kabare kabeh?"
  );
 }
 
@@ -585,13 +584,19 @@ function loadSettings(){
  try{
   const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 
-  if(!data.followText){
-   data.followText="Terima kasih kak {nama} sudah Follow!";
-  }
+  // Migrasi kalimat bawaan lama ke Bahasa Jawa Timuran.
+  const migrasi={
+   joinText:["Halo {nama}, selamat datang di live kami!","Halo {nama}, sugeng rawuh rek! Monggo pinarak."],
+   giftText:["Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!","Matur nuwun {nama} wis ngirim {gift}. Mugo rejekine tambah lancar, rek!"],
+   followText:["Terima kasih kak {nama} sudah Follow!","Matur nuwun {nama} wis follow, rek!"],
+   shareText:["Terima kasih kak {nama} sudah Share live ini!","Matur nuwun {nama} wis share live iki, rek!"]
+  };
+  Object.entries(migrasi).forEach(([id,teks])=>{
+   if(!data[id] || data[id]===teks[0]) data[id]=teks[1];
+  });
 
-  if(!data.shareText){
-   data.shareText="Terima kasih kak {nama} sudah Share live ini!";
-  }
+  // Tetap memakai mesin suara Google/Indonesia agar dukungan suara di HP dan Chrome terjaga.
+  data.language="id-ID";
 
   Object.keys(data).forEach(id=>{
    if($(id)){
