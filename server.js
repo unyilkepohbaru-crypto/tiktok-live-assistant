@@ -235,7 +235,7 @@ async function mulaiLive(username, ownerSocketId) {
   const connection = new TikTokLiveConnection(username, {
     processInitialData: false,
     fetchRoomInfoOnConnect: true,
-    enableExtendedGiftInfo: false
+    enableExtendedGiftInfo: true
   });
 
   session.connection = connection;
@@ -328,22 +328,34 @@ async function mulaiLive(username, ownerSocketId) {
     if (!sesiAktif(session, key, myGeneration)) return;
 
     const user = event.user || {};
+    const details = event.giftDetails || {};
+    const giftName =
+      details.giftName ||
+      details.name ||
+      event.giftName ||
+      event.gift?.name ||
+      event.gift?.giftName ||
+      (event.giftId != null ? "Gift ID " + event.giftId : "Gift");
+
+    console.log("GIFT EVENT:", JSON.stringify({
+      giftName,
+      giftId: details.giftId ?? event.giftId ?? details.id ?? null,
+      giftType: details.giftType ?? event.giftType ?? null,
+      keys: Object.keys(event || {})
+    }));
 
     io.to(room).emit("live-event", {
       type: "gift",
       name: user.nickname || user.uniqueId || "Teman",
       username: user.uniqueId || "Teman",
-      giftName:
-        event.giftDetails?.giftName ||
-        event.giftName ||
-        "Gift",
+      giftName,
       giftId:
-        event.giftDetails?.giftId ??
+        details.giftId ??
         event.giftId ??
-        event.giftDetails?.id ??
+        details.id ??
         null,
       giftType:
-        event.giftDetails?.giftType ??
+        details.giftType ??
         event.giftType ??
         null,
       repeatCount: event.repeatCount || event.giftCount || 1,
