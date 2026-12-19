@@ -491,7 +491,7 @@ function pasangEventSocket(){
 
    if($("giftEnabled").checked){
     // Gift Sayang Aku (ikon oranye) mendapat ucapan TTS khusus.
-    const giftKey=String(gift).toLocaleLowerCase("id-ID").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const giftKey=String(gift).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     if(giftKey.includes("sayang aku")){
      speak("Awww, makasih Sayang Aku! Kamu memang paling istimewa! Hihihi!");
     }else{
