@@ -330,6 +330,8 @@ async function mulaiLive(username, ownerSocketId) {
     const user = event.user || {};
     const details = event.giftDetails || {};
     const giftName =
+      event.extendedGiftInfo?.name ||
+      event.extendedGiftInfo?.giftName ||
       details.giftName ||
       details.name ||
       event.giftName ||
@@ -350,13 +352,15 @@ async function mulaiLive(username, ownerSocketId) {
       username: user.uniqueId || "Teman",
       giftName,
       giftId:
-        details.giftId ??
         event.giftId ??
+        event.extendedGiftInfo?.id ??
+        details.giftId ??
         details.id ??
         null,
       giftType:
-        details.giftType ??
         event.giftType ??
+        event.extendedGiftInfo?.giftType ??
+        details.giftType ??
         null,
       repeatCount: event.repeatCount || event.giftCount || 1,
       at: Date.now(),
