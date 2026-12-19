@@ -490,12 +490,18 @@ function pasangEventSocket(){
    log("🎁 "+name+" mengirim "+gift+" x"+count);
 
    if($("giftEnabled").checked){
-    speak(
-     $("giftText").value
-      .replaceAll("{nama}",name)
-      .replaceAll("{gift}",gift)
-      .replaceAll("{jumlah}",String(count))
-    );
+    // Gift Sayang Aku (ikon oranye) mendapat ucapan TTS khusus.
+    const giftKey=String(gift).toLocaleLowerCase("id-ID").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    if(giftKey.includes("sayang aku")){
+     speak("Awww, makasih Sayang Aku! Kamu memang paling istimewa! Hihihi!");
+    }else{
+     speak(
+      $("giftText").value
+       .replaceAll("{nama}",name)
+       .replaceAll("{gift}",gift)
+       .replaceAll("{jumlah}",String(count))
+     );
+    }
    }
 
   }else if(type==="follow"){
