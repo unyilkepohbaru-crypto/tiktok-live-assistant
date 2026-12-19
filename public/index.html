@@ -487,21 +487,15 @@ function pasangEventSocket(){
    const gift=event.giftName||event.gift||"Gift";
    const count=Number(event.repeatCount||event.count||1);
 
-   log("🎁 "+name+" mengirim "+gift+" x"+count+(event.giftId!=null?" (ID: "+event.giftId+")":""));
+   log("🎁 "+name+" mengirim "+gift+" x"+count);
 
    if($("giftEnabled").checked){
-    // Gift Sayang Aku (ikon oranye) mendapat ucapan TTS khusus.
-    const giftKey=String(gift).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-    if(giftKey.includes("sayang aku") || giftKey.includes("cinta aku") || giftKey.includes("love oren")){
-     speak("Matur nuwun, "+name+" sampun absen. Hehehe!");
-    }else{
-     speak(
-      $("giftText").value
-       .replaceAll("{nama}",name)
-       .replaceAll("{gift}",gift)
-       .replaceAll("{jumlah}",String(count))
-     );
-    }
+    speak(
+     $("giftText").value
+      .replaceAll("{nama}",name)
+      .replaceAll("{gift}",gift)
+      .replaceAll("{jumlah}",String(count))
+    );
    }
 
   }else if(type==="follow"){
