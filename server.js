@@ -337,6 +337,15 @@ async function mulaiLive(username, ownerSocketId) {
         event.giftDetails?.giftName ||
         event.giftName ||
         "Gift",
+      giftId:
+        event.giftDetails?.giftId ??
+        event.giftId ??
+        event.giftDetails?.id ??
+        null,
+      giftType:
+        event.giftDetails?.giftType ??
+        event.giftType ??
+        null,
       repeatCount: event.repeatCount || event.giftCount || 1,
       at: Date.now(),
       connectedAt: session.connectedAt
