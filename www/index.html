@@ -711,7 +711,7 @@ socket.on("live-event",event=>{
         if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
           lastEvents[ramalKey]=Date.now();
           log("🔮 RAMALAN OTOMATIS untuk "+name+" berdasarkan tanggal lahir.");
-          speak(hasilRamal,"zodiac","id-ID");
+          speak("Ada ramalan zodiak untuk "+name+". "+hasilRamal,"normal","id-ID");
         }
       }
     }
