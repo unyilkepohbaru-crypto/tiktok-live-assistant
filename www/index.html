@@ -32,6 +32,9 @@ input[type=checkbox],input[type=range]{width:auto}
 body.native-app main > .panel{display:none}
 body.native-app #activateBubbleButton{display:flex}
 body.native-app #bubbleControls{display:none}
+body.native-app #zodiacPanel.active{display:block}
+.zodiac-panel{display:none}
+.zodiac-panel.active{display:block}
 </style>
 </head>
 
@@ -43,6 +46,20 @@ body.native-app #bubbleControls{display:none}
 <button id="activateBubbleButton" onclick="aktifkanOverlay()" style="display:flex;align-items:center;justify-content:center;text-align:center;width:132px;height:132px;margin:14px auto;border-radius:50%;background:linear-gradient(145deg,#12c9f2,#0879c8);border:4px solid #8cecff;box-shadow:0 0 22px #08a9d6;color:white;font-weight:bold;font-size:16px;line-height:1.25">AKTIFKAN<br>GELEMBUNG</button>
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
+<button id="zodiacToggle" class="secondary" onclick="toggleZodiac()" style="max-width:220px;display:block;margin:14px auto">♈ BUKA ZODIAK</button>
+<div class="panel zodiac-panel" id="zodiacPanel">
+<h3>🔮 UNYIL ZODIAK HARI INI</h3>
+<p class="small">Pilih zodiak untuk membaca ramalan cinta, rezeki, dan keberuntungan hari ini.</p>
+<label>Pilih zodiak</label>
+<select id="zodiacSign">
+<option value="0">Aries (21 Maret–19 April)</option><option value="1">Taurus (20 April–20 Mei)</option><option value="2">Gemini (21 Mei–20 Juni)</option><option value="3">Cancer (21 Juni–22 Juli)</option><option value="4">Leo (23 Juli–22 Agustus)</option><option value="5">Virgo (23 Agustus–22 September)</option><option value="6">Libra (23 September–22 Oktober)</option><option value="7">Scorpio (23 Oktober–21 November)</option><option value="8">Sagittarius (22 November–21 Desember)</option><option value="9">Capricorn (22 Desember–19 Januari)</option><option value="10">Aquarius (20 Januari–18 Februari)</option><option value="11">Pisces (19 Februari–20 Maret)</option>
+</select>
+<button onclick="bacaZodiak()">BACA RAMALAN</button>
+<div class="status" id="zodiacResult">Ramalan harian akan muncul di sini.</div>
+<button class="secondary" onclick="suaraZodiak()">🔊 SUARAKAN RAMALAN</button>
+<button class="secondary" onclick="toggleZodiac()">TUTUP ZODIAK</button>
+<p class="small">Catatan: ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.</p>
+</div>
 
 <div class="panel" id="bubbleControls">
 <h3>🔵 OVERLAY ANDROID</h3>
@@ -336,6 +353,18 @@ async function playQueue(){
     setTimeout(playQueue,50);
   }
 }
+
+// ZODIAK HARIAN TANPA API BERBAYAR
+let ramalanTerakhir="";
+const zodiacSigns=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+const zodiacText={
+ cinta:["Ada kesempatan memperbaiki komunikasi. Dengarkan dengan hati yang tenang.","Tunjukkan perhatian lewat tindakan kecil dan tulus.","Jangan terburu-buru mengambil kesimpulan dalam hubungan.","Hari yang baik untuk memberi ruang dan saling memahami."],
+ rezeki:["Atur pengeluaran dan utamakan kebutuhan penting.","Peluang kecil bisa bermanfaat jika dikelola dengan teliti.","Fokus pada pekerjaan yang sudah ada sebelum mengambil langkah baru.","Kesabaran dan konsistensi membantu membuka kesempatan."],
+ hoki:["Keberuntungan datang saat kamu berani mencoba dengan perhitungan.","Manfaatkan kesempatan untuk belajar hal baru.","Jaga sikap positif dan tetap realistis.","Hari ini cocok untuk merapikan rencana ke depan."]
+};
+function toggleZodiac(){const p=$("zodiacPanel");p.classList.toggle("active");$("zodiacToggle").textContent=p.classList.contains("active")?"🔮 TUTUP ZODIAK":"♈ BUKA ZODIAK";}
+function bacaZodiak(){const n=Number($("zodiacSign").value);const day=Math.floor(Date.now()/86400000);const pick=(arr,k)=>arr[(day+n*3+k)%arr.length];const sign=zodiacSigns[n];ramalanTerakhir="Ramalan "+sign+" hari ini. Cinta: "+pick(zodiacText.cinta,0)+" Rezeki: "+pick(zodiacText.rezeki,1)+" Keberuntungan: "+pick(zodiacText.hoki,2);$("zodiacResult").textContent=ramalanTerakhir;}
+function suaraZodiak(){if(!ramalanTerakhir)bacaZodiak();speak(ramalanTerakhir,"normal","id-ID");}
 
 // PILIHAN SUARA
 
