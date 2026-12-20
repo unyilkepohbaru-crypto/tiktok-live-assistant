@@ -5,46 +5,89 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNYIL ASISTEN</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial}
+body{
+ margin:0;padding:18px;color:white;font-family:Arial,sans-serif;
+ min-height:100vh;
+ background:radial-gradient(ellipse at top,#123d68,#101c35 48%,#070d1b);
+}
 main{max-width:650px;margin:auto}
-.panel{background:#1d293b;padding:16px;border-radius:14px;margin:14px 0}
-.logo{display:block;width:140px;height:140px;object-fit:contain;margin:5px auto}
-h1{text-align:center;color:#52d9ff}
-.sub{text-align:center;color:#b7c5d8}
-input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
-input,select,textarea{background:white;color:#111}
-button{background:#08a9d6;color:white;font-weight:bold}
-.secondary{background:#46556b}
-.danger{background:#c74343}
-label{display:block;margin-top:12px;color:#dce8f5}
-.status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
+.panel{
+ background:linear-gradient(145deg,rgba(24,53,85,.97),rgba(13,27,49,.99));
+ border:1px solid rgba(67,190,255,.25);
+ box-shadow:0 5px 22px rgba(0,153,255,.09);
+ padding:16px;border-radius:16px;margin:14px 0;
+}
+.logo{
+ display:block;width:140px;height:140px;object-fit:contain;
+ margin:5px auto;filter:drop-shadow(0 0 15px #00bfff);
+}
+h1{text-align:center;color:#55dfff;text-shadow:0 0 15px #008cff}
+h3{color:#55dfff}
+.sub{text-align:center;color:#b7d9f5}
+input,select,textarea,button{
+ width:100%;padding:12px;margin:6px 0;
+ border:0;border-radius:9px;font-size:15px;
+}
+input,select,textarea{background:#eef7ff;color:#111}
+button{
+ background:linear-gradient(90deg,#087dcc,#04bce8);
+ color:white;font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.5}
+.secondary{background:#344d6c}
+.danger{background:#bd3d52}
+label{display:block;margin-top:12px;color:#dcecff}
+.status{
+ padding:10px;background:#09182d;border:1px solid #1d527c;
+ border-radius:8px;margin-top:10px;overflow-wrap:anywhere;
+}
 .small{font-size:12px;color:#aabbd0}
-#log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
-/* Tampilan APK: hanya kontrol gelembung; pengaturan tetap tersedia di dalam gelembung. */
-body.native-app .panel:not(:first-of-type){display:none}
-body.native-app .panel:first-of-type h3,
-body.native-app .panel:first-of-type p,
-body.native-app .panel:first-of-type .status{display:none}
-body.native-app .panel:first-of-type{margin-top:22px}
-body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size:16px}
+#log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+/* Tampilan APK: halaman utama hanya untuk mengaktifkan atau mematikan gelembung. */
+/* Panel overlay adalah div kedua di dalam main; div pertama adalah subtitle. */
+body.native-app main > .panel{display:none}
+body.native-app #activateBubbleButton{display:flex}
+body.native-app #bubbleControls{display:none}
+body.native-app #zodiacPanel.active{display:block}
+.zodiac-panel{display:none}
+.zodiac-panel.active{display:block}
+
 </style>
 </head>
+
 <body>
 <main>
 
-<img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png" class="logo" alt="Logo">
+<img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png"
+ class="logo" alt="Logo">
+
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
-
-<div class="panel">
-<h3>🔵 OVERLAY ANDROID</h3>
-<p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
-<button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
-<button class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
-<div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
+<button id="zodiacToggle" class="secondary" onclick="toggleZodiac()" style="max-width:220px;display:block;margin:14px auto">♈ BUKA ZODIAK</button>
+<div class="panel zodiac-panel" id="zodiacPanel">
+<h3>🔮 UNYIL ZODIAK HARI INI</h3>
+<p class="small">Pilih zodiak untuk membaca ramalan cinta, rezeki, dan keberuntungan hari ini.</p>
+<label><input type="checkbox" id="zodiacAutoEnabled" checked> Ramal otomatis dari komentar tanggal lahir penonton</label>
+<p class="small">Penonton cukup komentar nama dan tanggal lahir, contoh: Budi 17-08-1995. UNYIL akan menyebut nama, menentukan zodiak, lalu membacakan ramalan otomatis.</p>
+<label>Pilih zodiak</label>
+<select id="zodiacSign">
+<option value="0">Aries (21 Maret–19 April)</option><option value="1">Taurus (20 April–20 Mei)</option><option value="2">Gemini (21 Mei–20 Juni)</option><option value="3">Cancer (21 Juni–22 Juli)</option><option value="4">Leo (23 Juli–22 Agustus)</option><option value="5">Virgo (23 Agustus–22 September)</option><option value="6">Libra (23 September–22 Oktober)</option><option value="7">Scorpio (23 Oktober–21 November)</option><option value="8">Sagittarius (22 November–21 Desember)</option><option value="9">Capricorn (22 Desember–19 Januari)</option><option value="10">Aquarius (20 Januari–18 Februari)</option><option value="11">Pisces (19 Februari–20 Maret)</option>
+</select>
+<label>Pilih jenis ramalan (30 pilihan)</label>
+<select id="zodiacTopic">
+<option value="cinta">1. Cinta</option><option value="jodoh">2. Jodoh</option><option value="rezeki">3. Rezeki</option><option value="keuangan">4. Keuangan</option><option value="karier">5. Karier</option><option value="usaha">6. Usaha dan bisnis</option><option value="keberuntungan">7. Keberuntungan</option><option value="kesehatan">8. Kesehatan</option><option value="keluarga">9. Keluarga</option><option value="persahabatan">10. Persahabatan</option><option value="hari">11. Ramalan hari ini</option><option value="minggu">12. Ramalan minggu ini</option><option value="bulan">13. Ramalan bulan ini</option><option value="asmara">14. Kehidupan asmara</option><option value="pasangan">15. Hubungan pasangan</option><option value="mantan">16. Kisah masa lalu</option><option value="pertemuan">17. Pertemuan baru</option><option value="peluang">18. Peluang baru</option><option value="tantangan">19. Tantangan hidup</option><option value="keputusan">20. Pengambilan keputusan</option><option value="perjalanan">21. Perjalanan</option><option value="pendidikan">22. Pendidikan</option><option value="kreativitas">23. Kreativitas</option><option value="emosi">24. Emosi dan suasana hati</option><option value="spiritual">25. Batin dan ketenangan</option><option value="angka">26. Angka keberuntungan</option><option value="warna">27. Warna keberuntungan</option><option value="sosial">28. Kehidupan sosial</option><option value="target">29. Target dan impian</option><option value="umum">30. Ramalan umum</option>
+</select>
+<button onclick="bacaZodiak()">BACA RAMALAN</button>
+<div class="status" id="zodiacResult">Ramalan harian akan muncul di sini.</div>
+<button class="secondary" onclick="suaraZodiak()">🔊 SUARAKAN RAMALAN</button>
+<button class="secondary" onclick="toggleZodiac()">TUTUP ZODIAK</button>
+<p class="small">Catatan: ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.</p>
 </div>
+
+
 
 <div class="panel">
 <h3>🔴 Koneksi TikTok LIVE</h3>
@@ -52,14 +95,14 @@ body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size
 <input id="username" placeholder="Masukkan username TikTok">
 <button onclick="connectLive()">HUBUNGKAN LIVE</button>
 <button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
-<div class="status" id="status">Belum terhubung</div>
+<div class="status" id="status">Menyiapkan koneksi server...</div>
 </div>
 
 <div class="panel">
 <h3>👋 Ucapan Orang Masuk</h3>
 <label><input type="checkbox" id="joinEnabled" style="width:auto"> Aktifkan ucapan orang masuk</label>
 <label>Kalimat ucapan</label>
-<input id="joinText" value="Halo {nama}, selamat datang di live kami!">
+<input id="joinText" value="Halo {nama}, sugeng rawuh rek! Monggo pinarak.">
 <button class="secondary" onclick="testJoin()">TES UCAPAN MASUK</button>
 </div>
 
@@ -68,37 +111,66 @@ body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size
 <label><input type="checkbox" id="chatEnabled" style="width:auto"> Aktifkan pembaca komentar</label>
 <label><input type="checkbox" id="chatName" style="width:auto"> Sebut nama pengirim komentar</label>
 <button onclick="testComment()">TES SUARA KOMENTAR</button>
+<div class="status" id="chatStatus">Pembaca komentar belum diperiksa.</div>
 </div>
 
 <div class="panel">
 <h3>🎁 Ucapan Pengirim Gift</h3>
 <label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
 <label>Kalimat ucapan gift</label>
-<textarea id="giftText" rows="3">Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!</textarea>
+<textarea id="giftText" rows="3">Matur nuwun {nama} wis ngirim {gift}. Mugo rejekine tambah lancar, rek!</textarea>
 <button class="secondary" onclick="testGift()">TES UCAPAN GIFT</button>
+</div>
+
+<div class="panel">
+<h3>❤️ Ucapan Follow</h3>
+<label><input type="checkbox" id="followEnabled" style="width:auto"> Aktifkan ucapan Follow otomatis</label>
+<label>Kalimat ucapan Follow</label>
+<textarea id="followText" rows="2">Matur nuwun {nama} wis follow, rek!</textarea>
+<button class="secondary" onclick="testFollow()">TES UCAPAN FOLLOW</button>
+</div>
+
+<div class="panel">
+<h3>🔄 Ucapan Share</h3>
+<label><input type="checkbox" id="shareEnabled" style="width:auto"> Aktifkan ucapan Share otomatis</label>
+<label>Kalimat ucapan Share</label>
+<textarea id="shareText" rows="2">Matur nuwun {nama} wis share live iki, rek!</textarea>
+<button class="secondary" onclick="testShare()">TES UCAPAN SHARE</button>
 </div>
 
 <div class="panel">
 <h3>🔊 Pengaturan Suara Android</h3>
 <label>Bahasa</label>
 <select id="language">
-<option value="id-ID">Bahasa Indonesia</option>
-<option value="en-US">English</option>
+<option value="id-ID">Bahasa Jawa Timuran</option>
 </select>
-<label>Pilihan suara (untuk browser)</label>
-<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
+
+<label>Pilihan suara</label>
+<select id="voiceSelect">
+<option value="">Otomatis dari perangkat</option>
+</select>
+
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
+
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+
 <button onclick="testVoice()">🔊 TES SUARA</button>
 <button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
 <div class="small" id="voiceStatus">Memeriksa mesin suara...</div>
 </div>
 
 <div class="panel">
+<h3>📱 Overlay Android</h3>
+<button onclick="aktifkanOverlay()">AKTIFKAN OVERLAY</button>
+<button class="danger" onclick="hentikanOverlay()">MATIKAN OVERLAY</button>
+</div>
+
+<div class="panel">
 <h3>⚙️ Pengaturan</h3>
 <button onclick="saveSettings()">SIMPAN PENGATURAN</button>
+<div class="small" id="saveStatus"></div>
 </div>
 
 <div class="panel">
@@ -111,203 +183,626 @@ body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size
 
 <script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
 <script src="./tts-bridge.js"></script>
-<script src="./mobile-overlay.js"></script>
 
 <script>
-if(window.Capacitor?.isNativePlatform?.())document.body.classList.add("native-app");
+"use strict";
+
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
-const socket=io(SERVER);
 const $=id=>document.getElementById(id);
+
+let socket=null;
 let queue=[];
 let speaking=false;
 let voices=[];
-
-async function aktifkanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.aktifkan();
-$("overlayStatus").textContent="Periksa izin tampil di atas aplikasi lain. Jika diminta, izinkan lalu coba lagi.";
-}catch(e){
-$("overlayStatus").textContent="Overlay gagal: "+e.message;
-}
-}
-
-async function hentikanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.hentikan();
-$("overlayStatus").textContent="Perintah menghentikan overlay dikirim.";
-}catch(e){
-$("overlayStatus").textContent="Gagal: "+e.message;
-}
-}
+let lastEvents={};
+let overlayListenersReady=false;
+let lastOverlayConnected=false;
+let lastOverlayMessage="LIVE BELUM TERHUBUNG";
 
 function log(msg){
-const d=document.createElement("div");
-d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
-$("log").prepend(d);
+ const d=document.createElement("div");
+ d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
+ $("log").prepend(d);
 }
-function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
 
-async function speak(message){
-if(!message)return;
-queue.push(String(message));
-playQueue();
+function clearLog(){
+ $("log").textContent="Aktivitas dibersihkan.";
+}
+
+function ambilUsername(){
+ return $("username").value.trim().replace(/^@/,"");
+}
+
+// OVERLAY
+async function updateOverlayStatus(connected,message){
+ lastOverlayConnected=!!connected;
+ lastOverlayMessage=String(message||"");
+
+ try{
+  if(!window.Capacitor?.isNativePlatform?.())return;
+
+  const plugin=window.Capacitor.Plugins.FloatingOverlay;
+  if(!plugin)return;
+
+  await plugin.updateStatus({
+   connected:lastOverlayConnected,
+   message:lastOverlayMessage,
+   handle:ambilUsername()
+  });
+ }catch(e){
+  console.log("Status overlay:",e);
+ }
+}
+
+async function sinkronUsername(){
+ if(!ambilUsername())return;
+ await updateOverlayStatus(lastOverlayConnected,lastOverlayMessage);
+}
+
+async function pasangListenerOverlay(){
+ if(overlayListenersReady)return;
+ if(!window.Capacitor?.isNativePlatform?.())return;
+
+ const plugin=window.Capacitor.Plugins.FloatingOverlay;
+ if(!plugin)return;
+
+ overlayListenersReady=true;
+
+ await plugin.addListener("connectRequested",data=>{
+  const handle=String(data?.handle||"").trim().replace(/^@/,"");
+
+  if(!handle){
+   log("Username belum diisi dari panel melayang.");
+   return;
+  }
+
+  $("username").value=handle;
+  saveSettings(false);
+  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
+
+  if(socket?.connected){
+   $("status").textContent="Menghubungkan ke @"+handle;
+   socket.emit("connect-live",{handle:handle});
+  }else{
+   $("status").textContent="Server belum terhubung.";
+   log("Server belum terhubung.");
+  }
+ });
+
+ await plugin.addListener("disconnectRequested",()=>{
+  disconnectLive();
+ });
+
+ log("Penghubung panel melayang siap.");
+ sinkronUsername();
+}
+
+// ZODIAK DAN 30 JENIS RAMALAN
+// ZODIAK DAN 30 JENIS RAMALAN GRATIS (UNTUK HIBURAN)
+let ramalanTerakhir="";
+const zodiacSigns=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+const zodiacTopics={
+cinta:["Ada kesempatan memperbaiki komunikasi. Dengarkan dengan hati yang tenang.","Tunjukkan perhatian lewat tindakan kecil dan tulus.","Jangan terburu-buru mengambil kesimpulan dalam hubungan.","Kejujuran dan saling menghargai menjadi kunci."],
+jodoh:["Perluas pergaulan dan tetap menjadi diri sendiri.","Jangan memaksakan hubungan yang belum sejalan.","Kenali karakter seseorang sebelum melangkah lebih jauh.","Kesabaran memberi ruang bagi hubungan yang sehat."],
+rezeki:["Atur pengeluaran dan utamakan kebutuhan penting.","Peluang kecil bisa bermanfaat jika dikelola teliti.","Fokus pada pekerjaan sebelum mengambil langkah baru.","Konsistensi lebih penting daripada keputusan terburu-buru."],
+keuangan:["Periksa kembali anggaran dan hindari belanja impulsif.","Sisihkan sedikit demi sedikit untuk kebutuhan mendatang.","Bandingkan pilihan sebelum mengeluarkan uang.","Utamakan keamanan keuangan daripada gengsi."],
+karier:["Tunjukkan kemampuan melalui hasil kerja yang rapi.","Belajar keterampilan baru dapat membuka kesempatan.","Jaga komunikasi baik dengan rekan kerja.","Susun prioritas agar pekerjaan lebih terarah."],
+usaha:["Perhatikan kebutuhan pelanggan dan kualitas layanan.","Catat pemasukan serta pengeluaran dengan disiplin.","Promosi sederhana dan konsisten bisa membantu usaha.","Pertimbangkan risiko sebelum menambah modal."],
+keberuntungan:["Kesempatan baik bisa muncul dari hal sederhana.","Tetap terbuka pada pengalaman baru.","Persiapan membuatmu lebih siap saat peluang datang.","Sikap positif membantu melihat jalan keluar."],
+kesehatan:["Luangkan waktu untuk istirahat yang cukup.","Jaga pola makan dan cukup minum air.","Gerak ringan dapat membantu menjaga kebugaran.","Dengarkan kebutuhan tubuh dan jangan memaksakan diri."],
+keluarga:["Sediakan waktu untuk berbincang dengan keluarga.","Perhatian kecil dapat menghangatkan suasana rumah.","Selesaikan perbedaan dengan kepala dingin.","Saling membantu akan memperkuat hubungan."],
+persahabatan:["Hubungi teman yang sudah lama tidak disapa.","Jadilah pendengar yang baik bagi orang terdekat.","Jaga kepercayaan dan hindari salah paham.","Pertemanan sehat tumbuh dari sikap saling menghargai."],
+hari:["Fokus pada satu hal penting dan selesaikan dengan tenang.","Jangan biarkan hal kecil merusak semangatmu.","Hari ini cocok untuk merapikan rencana.","Ambil jeda sebelum membuat keputusan."],
+minggu:["Buat daftar prioritas untuk beberapa hari ke depan.","Selesaikan urusan tertunda secara bertahap.","Sisihkan waktu untuk keluarga dan diri sendiri.","Evaluasi langkahmu tanpa terlalu keras pada diri sendiri."],
+bulan:["Tetapkan tujuan yang masuk akal untuk bulan ini.","Perubahan kecil yang konsisten dapat memberi hasil.","Tinjau kembali rencana keuangan dan pekerjaan.","Beri ruang untuk belajar dari pengalaman."],
+asmara:["Ungkapkan perasaan dengan jujur dan lembut.","Hubungan membutuhkan perhatian dari kedua pihak.","Hindari menebak-nebak; bicarakan dengan baik.","Bangun kedekatan melalui waktu berkualitas."],
+pasangan:["Saling mendengar akan membantu menjaga keharmonisan.","Hargai perbedaan dan cari jalan tengah.","Berikan apresiasi atas usaha pasangan.","Jangan menunda percakapan penting."],
+mantan:["Jadikan pengalaman lama sebagai pelajaran.","Tidak semua hal perlu diulang atau disesali.","Fokus pada pemulihan dan kebahagiaan diri.","Masa lalu tidak harus menentukan langkah berikutnya."],
+pertemuan:["Bersikap ramah dapat membuka percakapan baru.","Kenali orang baru secara perlahan dan wajar.","Jadilah diri sendiri saat membangun relasi.","Pertemuan sederhana bisa memberi pengalaman berharga."],
+peluang:["Perhatikan kesempatan yang sesuai kemampuanmu.","Persiapkan diri sebelum menerima tanggung jawab baru.","Cari informasi lebih dulu sebelum melangkah.","Langkah kecil dapat menjadi awal perubahan."],
+tantangan:["Hadapi masalah satu per satu, jangan sekaligus.","Minta bantuan saat memang diperlukan.","Kesabaran dan rencana yang jelas akan membantu.","Jangan menyerah hanya karena proses terasa lambat."],
+keputusan:["Kumpulkan informasi sebelum menentukan pilihan.","Pertimbangkan manfaat dan risikonya dengan tenang.","Hindari keputusan besar saat sedang emosi.","Pilih langkah yang sejalan dengan tujuanmu."],
+perjalanan:["Periksa rencana dan kebutuhan sebelum berangkat.","Sisakan waktu agar perjalanan tidak terburu-buru.","Utamakan keselamatan dan kondisi tubuh.","Bersikap fleksibel jika rencana berubah."],
+pendidikan:["Buat jadwal belajar yang realistis.","Ulangi materi sedikit demi sedikit.","Jangan ragu bertanya saat belum memahami.","Konsistensi membantu proses belajar."],
+kreativitas:["Catat ide yang muncul meski terlihat sederhana.","Coba pendekatan baru untuk menyelesaikan pekerjaan.","Berikan waktu untuk bereksperimen.","Jangan takut memperbaiki hasil secara bertahap."],
+emosi:["Ambil napas dan beri waktu sebelum merespons.","Kenali perasaanmu tanpa menghakimi diri sendiri.","Bicarakan hal yang mengganggu dengan orang tepercaya.","Istirahat sejenak dapat membantu menjernihkan pikiran."],
+spiritual:["Luangkan waktu untuk berdoa atau merenung sesuai keyakinanmu.","Syukuri hal baik yang hadir hari ini.","Cari ketenangan melalui kegiatan yang menyehatkan batin.","Jaga niat baik dalam setiap langkah."],
+angka:["Angka hiburan hari ini: "+((new Date().getDate()*7+3)%99+1)+". Jangan jadikan angka ini dasar taruhan atau keputusan keuangan.","Angka pilihan hiburan: "+((new Date().getDate()*5+11)%90+1)+". Angka ini bukan prediksi hasil apa pun.","Angka refleksi hari ini: "+((new Date().getDate()*9+2)%99+1)+". Gunakan hanya sebagai hiburan.","Angka keberuntungan versi hiburan: "+((new Date().getDate()*3+17)%90+1)+". Tidak menjamin hasil."],
+warna:["Warna yang bisa kamu pilih hari ini adalah biru, sebagai pengingat untuk tetap tenang.","Coba warna hijau untuk memberi kesan segar dan seimbang.","Warna kuning bisa menjadi pengingat untuk tetap optimis.","Pilih warna favorit yang membuatmu nyaman dan percaya diri."],
+sosial:["Sapa orang di sekitarmu dengan tulus.","Jaga ucapan agar tidak menimbulkan salah paham.","Ikut kegiatan positif dapat memperluas pertemanan.","Hormati pendapat orang lain meski berbeda."],
+target:["Pecah impian besar menjadi langkah kecil.","Tentukan satu target utama yang bisa dikerjakan hari ini.","Evaluasi kemajuan tanpa membandingkan diri dengan orang lain.","Tetap konsisten meski hasil belum terlihat."],
+umum:["Jalani hari dengan tenang dan tetap realistis.","Ada hal yang bisa diperbaiki melalui komunikasi.","Utamakan hal penting dan jangan terburu-buru.","Percaya diri boleh, tetapi tetap pertimbangkan keadaan."]
+};
+function toggleZodiac(){const p=$("zodiacPanel");p.classList.toggle("active");$("zodiacToggle").textContent=p.classList.contains("active")?"🔮 TUTUP ZODIAK":"♈ BUKA ZODIAK";}
+function bacaZodiak(){
+ const n=Number($("zodiacSign").value);
+ const topic=$("zodiacTopic").value;
+ const day=Math.floor(Date.now()/86400000);
+ const list=zodiacTopics[topic]||zodiacTopics.umum;
+ const text=list[(day+n*3+Object.keys(zodiacTopics).indexOf(topic))%list.length];
+ const sign=zodiacSigns[n]||zodiacSigns[0];
+ const label=$("zodiacTopic").selectedOptions[0]?.textContent||"Ramalan umum";
+ ramalanTerakhir="Ramalan "+sign+" - "+label+". "+text+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
+ $("zodiacResult").textContent=ramalanTerakhir;
+}
+function suaraZodiak(){if(!ramalanTerakhir)bacaZodiak();speak(ramalanTerakhir,"normal","id-ID");}
+function deteksiTanggalLahir(teks){
+ const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[\/\.\- ]([01]?\d)[\/\.\- ](19\d{2}|20\d{2})(?:$|\D)/);
+ if(!m)return null;
+ const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
+ const d=new Date(year,month-1,day);
+ if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
+ return {day,month,year};
+}
+function zodiakDariTanggal(day,month){
+ const x=month*100+day;
+ if(x>=321&&x<=419)return "Aries";
+ if(x>=420&&x<=520)return "Taurus";
+ if(x>=521&&x<=620)return "Gemini";
+ if(x>=621&&x<=722)return "Cancer";
+ if(x>=723&&x<=822)return "Leo";
+ if(x>=823&&x<=922)return "Virgo";
+ if(x>=923&&x<=1022)return "Libra";
+ if(x>=1023&&x<=1121)return "Scorpio";
+ if(x>=1122&&x<=1221)return "Sagittarius";
+ if(x>=1222||x<=119)return "Capricorn";
+ if(x>=120&&x<=218)return "Aquarius";
+ return "Pisces";
+}
+function namaDariKomentarTanggal(teks,namaTikTok){
+ const isi=String(teks||"");
+ const m=isi.match(/([0-3]?\\d)[\\/\\.\\- ]([01]?\\d)[\\/\\.\\- ](19\\d{2}|20\\d{2})/);
+ if(!m)return namaTikTok||"Teman";
+ const sebelum=isi.slice(0,m.index).replace(/^(nama saya|nama|saya)\\s*[:\\-]?\\s*/i,"").trim();
+ const sesudah=isi.slice(m.index+m[0].length).trim();
+ const kandidat=(sebelum||sesudah).replace(/^[,;:\\-]+|[,;:\\-]+$/g,"").trim();
+ return kandidat ? kandidat.slice(0,40) : (namaTikTok||"Teman");
+}
+function ramalKomentarTanggal(teks,namaTikTok){
+ const lahir=deteksiTanggalLahir(teks);
+ if(!lahir)return false;
+ const nama=namaDariKomentarTanggal(teks,namaTikTok);
+ const sign=zodiakDariTanggal(lahir.day,lahir.month);
+ const seed=(lahir.day*13+lahir.month*7+new Date().getDate())%4;
+ const daftar=[
+  "Cinta: jaga komunikasi dan hargai perhatian kecil. Rezeki: peluang baik perlu disertai usaha dan pengelolaan uang yang teliti. Jodoh: jangan terburu-buru, kenali seseorang dengan baik. Karier: fokus menyelesaikan satu target penting.",
+  "Cinta: kejujuran akan membuat hubungan lebih nyaman. Rezeki: atur pengeluaran dan pertimbangkan peluang sebelum mengambil keputusan. Jodoh: tetap terbuka, tetapi jangan memaksakan hubungan. Karier: keterampilan baru bisa membuka kesempatan.",
+  "Cinta: luangkan waktu untuk orang yang berarti. Rezeki: konsistensi dan kerja keras lebih penting daripada langkah tergesa-gesa. Jodoh: pertemuan baik bisa dimulai dari pertemanan. Karier: susun prioritas agar pekerjaan lebih terarah.",
+  "Cinta: dengarkan pasangan dan hindari salah paham. Rezeki: periksa kembali rencana keuangan. Jodoh: sabar memilih hubungan yang sehat. Karier: tunjukkan kemampuan lewat hasil kerja."
+ ];
+ return "Ramalan otomatis untuk "+nama+". Tanggal lahir "+lahir.day+" "+["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"][lahir.month-1]+" "+lahir.year+", zodiak "+sign+". "+daftar[seed]+" Ramalan ini hanya hiburan, bukan kepastian masa depan.";
+}
+
+
+
+// SUARA
+function speak(message){
+ message=String(message||"").trim();
+ if(!message)return;
+
+ queue.push(message);
+ log("Masuk antrean suara: "+message);
+ playQueue();
 }
 
 async function playQueue(){
-if(speaking||!queue.length)return;
-speaking=true;
-const message=queue.shift();
-try{
-const native=window.Capacitor?.isNativePlatform?.() && window.UnyilTTS;
-if(native){
-await window.UnyilTTS.speak({
-text:message,
-lang:$("language").value,
-rate:Number($("speed").value),
-volume:Number($("volume").value),
-pitch:1,
-queueStrategy:1
-});
-}else if("speechSynthesis" in window){
-await new Promise(resolve=>{
-const u=new SpeechSynthesisUtterance(message);
-u.lang=$("language").value;
-u.rate=Number($("speed").value);
-u.volume=Number($("volume").value);
-const v=voices.find(x=>x.name===$("voiceSelect").value);
-if(v)u.voice=v;
-u.onend=resolve;
-u.onerror=resolve;
-speechSynthesis.speak(u);
-});
-}else{
-$("voiceStatus").textContent="Mesin suara tidak tersedia.";
-}
-}catch(e){
-console.error(e);
-$("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
-}
-speaking=false;
-setTimeout(playQueue,150);
+ if(speaking||!queue.length)return;
+
+ speaking=true;
+ const message=queue.shift();
+
+ try{
+  const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
+
+  if(native){
+   await Promise.race([
+    window.UnyilTTS.speak({
+     text:message,
+     lang:$("language").value,
+     rate:Number($("speed").value),
+     volume:Number($("volume").value),
+     pitch:1.1,
+     queueStrategy:1
+    }),
+    new Promise(resolve=>setTimeout(resolve,20000))
+   ]);
+  }else if("speechSynthesis" in window){
+   await new Promise(resolve=>{
+    const u=new SpeechSynthesisUtterance(message);
+    u.lang=$("language").value;
+    u.rate=Number($("speed").value);
+    u.volume=Number($("volume").value);
+    u.pitch=0.95;
+
+    const v=voices.find(x=>x.name===$("voiceSelect").value);
+    if(v)u.voice=v;
+
+    let finished=false;
+    function done(){
+     if(finished)return;
+     finished=true;
+     resolve();
+    }
+
+    u.onend=done;
+    u.onerror=done;
+    speechSynthesis.speak(u);
+    setTimeout(done,30000);
+   });
+  }else{
+   log("Mesin suara tidak tersedia.");
+  }
+ }catch(e){
+  console.error(e);
+  log("ERROR SUARA: "+(e.message||e));
+ }
+
+ speaking=false;
+ if(queue.length)setTimeout(playQueue,200);
 }
 
 async function stopSpeech(){
-queue=[];
-if("speechSynthesis" in window)speechSynthesis.cancel();
-try{
-if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
-await window.UnyilTTS.stop();
-}
-}catch(e){console.error(e);}
-speaking=false;
-log("Suara dihentikan");
+ queue=[];
+
+ if("speechSynthesis" in window){
+  speechSynthesis.cancel();
+ }
+
+ try{
+  if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS){
+   await window.UnyilTTS.stop();
+  }
+ }catch(e){
+  console.error(e);
+ }
+
+ speaking=false;
+ log("Suara dihentikan.");
 }
 
-function pilihSuaraGoogle(){
-if(!voices.length || window.Capacitor?.isNativePlatform?.())return;
-const google=voices.find(v=>/google/i.test(v.name)&&/^id[-_]ID$/i.test(v.lang))
-|| voices.find(v=>/^id[-_]ID$/i.test(v.lang));
-if(google)$("voiceSelect").value=google.name;
-}
 function loadVoices(){
-if(!("speechSynthesis" in window))return;
-voices=speechSynthesis.getVoices();
-$("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
-voices.forEach(v=>{
-const o=document.createElement("option");
-o.value=v.name;
-o.textContent=v.name+" ("+v.lang+")";
-$("voiceSelect").appendChild(o);
-});
-pilihSuaraGoogle();
+ if(!("speechSynthesis" in window))return;
+
+ voices=speechSynthesis.getVoices();
+ const selected=$("voiceSelect").value;
+
+ $("voiceSelect").innerHTML=
+  '<option value="">Otomatis dari perangkat</option>';
+
+ voices.forEach(v=>{
+  const o=document.createElement("option");
+  o.value=v.name;
+  o.textContent=v.name+" ("+v.lang+")";
+  $("voiceSelect").appendChild(o);
+ });
+
+ $("voiceSelect").value=selected;
 }
+
 if("speechSynthesis" in window){
-speechSynthesis.onvoiceschanged=loadVoices;
-loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
+ loadVoices();
 }
 
-function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
-function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
+function testVoice(){
+ speak("Halo rek, iki swarane Unyil Asisten. Matur nuwun wis gabung.");
+}
+
+function testJoin(){
+ speak($("joinText").value.replaceAll("{nama}","Budi"));
+}
+
 function testComment(){
-speak($("chatName").checked?"Budi berkomentar: Halo semuanya, apa kabar?":"Halo semuanya, apa kabar?");
+ speak(
+  $("chatName").checked
+  ?"Budi ngomong: Halo rek, piye kabare kabeh?"
+  :"Halo rek, piye kabare kabeh?"
+ );
 }
+
 function testGift(){
-speak($("giftText").value.replaceAll("{nama}","Teman").replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
+ speak(
+  $("giftText").value
+   .replaceAll("{nama}","Teman")
+   .replaceAll("{gift}","Mawar")
+   .replaceAll("{jumlah}","1")
+ );
 }
 
+function testFollow(){
+ speak($("followText").value.replaceAll("{nama}","Budi"));
+}
+
+function testShare(){
+ speak($("shareText").value.replaceAll("{nama}","Budi"));
+}
+
+// KONEKSI LIVE
 function connectLive(){
-const handle=$("username").value.trim().replace("@","");
-if(!handle){alert("Masukkan username TikTok");return;}
-saveSettings(false);
-$("status").textContent="Menghubungkan...";
-socket.emit("connect-live",{handle});
+ if(!socket||!socket.connected){
+  alert("Server belum terhubung.");
+  return;
+ }
+
+ const handle=ambilUsername();
+
+ if(!handle){
+  alert("Masukkan username TikTok.");
+  return;
+ }
+
+ saveSettings(false);
+ $("status").textContent="Menghubungkan ke TikTok LIVE @"+handle+"...";
+ updateOverlayStatus(false,"Menghubungkan ke @"+handle);
+ socket.emit("connect-live",{handle:handle});
 }
+
 function disconnectLive(){
-socket.emit("disconnect-live");
-$("status").textContent="Memutuskan koneksi...";
+ if(!socket)return;
+
+ socket.emit("disconnect-live");
+ $("status").textContent="Memutuskan TikTok LIVE...";
+ updateOverlayStatus(false,"LIVE DIPUTUSKAN");
 }
 
-socket.on("connect",()=>$("status").textContent="Server terhubung");
-socket.on("disconnect",()=>$("status").textContent="Server terputus");
-socket.on("status",d=>$("status").textContent=d?.message||d?.state||"Status berubah");
+// EVENT SOCKET
+function pasangEventSocket(){
 
-const lastEvents={};
-socket.on("live-event",event=>{
-if(!event)return;
-const name=event.name||event.username||"Teman";
-const type=String(event.type||"").toLowerCase();
+ socket.on("connect",()=>{
+  $("status").textContent="SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
+  updateOverlayStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG");
+  log("Server terhubung: "+socket.id);
+ });
 
-if(type==="join"){
-const key="join:"+name;
-if(Date.now()-(lastEvents[key]||0)<60000)return;
-lastEvents[key]=Date.now();
-log("👋 ORANG MASUK: "+name);
-if($("joinEnabled").checked)speak($("joinText").value.replaceAll("{nama}",name));
-}else if(type==="comment"||type==="chat"){
-const comment=event.comment||event.text||event.message||"";
-if(!comment)return;
-const key="comment:"+name+":"+comment;
-if(Date.now()-(lastEvents[key]||0)<3000)return;
-lastEvents[key]=Date.now();
-log("💬 "+name+": "+comment);
-if($("chatEnabled").checked)speak($("chatName").checked?name+" berkomentar: "+comment:comment);
-}else if(type==="gift"){
-const gift=event.giftName||event.gift||"gift";
-const count=Number(event.repeatCount||event.count||1);
-log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
-if($("giftEnabled").checked){
-speak($("giftText").value.replaceAll("{nama}",name).replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count)));
+ socket.on("disconnect",reason=>{
+  $("status").textContent="SERVER TERPUTUS: "+reason;
+  updateOverlayStatus(false,"SERVER TERPUTUS");
+  log("Server terputus: "+reason);
+ });
+
+ socket.on("connect_error",error=>{
+  const msg=error?.message||"Kesalahan tidak diketahui";
+  $("status").textContent="Koneksi server gagal: "+msg;
+  updateOverlayStatus(false,"SERVER TERPUTUS");
+  log("Koneksi error: "+msg);
+ });
+
+ socket.on("status",d=>{
+  const message=String(d?.message||"Status berubah");
+  $("status").textContent=message;
+
+  const connected=
+   /berhasil terhubung ke @/i.test(message) ||
+   /terhubung.*@[\w.]+/i.test(message);
+
+  updateOverlayStatus(connected,message);
+  log(message);
+ });
+
+ socket.on("live-event",event=>{
+  if(!event)return;
+
+  const name=event.name||event.username||"Teman";
+  const type=String(event.type||"").toLowerCase();
+
+  if(type==="join"){
+   const key="join:"+String(event.username||name).toLowerCase();
+   if(Date.now()-(lastEvents[key]||0)<60000)return;
+   lastEvents[key]=Date.now();
+
+   log("👋 ORANG MASUK: "+name);
+
+   if($("joinEnabled").checked){
+    speak($("joinText").value.replaceAll("{nama}",name));
+   }
+
+  }else if(type==="comment"||type==="chat"){
+   const comment=String(event.comment||event.text||event.message||"").trim();
+   if(!comment)return;
+
+   log("💬 "+name+": "+comment);
+
+   const aktif=$("chatEnabled").checked;
+   $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
+
+   let komentarTanggalLahir=false;
+   if($("zodiacAutoEnabled")?.checked){
+    const hasilRamal=ramalKomentarTanggal(comment,name);
+    if(hasilRamal){
+     komentarTanggalLahir=true;
+     const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
+     if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
+      lastEvents[ramalKey]=Date.now();
+      log("🔮 RAMALAN OTOMATIS: "+hasilRamal);
+      speak(hasilRamal,"normal","id-ID");
+     }
+    }
+   }
+   if(aktif&&!komentarTanggalLahir){
+    const message=$("chatName").checked
+     ?name+" berkomentar: "+comment
+     :comment;
+    speak(message);
+   }
+
+  }else if(type==="gift"){
+   const gift=event.giftName||event.gift||"Gift";
+   const count=Number(event.repeatCount||event.count||1);
+
+   log("🎁 "+name+" mengirim "+gift+" x"+count);
+
+   if($("giftEnabled").checked){
+    speak(
+     $("giftText").value
+      .replaceAll("{nama}",name)
+      .replaceAll("{gift}",gift)
+      .replaceAll("{jumlah}",String(count))
+    );
+   }
+
+  }else if(type==="follow"){
+   const key="follow:"+String(event.username||name).toLowerCase();
+   if(Date.now()-(lastEvents[key]||0)<3000)return;
+   lastEvents[key]=Date.now();
+
+   log("❤️ FOLLOW: "+name);
+
+   if($("followEnabled").checked){
+    speak($("followText").value.replaceAll("{nama}",name));
+   }
+
+  }else if(type==="share"){
+   const key="share:"+String(event.username||name).toLowerCase();
+   if(Date.now()-(lastEvents[key]||0)<3000)return;
+   lastEvents[key]=Date.now();
+
+   log("🔄 SHARE: "+name);
+
+   if($("shareEnabled").checked){
+    speak($("shareText").value.replaceAll("{nama}",name));
+   }
+  }
+ });
 }
-}
-});
 
+// OVERLAY
+async function aktifkanOverlay(){
+ if(!window.Capacitor?.isNativePlatform?.()){
+  alert("Overlay hanya tersedia di APK Android.");
+  return;
+ }
+
+ try{
+  await pasangListenerOverlay();
+  await window.Capacitor.Plugins.FloatingOverlay.show();
+  await updateOverlayStatus(lastOverlayConnected,lastOverlayMessage);
+  log("Overlay diaktifkan.");
+ }catch(e){
+  alert("Overlay gagal: "+(e.message||e));
+ }
+}
+
+async function hentikanOverlay(){
+ try{
+  if(window.Capacitor?.isNativePlatform?.()){
+   await window.Capacitor.Plugins.FloatingOverlay.hide();
+   log("Overlay dimatikan.");
+  }
+ }catch(e){
+  alert("Overlay gagal dimatikan: "+(e.message||e));
+ }
+}
+
+// SIMPAN PENGATURAN
 function saveSettings(show=true){
-const ids=["username","joinEnabled","joinText","chatEnabled","chatName","giftEnabled","giftText","language","voiceSelect","speed","volume"];
-const data={};
-ids.forEach(id=>data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value);
-localStorage.setItem("unyilSettings",JSON.stringify(data));
-if(show)alert("Pengaturan disimpan.");
+ const ids=[
+  "username","joinEnabled","joinText",
+  "chatEnabled","chatName","giftEnabled","giftText",
+  "followEnabled","followText",
+  "shareEnabled","shareText","zodiacAutoEnabled",
+  "language","voiceSelect","speed","volume"
+ ];
+
+ const data={};
+
+ ids.forEach(id=>{
+  data[id]=$(id).type==="checkbox"
+   ?$(id).checked
+   :$(id).value;
+ });
+
+ try{
+  localStorage.setItem("unyilSettings",JSON.stringify(data));
+  $("saveStatus").textContent="Pengaturan berhasil disimpan.";
+
+  if(show)alert("Pengaturan berhasil disimpan.");
+ }catch(e){
+  console.error(e);
+  if(show)alert("Gagal menyimpan pengaturan.");
+ }
 }
 
 function loadSettings(){
-try{
-const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
-Object.keys(data).forEach(id=>{
-if($(id)){
-if($(id).type==="checkbox")$(id).checked=data[id];
-else if(id!=="voiceSelect")$(id).value=data[id];
-}
-});
-}catch(e){}
-}
-loadSettings();
-pilihSuaraGoogle();
+ try{
+  const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
 
-$("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
-?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
-:"Mode browser: menggunakan suara perangkat.";
+  // Migrasi kalimat bawaan lama ke Bahasa Jawa Timuran.
+  const migrasi={
+   joinText:["Halo {nama}, selamat datang di live kami!","Halo {nama}, sugeng rawuh rek! Monggo pinarak."],
+   giftText:["Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!","Matur nuwun {nama} wis ngirim {gift}. Mugo rejekine tambah lancar, rek!"],
+   followText:["Terima kasih kak {nama} sudah Follow!","Matur nuwun {nama} wis follow, rek!"],
+   shareText:["Terima kasih kak {nama} sudah Share live ini!","Matur nuwun {nama} wis share live iki, rek!"]
+  };
+  Object.entries(migrasi).forEach(([id,teks])=>{
+   if(!data[id] || data[id]===teks[0]) data[id]=teks[1];
+  });
+
+  // Tetap memakai mesin suara Google/Indonesia agar dukungan suara di HP dan Chrome terjaga.
+  data.language="id-ID";
+
+  Object.keys(data).forEach(id=>{
+   if($(id)){
+    if($(id).type==="checkbox"){
+     $(id).checked=!!data[id];
+    }else{
+     $(id).value=data[id];
+    }
+   }
+  });
+
+  localStorage.setItem("unyilSettings",JSON.stringify(data));
+ }catch(e){
+  console.error(e);
+ }
+}
+
+// MULAI APLIKASI
+loadSettings();
+
+$("username").addEventListener("input",()=>{
+ saveSettings(false);
+ sinkronUsername();
+});
+
+[
+ "joinEnabled","joinText",
+ "chatEnabled","chatName",
+ "giftEnabled","giftText",
+ "followEnabled","followText",
+ "shareEnabled","shareText","zodiacAutoEnabled",
+ "language","voiceSelect","speed","volume"
+].forEach(id=>{
+ $(id).addEventListener("change",()=>saveSettings(false));
+});
+
+$("chatEnabled").addEventListener("change",()=>{
+ $("chatStatus").textContent="Pembaca komentar: "+$("chatEnabled").checked;
+});
+
+$("voiceStatus").textContent=
+ window.Capacitor?.isNativePlatform?.()
+ ?"Mode Android: mesin suara siap diperiksa."
+ :"Mode browser: menggunakan suara perangkat.";
+
+pasangListenerOverlay();
+
+if(typeof io==="function"){
+ socket=io(SERVER,{
+  transports:["polling","websocket"],
+  reconnection:true,
+  reconnectionAttempts:Infinity,
+  reconnectionDelay:2000,
+  reconnectionDelayMax:10000,
+  timeout:20000,
+  autoConnect:false
+ });
+
+ pasangEventSocket();
+ socket.connect();
+}else{
+ $("status").textContent="Library Socket.IO gagal dimuat.";
+ log("Socket.IO tidak tersedia.");
+}
 </script>
 </body>
 </html>
