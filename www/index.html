@@ -785,7 +785,7 @@ async function saveSettings(show=true){
     "username","joinEnabled","joinText",
     "chatEnabled","chatName","giftEnabled",
     "giftText","followEnabled","followText",
-    "shareEnabled","shareText",
+    "shareEnabled","shareText","zodiacAutoEnabled",
     "language","voiceSelect","speed","volume"
   ];
 
@@ -856,7 +856,7 @@ loadSettings();
   "chatEnabled","chatName",
   "giftEnabled","giftText",
   "followEnabled","followText",
-  "shareEnabled","shareText",
+  "shareEnabled","shareText","zodiacAutoEnabled",
   "language","voiceSelect","speed","volume"
 ].forEach(id=>{
   $(id).addEventListener("change",()=>saveSettings(false));
