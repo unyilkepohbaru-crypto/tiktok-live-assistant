@@ -93,6 +93,8 @@ public class FloatingService extends Service {
 
     private CheckBox joinEnabled, chatEnabled, chatName, giftEnabled;
     private CheckBox followEnabled, shareEnabled;
+    private CheckBox zodiacAutoEnabled;
+    private final Map<String, Long> zodiacCooldowns = new ConcurrentHashMap<>();
 
     private Spinner languageSpinner, voiceSpinner;
     private SeekBar speedBar, volumeBar;
@@ -306,6 +308,7 @@ public class FloatingService extends Service {
 
             settings.put("shareEnabled", shareEnabled.isChecked());
             settings.put("shareText", shareTextInput.getText().toString());
+            settings.put("zodiacAutoEnabled", zodiacAutoEnabled.isChecked());
 
             String language = languageSpinner.getSelectedItem().toString();
 
@@ -671,6 +674,47 @@ public class FloatingService extends Service {
         }
     }
 
+    // RAMALAN ZODIAK OTOMATIS DARI KOMENTAR TANGGAL LAHIR
+    private String ramalKomentarTanggal(String comment, String name) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+            .compile("(?:^|[^0-9])([0-3]?[0-9])[/.- ]([01]?[0-9])[/.- ](19[0-9]{2}|20[0-9]{2})(?:$|[^0-9])")
+            .matcher(comment == null ? "" : comment);
+        if (!matcher.find()) return null;
+        int day = Integer.parseInt(matcher.group(1));
+        int month = Integer.parseInt(matcher.group(2));
+        int year = Integer.parseInt(matcher.group(3));
+        java.util.Calendar calendar = java.util.Calendar.getInstance();
+        calendar.setLenient(false);
+        try {
+            calendar.set(year, month - 1, day);
+            calendar.getTime();
+        } catch (Exception invalidDate) {
+            return null;
+        }
+        int date = month * 100 + day;
+        String sign;
+        if (date >= 321 && date <= 419) sign = "Aries";
+        else if (date >= 420 && date <= 520) sign = "Taurus";
+        else if (date >= 521 && date <= 620) sign = "Gemini";
+        else if (date >= 621 && date <= 722) sign = "Cancer";
+        else if (date >= 723 && date <= 822) sign = "Leo";
+        else if (date >= 823 && date <= 922) sign = "Virgo";
+        else if (date >= 923 && date <= 1022) sign = "Libra";
+        else if (date >= 1023 && date <= 1121) sign = "Scorpio";
+        else if (date >= 1122 && date <= 1221) sign = "Sagittarius";
+        else if (date >= 1222 || date <= 119) sign = "Capricorn";
+        else if (date >= 120 && date <= 218) sign = "Aquarius";
+        else sign = "Pisces";
+        String[] readings = {
+            "Cinta: jaga komunikasi dan hargai perhatian kecil. Rezeki: peluang baik perlu disertai usaha dan pengelolaan uang yang teliti. Jodoh: jangan terburu-buru, kenali seseorang dengan baik. Karier: fokus menyelesaikan satu target penting.",
+            "Cinta: kejujuran akan membuat hubungan lebih nyaman. Rezeki: atur pengeluaran dan pertimbangkan peluang sebelum mengambil keputusan. Jodoh: tetap terbuka, tetapi jangan memaksakan hubungan. Karier: keterampilan baru bisa membuka kesempatan.",
+            "Cinta: luangkan waktu untuk orang yang berarti. Rezeki: konsistensi dan kerja keras lebih penting daripada langkah tergesa-gesa. Jodoh: pertemuan baik bisa dimulai dari pertemanan. Karier: susun prioritas agar pekerjaan lebih terarah.",
+            "Cinta: dengarkan pasangan dan hindari salah paham. Rezeki: periksa kembali rencana keuangan. Jodoh: sabar memilih hubungan yang sehat. Karier: tunjukkan kemampuan lewat hasil kerja."
+        };
+        int seed = (day * 13 + month * 7 + java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)) % readings.length;
+        return "Ramalan otomatis untuk " + name + ". Zodiak " + sign + ". " + readings[seed] + " Ramalan ini hanya hiburan dan bukan kepastian masa depan.";
+    }
+
     // SOCKET SERVER
 
     private void setupSocket() {
@@ -786,12 +830,20 @@ public class FloatingService extends Service {
                     }
 
                 } else if (type.equals("comment") || type.equals("chat")) {
+                    String comment = data.optString("comment", data.optString("text", data.optString("message", "")));
+                    if (settings.optBoolean("zodiacAutoEnabled", true) && !comment.isEmpty()) {
+                        String ramalan = ramalKomentarTanggal(comment, name);
+                        if (ramalan != null) {
+                            String key = name.toLowerCase(Locale.ROOT) + ":" + comment;
+                            long now = System.currentTimeMillis();
+                            Long last = zodiacCooldowns.get(key);
+                            if (last == null || now - last >= 600000L) {
+                                zodiacCooldowns.put(key, now);
+                                speakLive(ramalan, eventSession);
+                            }
+                        }
+                    }
                     if (settings.optBoolean("chatEnabled", false)) {
-                        String comment = data.optString(
-                            "comment",
-                            data.optString("text", "")
-                        );
-
                         if (!comment.isEmpty()) {
                             boolean sayName =
                                 settings.optBoolean("chatName", false);
@@ -2130,6 +2182,19 @@ public class FloatingService extends Service {
         content.addView(disconnect);
         disconnect.setOnClickListener(v -> disconnectLive());
 
+        content.addView(title("🔮 RAMALAN ZODIAK"));
+        zodiacAutoEnabled = makeCheck(
+            "Aktifkan ramalan otomatis dari tanggal lahir komentar",
+            settings.optBoolean("zodiacAutoEnabled", true)
+        );
+        content.addView(zodiacAutoEnabled);
+        TextView zodiacHint = new TextView(this);
+        zodiacHint.setText("Penonton cukup komentar tanggal lahir, contoh 17-08-1995. Ramalan dibacakan otomatis. Centang = ON, tanpa centang = OFF.");
+        zodiacHint.setTextColor(0xFFB7C5D8);
+        zodiacHint.setTextSize(11);
+        zodiacHint.setPadding(0, dp(2), 0, dp(8));
+        content.addView(zodiacHint);
+
         buildMediaPlayer(content);
 
         content.addView(title("👋 UCAPAN ORANG MASUK"));
@@ -2549,6 +2614,7 @@ public class FloatingService extends Service {
             giftEnabled = null;
             followEnabled = null;
             shareEnabled = null;
+            zodiacAutoEnabled = null;
 
             joinTextInput = null;
             giftTextInput = null;
