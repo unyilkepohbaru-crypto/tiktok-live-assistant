@@ -50,6 +50,8 @@ body.native-app #zodiacPanel.active{display:block}
 <div class="panel zodiac-panel" id="zodiacPanel">
 <h3>🔮 UNYIL ZODIAK HARI INI</h3>
 <p class="small">Pilih zodiak untuk membaca ramalan cinta, rezeki, dan keberuntungan hari ini.</p>
+<label><input type="checkbox" id="zodiacAutoEnabled" checked> Ramal otomatis dari komentar tanggal lahir penonton</label>
+<p class="small">Penonton cukup komentar tanggal lahir, contoh: 17-08-1995. UNYIL akan menentukan zodiak dan membacakan ramalan.</p>
 <label>Pilih zodiak</label>
 <select id="zodiacSign">
 <option value="0">Aries (21 Maret–19 April)</option><option value="1">Taurus (20 April–20 Mei)</option><option value="2">Gemini (21 Mei–20 Juni)</option><option value="3">Cancer (21 Juni–22 Juli)</option><option value="4">Leo (23 Juli–22 Agustus)</option><option value="5">Virgo (23 Agustus–22 September)</option><option value="6">Libra (23 September–22 Oktober)</option><option value="7">Scorpio (23 Oktober–21 November)</option><option value="8">Sagittarius (22 November–21 Desember)</option><option value="9">Capricorn (22 Desember–19 Januari)</option><option value="10">Aquarius (20 Januari–18 Februari)</option><option value="11">Pisces (19 Februari–20 Maret)</option>
@@ -406,6 +408,43 @@ function bacaZodiak(){
  $("zodiacResult").textContent=ramalanTerakhir;
 }
 function suaraZodiak(){if(!ramalanTerakhir)bacaZodiak();speak(ramalanTerakhir,"normal","id-ID");}
+function deteksiTanggalLahir(teks){
+ const m=String(teks||"").match(/(?:^|\\D)([0-3]?\\d)[\\/.\\- ]([01]?\\d)[\\/.\\- ](19\\d{2}|20\\d{2})(?:$|\\D)/);
+ if(!m)return null;
+ const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
+ const d=new Date(year,month-1,day);
+ if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
+ return {day,month,year};
+}
+function zodiakDariTanggal(day,month){
+ const x=month*100+day;
+ if(x>=321&&x<=419)return "Aries";
+ if(x>=420&&x<=520)return "Taurus";
+ if(x>=521&&x<=620)return "Gemini";
+ if(x>=621&&x<=722)return "Cancer";
+ if(x>=723&&x<=822)return "Leo";
+ if(x>=823&&x<=922)return "Virgo";
+ if(x>=923&&x<=1022)return "Libra";
+ if(x>=1023&&x<=1121)return "Scorpio";
+ if(x>=1122&&x<=1221)return "Sagittarius";
+ if(x>=1222||x<=119)return "Capricorn";
+ if(x>=120&&x<=218)return "Aquarius";
+ return "Pisces";
+}
+function ramalKomentarTanggal(teks,nama){
+ const lahir=deteksiTanggalLahir(teks);
+ if(!lahir)return false;
+ const sign=zodiakDariTanggal(lahir.day,lahir.month);
+ const seed=(lahir.day*13+lahir.month*7+new Date().getDate())%4;
+ const daftar=[
+  "Cinta: jaga komunikasi dan hargai perhatian kecil. Rezeki: peluang baik perlu disertai usaha dan pengelolaan uang yang teliti. Jodoh: jangan terburu-buru, kenali seseorang dengan baik. Karier: fokus menyelesaikan satu target penting.",
+  "Cinta: kejujuran akan membuat hubungan lebih nyaman. Rezeki: atur pengeluaran dan pertimbangkan peluang sebelum mengambil keputusan. Jodoh: tetap terbuka, tetapi jangan memaksakan hubungan. Karier: keterampilan baru bisa membuka kesempatan.",
+  "Cinta: luangkan waktu untuk orang yang berarti. Rezeki: konsistensi dan kerja keras lebih penting daripada langkah tergesa-gesa. Jodoh: pertemuan baik bisa dimulai dari pertemanan. Karier: susun prioritas agar pekerjaan lebih terarah.",
+  "Cinta: dengarkan pasangan dan hindari salah paham. Rezeki: periksa kembali rencana keuangan. Jodoh: sabar memilih hubungan yang sehat. Karier: tunjukkan kemampuan lewat hasil kerja."
+ ];
+ return "Ramalan otomatis untuk "+nama+". Tanggal lahir "+lahir.day+" "+["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"][lahir.month-1]+" "+lahir.year+", zodiak "+sign+". "+daftar[seed]+" Ramalan ini hanya hiburan, bukan kepastian masa depan.";
+}
+
 
 // PILIHAN SUARA
 
@@ -665,6 +704,18 @@ socket.on("live-event",event=>{
     lastEvents[key]=Date.now();
 
     log("💬 "+name+": "+comment);
+    if($("zodiacAutoEnabled")?.checked){
+      const hasilRamal=ramalKomentarTanggal(comment,name);
+      if(hasilRamal){
+        const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
+        if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
+          lastEvents[ramalKey]=Date.now();
+          log("🔮 RAMALAN OTOMATIS untuk "+name+" berdasarkan tanggal lahir.");
+          speak(hasilRamal,"zodiac","id-ID");
+        }
+      }
+    }
+
 
     if($("chatEnabled").checked){
       const pesan=$("chatName").checked
