@@ -704,20 +704,24 @@ socket.on("live-event",event=>{
     lastEvents[key]=Date.now();
 
     log("💬 "+name+": "+comment);
+    let komentarTanggalLahir=false;
     if($("zodiacAutoEnabled")?.checked){
       const hasilRamal=ramalKomentarTanggal(comment,name);
       if(hasilRamal){
+        komentarTanggalLahir=true;
         const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
         if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
           lastEvents[ramalKey]=Date.now();
           log("🔮 RAMALAN OTOMATIS untuk "+name+" berdasarkan tanggal lahir.");
+          // Ramalan memakai jalur suara tersendiri, tidak ikut pembaca komentar.
           speak("Ada ramalan zodiak untuk "+name+". "+hasilRamal,"normal","id-ID");
         }
       }
     }
 
-
-    if($("chatEnabled").checked){
+    // Komentar berisi tanggal lahir dipakai sebagai pemicu ramalan,
+    // bukan dibacakan ulang oleh fitur pembaca komentar.
+    if($("chatEnabled").checked && !komentarTanggalLahir){
       const pesan=$("chatName").checked
         ?name+" berkomentar: "+comment
         :comment;
