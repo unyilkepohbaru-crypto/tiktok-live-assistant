@@ -51,7 +51,7 @@ body.native-app #zodiacPanel.active{display:block}
 <h3>🔮 UNYIL ZODIAK HARI INI</h3>
 <p class="small">Pilih zodiak untuk membaca ramalan cinta, rezeki, dan keberuntungan hari ini.</p>
 <label><input type="checkbox" id="zodiacAutoEnabled" checked> Ramal otomatis dari komentar tanggal lahir penonton</label>
-<p class="small">Penonton cukup komentar tanggal lahir, contoh: 17-08-1995. UNYIL akan menentukan zodiak dan membacakan ramalan.</p>
+<p class="small">Penonton cukup komentar nama dan tanggal lahir, contoh: Budi 17-08-1995. UNYIL akan menyebut nama, menentukan zodiak, lalu membacakan ramalan otomatis.</p>
 <label>Pilih zodiak</label>
 <select id="zodiacSign">
 <option value="0">Aries (21 Maret–19 April)</option><option value="1">Taurus (20 April–20 Mei)</option><option value="2">Gemini (21 Mei–20 Juni)</option><option value="3">Cancer (21 Juni–22 Juli)</option><option value="4">Leo (23 Juli–22 Agustus)</option><option value="5">Virgo (23 Agustus–22 September)</option><option value="6">Libra (23 September–22 Oktober)</option><option value="7">Scorpio (23 Oktober–21 November)</option><option value="8">Sagittarius (22 November–21 Desember)</option><option value="9">Capricorn (22 Desember–19 Januari)</option><option value="10">Aquarius (20 Januari–18 Februari)</option><option value="11">Pisces (19 Februari–20 Maret)</option>
@@ -431,9 +431,19 @@ function zodiakDariTanggal(day,month){
  if(x>=120&&x<=218)return "Aquarius";
  return "Pisces";
 }
-function ramalKomentarTanggal(teks,nama){
+function namaDariKomentarTanggal(teks,namaTikTok){
+ const isi=String(teks||"");
+ const m=isi.match(/([0-3]?\\d)[\\/\\.\\- ]([01]?\\d)[\\/\\.\\- ](19\\d{2}|20\\d{2})/);
+ if(!m)return namaTikTok||"Teman";
+ const sebelum=isi.slice(0,m.index).replace(/^(nama saya|nama|saya)\\s*[:\\-]?\\s*/i,"").trim();
+ const sesudah=isi.slice(m.index+m[0].length).trim();
+ const kandidat=(sebelum||sesudah).replace(/^[,;:\\-]+|[,;:\\-]+$/g,"").trim();
+ return kandidat ? kandidat.slice(0,40) : (namaTikTok||"Teman");
+}
+function ramalKomentarTanggal(teks,namaTikTok){
  const lahir=deteksiTanggalLahir(teks);
  if(!lahir)return false;
+ const nama=namaDariKomentarTanggal(teks,namaTikTok);
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const seed=(lahir.day*13+lahir.month*7+new Date().getDate())%4;
  const daftar=[
@@ -712,7 +722,7 @@ socket.on("live-event",event=>{
         const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
         if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
           lastEvents[ramalKey]=Date.now();
-          log("🔮 RAMALAN OTOMATIS untuk "+name+" berdasarkan tanggal lahir.");
+          log("🔮 RAMALAN OTOMATIS untuk "+namaDariKomentarTanggal(comment,name)+" berdasarkan tanggal lahir.");
           // Ramalan memakai jalur suara tersendiri, tidak ikut pembaca komentar.
           speak("Ada ramalan zodiak untuk "+name+". "+hasilRamal,"normal","id-ID");
         }
