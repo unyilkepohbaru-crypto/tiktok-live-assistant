@@ -54,6 +54,10 @@ body.native-app #zodiacPanel.active{display:block}
 <select id="zodiacSign">
 <option value="0">Aries (21 Maret–19 April)</option><option value="1">Taurus (20 April–20 Mei)</option><option value="2">Gemini (21 Mei–20 Juni)</option><option value="3">Cancer (21 Juni–22 Juli)</option><option value="4">Leo (23 Juli–22 Agustus)</option><option value="5">Virgo (23 Agustus–22 September)</option><option value="6">Libra (23 September–22 Oktober)</option><option value="7">Scorpio (23 Oktober–21 November)</option><option value="8">Sagittarius (22 November–21 Desember)</option><option value="9">Capricorn (22 Desember–19 Januari)</option><option value="10">Aquarius (20 Januari–18 Februari)</option><option value="11">Pisces (19 Februari–20 Maret)</option>
 </select>
+<label>Pilih jenis ramalan (30 pilihan)</label>
+<select id="zodiacTopic">
+<option value="cinta">1. Cinta</option><option value="jodoh">2. Jodoh</option><option value="rezeki">3. Rezeki</option><option value="keuangan">4. Keuangan</option><option value="karier">5. Karier</option><option value="usaha">6. Usaha dan bisnis</option><option value="keberuntungan">7. Keberuntungan</option><option value="kesehatan">8. Kesehatan</option><option value="keluarga">9. Keluarga</option><option value="persahabatan">10. Persahabatan</option><option value="hari">11. Ramalan hari ini</option><option value="minggu">12. Ramalan minggu ini</option><option value="bulan">13. Ramalan bulan ini</option><option value="asmara">14. Kehidupan asmara</option><option value="pasangan">15. Hubungan pasangan</option><option value="mantan">16. Kisah masa lalu</option><option value="pertemuan">17. Pertemuan baru</option><option value="peluang">18. Peluang baru</option><option value="tantangan">19. Tantangan hidup</option><option value="keputusan">20. Pengambilan keputusan</option><option value="perjalanan">21. Perjalanan</option><option value="pendidikan">22. Pendidikan</option><option value="kreativitas">23. Kreativitas</option><option value="emosi">24. Emosi dan suasana hati</option><option value="spiritual">25. Batin dan ketenangan</option><option value="angka">26. Angka keberuntungan</option><option value="warna">27. Warna keberuntungan</option><option value="sosial">28. Kehidupan sosial</option><option value="target">29. Target dan impian</option><option value="umum">30. Ramalan umum</option>
+</select>
 <button onclick="bacaZodiak()">BACA RAMALAN</button>
 <div class="status" id="zodiacResult">Ramalan harian akan muncul di sini.</div>
 <button class="secondary" onclick="suaraZodiak()">🔊 SUARAKAN RAMALAN</button>
@@ -354,16 +358,53 @@ async function playQueue(){
   }
 }
 
-// ZODIAK HARIAN TANPA API BERBAYAR
+// ZODIAK DAN 30 JENIS RAMALAN GRATIS (UNTUK HIBURAN)
 let ramalanTerakhir="";
 const zodiacSigns=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
-const zodiacText={
- cinta:["Ada kesempatan memperbaiki komunikasi. Dengarkan dengan hati yang tenang.","Tunjukkan perhatian lewat tindakan kecil dan tulus.","Jangan terburu-buru mengambil kesimpulan dalam hubungan.","Hari yang baik untuk memberi ruang dan saling memahami."],
- rezeki:["Atur pengeluaran dan utamakan kebutuhan penting.","Peluang kecil bisa bermanfaat jika dikelola dengan teliti.","Fokus pada pekerjaan yang sudah ada sebelum mengambil langkah baru.","Kesabaran dan konsistensi membantu membuka kesempatan."],
- hoki:["Keberuntungan datang saat kamu berani mencoba dengan perhitungan.","Manfaatkan kesempatan untuk belajar hal baru.","Jaga sikap positif dan tetap realistis.","Hari ini cocok untuk merapikan rencana ke depan."]
+const zodiacTopics={
+cinta:["Ada kesempatan memperbaiki komunikasi. Dengarkan dengan hati yang tenang.","Tunjukkan perhatian lewat tindakan kecil dan tulus.","Jangan terburu-buru mengambil kesimpulan dalam hubungan.","Kejujuran dan saling menghargai menjadi kunci."],
+jodoh:["Perluas pergaulan dan tetap menjadi diri sendiri.","Jangan memaksakan hubungan yang belum sejalan.","Kenali karakter seseorang sebelum melangkah lebih jauh.","Kesabaran memberi ruang bagi hubungan yang sehat."],
+rezeki:["Atur pengeluaran dan utamakan kebutuhan penting.","Peluang kecil bisa bermanfaat jika dikelola teliti.","Fokus pada pekerjaan sebelum mengambil langkah baru.","Konsistensi lebih penting daripada keputusan terburu-buru."],
+keuangan:["Periksa kembali anggaran dan hindari belanja impulsif.","Sisihkan sedikit demi sedikit untuk kebutuhan mendatang.","Bandingkan pilihan sebelum mengeluarkan uang.","Utamakan keamanan keuangan daripada gengsi."],
+karier:["Tunjukkan kemampuan melalui hasil kerja yang rapi.","Belajar keterampilan baru dapat membuka kesempatan.","Jaga komunikasi baik dengan rekan kerja.","Susun prioritas agar pekerjaan lebih terarah."],
+usaha:["Perhatikan kebutuhan pelanggan dan kualitas layanan.","Catat pemasukan serta pengeluaran dengan disiplin.","Promosi sederhana dan konsisten bisa membantu usaha.","Pertimbangkan risiko sebelum menambah modal."],
+keberuntungan:["Kesempatan baik bisa muncul dari hal sederhana.","Tetap terbuka pada pengalaman baru.","Persiapan membuatmu lebih siap saat peluang datang.","Sikap positif membantu melihat jalan keluar."],
+kesehatan:["Luangkan waktu untuk istirahat yang cukup.","Jaga pola makan dan cukup minum air.","Gerak ringan dapat membantu menjaga kebugaran.","Dengarkan kebutuhan tubuh dan jangan memaksakan diri."],
+keluarga:["Sediakan waktu untuk berbincang dengan keluarga.","Perhatian kecil dapat menghangatkan suasana rumah.","Selesaikan perbedaan dengan kepala dingin.","Saling membantu akan memperkuat hubungan."],
+persahabatan:["Hubungi teman yang sudah lama tidak disapa.","Jadilah pendengar yang baik bagi orang terdekat.","Jaga kepercayaan dan hindari salah paham.","Pertemanan sehat tumbuh dari sikap saling menghargai."],
+hari:["Fokus pada satu hal penting dan selesaikan dengan tenang.","Jangan biarkan hal kecil merusak semangatmu.","Hari ini cocok untuk merapikan rencana.","Ambil jeda sebelum membuat keputusan."],
+minggu:["Buat daftar prioritas untuk beberapa hari ke depan.","Selesaikan urusan tertunda secara bertahap.","Sisihkan waktu untuk keluarga dan diri sendiri.","Evaluasi langkahmu tanpa terlalu keras pada diri sendiri."],
+bulan:["Tetapkan tujuan yang masuk akal untuk bulan ini.","Perubahan kecil yang konsisten dapat memberi hasil.","Tinjau kembali rencana keuangan dan pekerjaan.","Beri ruang untuk belajar dari pengalaman."],
+asmara:["Ungkapkan perasaan dengan jujur dan lembut.","Hubungan membutuhkan perhatian dari kedua pihak.","Hindari menebak-nebak; bicarakan dengan baik.","Bangun kedekatan melalui waktu berkualitas."],
+pasangan:["Saling mendengar akan membantu menjaga keharmonisan.","Hargai perbedaan dan cari jalan tengah.","Berikan apresiasi atas usaha pasangan.","Jangan menunda percakapan penting."],
+mantan:["Jadikan pengalaman lama sebagai pelajaran.","Tidak semua hal perlu diulang atau disesali.","Fokus pada pemulihan dan kebahagiaan diri.","Masa lalu tidak harus menentukan langkah berikutnya."],
+pertemuan:["Bersikap ramah dapat membuka percakapan baru.","Kenali orang baru secara perlahan dan wajar.","Jadilah diri sendiri saat membangun relasi.","Pertemuan sederhana bisa memberi pengalaman berharga."],
+peluang:["Perhatikan kesempatan yang sesuai kemampuanmu.","Persiapkan diri sebelum menerima tanggung jawab baru.","Cari informasi lebih dulu sebelum melangkah.","Langkah kecil dapat menjadi awal perubahan."],
+tantangan:["Hadapi masalah satu per satu, jangan sekaligus.","Minta bantuan saat memang diperlukan.","Kesabaran dan rencana yang jelas akan membantu.","Jangan menyerah hanya karena proses terasa lambat."],
+keputusan:["Kumpulkan informasi sebelum menentukan pilihan.","Pertimbangkan manfaat dan risikonya dengan tenang.","Hindari keputusan besar saat sedang emosi.","Pilih langkah yang sejalan dengan tujuanmu."],
+perjalanan:["Periksa rencana dan kebutuhan sebelum berangkat.","Sisakan waktu agar perjalanan tidak terburu-buru.","Utamakan keselamatan dan kondisi tubuh.","Bersikap fleksibel jika rencana berubah."],
+pendidikan:["Buat jadwal belajar yang realistis.","Ulangi materi sedikit demi sedikit.","Jangan ragu bertanya saat belum memahami.","Konsistensi membantu proses belajar."],
+kreativitas:["Catat ide yang muncul meski terlihat sederhana.","Coba pendekatan baru untuk menyelesaikan pekerjaan.","Berikan waktu untuk bereksperimen.","Jangan takut memperbaiki hasil secara bertahap."],
+emosi:["Ambil napas dan beri waktu sebelum merespons.","Kenali perasaanmu tanpa menghakimi diri sendiri.","Bicarakan hal yang mengganggu dengan orang tepercaya.","Istirahat sejenak dapat membantu menjernihkan pikiran."],
+spiritual:["Luangkan waktu untuk berdoa atau merenung sesuai keyakinanmu.","Syukuri hal baik yang hadir hari ini.","Cari ketenangan melalui kegiatan yang menyehatkan batin.","Jaga niat baik dalam setiap langkah."],
+angka:["Angka hiburan hari ini: "+((new Date().getDate()*7+3)%99+1)+". Jangan jadikan angka ini dasar taruhan atau keputusan keuangan.","Angka pilihan hiburan: "+((new Date().getDate()*5+11)%90+1)+". Angka ini bukan prediksi hasil apa pun.","Angka refleksi hari ini: "+((new Date().getDate()*9+2)%99+1)+". Gunakan hanya sebagai hiburan.","Angka keberuntungan versi hiburan: "+((new Date().getDate()*3+17)%90+1)+". Tidak menjamin hasil."],
+warna:["Warna yang bisa kamu pilih hari ini adalah biru, sebagai pengingat untuk tetap tenang.","Coba warna hijau untuk memberi kesan segar dan seimbang.","Warna kuning bisa menjadi pengingat untuk tetap optimis.","Pilih warna favorit yang membuatmu nyaman dan percaya diri."],
+sosial:["Sapa orang di sekitarmu dengan tulus.","Jaga ucapan agar tidak menimbulkan salah paham.","Ikut kegiatan positif dapat memperluas pertemanan.","Hormati pendapat orang lain meski berbeda."],
+target:["Pecah impian besar menjadi langkah kecil.","Tentukan satu target utama yang bisa dikerjakan hari ini.","Evaluasi kemajuan tanpa membandingkan diri dengan orang lain.","Tetap konsisten meski hasil belum terlihat."],
+umum:["Jalani hari dengan tenang dan tetap realistis.","Ada hal yang bisa diperbaiki melalui komunikasi.","Utamakan hal penting dan jangan terburu-buru.","Percaya diri boleh, tetapi tetap pertimbangkan keadaan."]
 };
 function toggleZodiac(){const p=$("zodiacPanel");p.classList.toggle("active");$("zodiacToggle").textContent=p.classList.contains("active")?"🔮 TUTUP ZODIAK":"♈ BUKA ZODIAK";}
-function bacaZodiak(){const n=Number($("zodiacSign").value);const day=Math.floor(Date.now()/86400000);const pick=(arr,k)=>arr[(day+n*3+k)%arr.length];const sign=zodiacSigns[n];ramalanTerakhir="Ramalan "+sign+" hari ini. Cinta: "+pick(zodiacText.cinta,0)+" Rezeki: "+pick(zodiacText.rezeki,1)+" Keberuntungan: "+pick(zodiacText.hoki,2);$("zodiacResult").textContent=ramalanTerakhir;}
+function bacaZodiak(){
+ const n=Number($("zodiacSign").value);
+ const topic=$("zodiacTopic").value;
+ const day=Math.floor(Date.now()/86400000);
+ const list=zodiacTopics[topic]||zodiacTopics.umum;
+ const text=list[(day+n*3+Object.keys(zodiacTopics).indexOf(topic))%list.length];
+ const sign=zodiacSigns[n]||zodiacSigns[0];
+ const label=$("zodiacTopic").selectedOptions[0]?.textContent||"Ramalan umum";
+ ramalanTerakhir="Ramalan "+sign+" - "+label+". "+text+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
+ $("zodiacResult").textContent=ramalanTerakhir;
+}
 function suaraZodiak(){if(!ramalanTerakhir)bacaZodiak();speak(ramalanTerakhir,"normal","id-ID");}
 
 // PILIHAN SUARA
