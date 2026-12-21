@@ -480,29 +480,46 @@ const artiNamaUnyil={
 function artiNamaDepan(nama){
  const k=String(nama||"").toLowerCase().replace(/[^a-z]/g,"");
  if(artiNamaUnyil[k])return artiNamaUnyil[k];
- // Untuk nama yang belum ada di kamus, buat makna inspiratif yang bervariasi
- // secara konsisten berdasarkan nama; bukan klaim asal-usul bahasa.
+ // Makna inspiratif untuk nama yang belum ada di kamus; dibuat stabil
+ // berdasarkan ejaan nama agar tidak memakai satu arti cadangan untuk semua.
  const sifat=[
-  "pribadi yang bijaksana dan mampu mengambil keputusan dengan tenang",
-  "sosok pemberani yang teguh menghadapi tantangan",
-  "hati yang penyayang, tulus, dan peduli kepada sesama",
-  "pribadi ceria yang membawa semangat dan kebahagiaan",
-  "sosok tekun, sabar, dan pantang menyerah",
-  "pribadi cerdas yang senang belajar dan mencari ilmu",
-  "jiwa pemimpin yang adil serta bertanggung jawab",
-  "sosok rendah hati yang disenangi banyak orang",
-  "pribadi kreatif yang memiliki banyak gagasan baik",
-  "hati yang damai dan selalu mengutamakan kerukunan",
-  "sosok mandiri yang percaya diri dan dapat diandalkan",
-  "pribadi dermawan yang senang menolong orang lain",
-  "jiwa yang kuat, tabah, dan penuh harapan",
-  "sosok ramah yang mudah menjalin persahabatan",
-  "pribadi jujur yang menjaga kepercayaan",
-  "pembawa kebaikan yang mengutamakan keluarga"
+  "bijaksana dan tenang dalam mengambil keputusan",
+  "berani, teguh, dan pantang menyerah",
+  "penyayang, tulus, serta peduli kepada sesama",
+  "ceria dan membawa semangat bagi lingkungan",
+  "tekun, sabar, dan rajin berusaha",
+  "cerdas, ingin tahu, dan gemar belajar",
+  "adil, bertanggung jawab, dan berjiwa pemimpin",
+  "rendah hati serta menghargai orang lain",
+  "kreatif dan penuh gagasan yang bermanfaat",
+  "damai serta mengutamakan kerukunan",
+  "mandiri, percaya diri, dan dapat diandalkan",
+  "dermawan dan senang membantu sesama",
+  "kuat, tabah, dan penuh harapan",
+  "ramah serta mudah menjalin persahabatan",
+  "jujur dan selalu menjaga kepercayaan",
+  "mengutamakan keluarga dan kasih sayang"
  ];
- let hash=0;
- for(let i=0;i<k.length;i++)hash=(hash*31+k.charCodeAt(i))>>>0;
- return "makna inspiratif: "+sifat[hash%sifat.length];
+ const harapan=[
+  "menjadi penerang bagi orang di sekitarnya",
+  "membawa kebahagiaan dan ketenteraman",
+  "meraih cita-cita dengan usaha yang baik",
+  "menebarkan manfaat di mana pun berada",
+  "menjadi pribadi yang dihormati dan dipercaya",
+  "menjalani hidup dengan hati yang lapang",
+  "mendapat ilmu dan pengalaman yang berharga",
+  "membangun hubungan yang penuh kebaikan",
+  "menjadi sumber semangat bagi keluarga",
+  "selalu tumbuh menjadi lebih baik"
+ ];
+ let h1=2166156261,h2=2246822519;
+ for(let i=0;i<k.length;i++){
+  const c=k.charCodeAt(i);
+  h1=Math.imul(h1^c,16777619)>>>0;
+  h2=Math.imul(h2^c,3266489917)>>>0;
+ }
+ const a=sifat[h1%sifat.length],b=harapan[h2%harapan.length];
+ return "makna inspiratif: "+a+", dengan harapan "+b;
 }
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
