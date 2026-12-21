@@ -497,6 +497,65 @@ function namaDariKomentarTanggal(teks,namaTikTok){
  const kandidat=(sebelum||sesudah).replace(/^[,;:\\-]+|[,;:\\-]+$/g,"").trim();
  return kandidat ? kandidat.slice(0,40) : (namaTikTok||"Teman");
 }
+// RAMALAN ARTI NAMA: hanya aktif jika nama diawali tanda #.
+function ramalArtiNama(teksKomentar,namaTikTok){
+  const isi=String(teksKomentar||"").trim();
+  const namaEvent=String(namaTikTok||"").trim();
+  let nama="";
+  if(isi.startsWith("#")){
+    nama=(isi.slice(1).trim().split(/\\s+/)[0]||"");
+  }else if(namaEvent.startsWith("#")){
+    nama=namaEvent.slice(1).trim().split(/\\s+/)[0]||"";
+  }else{
+    return null;
+  }
+  nama=nama.replace(/[^\\p{L}'-]/gu,"").slice(0,40);
+  if(!nama)return null;
+  const kunci=nama.toLocaleLowerCase("id-ID");
+  const arti={
+    budi:"pribadi yang berbudi baik, suka menolong, dan dapat dipercaya",
+    sinta:"sosok penyayang, lembut hati, dan setia kepada orang yang dicintai",
+    agus:"pribadi yang hangat, membawa semangat, dan mudah menjalin pertemanan",
+    joko:"sosok sederhana, tekun, dan kuat menghadapi tantangan",
+    siti:"pribadi yang sabar, teliti, dan memiliki kepedulian tinggi",
+    dewi:"sosok anggun, percaya diri, dan mampu memberi inspirasi",
+    rina:"pribadi ceria, ramah, dan pandai mencairkan suasana",
+    joko:"sosok sederhana, tekun, dan kuat menghadapi tantangan",
+    andi:"pribadi berani, mandiri, dan senang mencari jalan keluar",
+    rizki:"sosok optimis, penuh harapan, dan gigih mengejar cita-cita",
+    putri:"pribadi lembut, kreatif, dan menghargai keharmonisan",
+    ayu:"sosok ramah, tulus, dan mampu membuat orang nyaman",
+    dwi:"pribadi seimbang, mudah bekerja sama, dan bijak mempertimbangkan pilihan",
+    eka:"sosok mandiri, berpendirian, dan berani memulai hal baru",
+    wahyu:"pribadi penuh rasa ingin tahu, berpikiran terbuka, dan suka berbagi ilmu",
+    nur:"sosok menenangkan, tulus, dan senang memberi dukungan",
+    rahma:"pribadi penuh empati, penyabar, dan perhatian kepada sesama",
+    joko:"sosok tekun, sederhana, dan tidak mudah menyerah",
+    arif:"pribadi bijaksana, tenang, dan mempertimbangkan akibat sebelum bertindak",
+    dina:"sosok ceria, cekatan, dan mudah membangun hubungan baik",
+    fajar:"pribadi penuh semangat, berani mencoba, dan menyukai awal yang baru",
+    agus:"pribadi hangat, bersahabat, dan membawa suasana positif",
+    lina:"sosok lembut, telaten, dan menghargai hal-hal kecil",
+    agus:"pribadi ramah, tekun, dan senang membantu orang lain"
+  };
+  const variasi=[
+    "pribadi yang tekun, dapat diandalkan, dan pantang menyerah",
+    "sosok ramah, mudah bergaul, dan senang menebarkan kebaikan",
+    "pribadi kreatif, berani mencoba, dan penuh ide baru",
+    "sosok penyabar, teliti, dan mampu menjaga kepercayaan",
+    "pribadi mandiri, optimis, dan bersemangat meraih tujuan",
+    "sosok penyayang, peduli, dan menghargai keluarga serta sahabat",
+    "pribadi tenang, bijaksana, dan tidak mudah mengambil keputusan",
+    "sosok ceria, percaya diri, dan mampu menyemangati orang sekitar",
+    "pribadi pekerja keras, disiplin, dan menghargai proses",
+    "sosok tulus, rendah hati, dan suka membantu tanpa pamrih"
+  ];
+  let hash=0;
+  for(const huruf of kunci)hash=(hash*31+huruf.codePointAt(0))>>>0;
+  const makna=arti[kunci]||variasi[hash%variasi.length];
+  return "Arti nama "+nama+": "+makna+". Ini gambaran makna nama untuk hiburan.";
+}
+
 function ramalKomentarTanggal(teks,namaTikTok){
  const lahir=deteksiTanggalLahir(teks);
  if(!lahir)return false;
@@ -772,6 +831,17 @@ socket.on("live-event",event=>{
 
     log("💬 "+name+": "+comment);
     let komentarTanggalLahir=false;
+    const hasilArtiNama=ramalArtiNama(comment,name);
+    if(hasilArtiNama){
+      komentarTanggalLahir=true;
+      const namaRamal=(comment.trim().startsWith("#")?comment.trim().slice(1).trim().split(/\\s+/)[0]:String(name).trim().slice(1).trim().split(/\\s+/)[0]);
+      const artiKey="name-meaning:"+String(event.username||name).toLowerCase()+":"+namaRamal.toLowerCase();
+      if(Date.now()-(lastEvents[artiKey]||0)>=600000){
+        lastEvents[artiKey]=Date.now();
+        log("🔮 RAMALAN ARTI NAMA untuk "+namaRamal+".");
+        speak(hasilArtiNama,"normal","id-ID");
+      }
+    }
     if($("zodiacAutoEnabled")?.checked){
       const hasilRamal=ramalKomentarTanggal(comment,name);
       if(hasilRamal){
