@@ -556,9 +556,9 @@ function pasangEventSocket(){
     if(hasilRamal){
      komentarTanggalLahir=true;
      const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
-     if(Date.now()-(lastEvents[ramalKey]||0)>=600000){
+     if(Date.now()-(lastEvents[ramalKey]||0)>=3000){
       lastEvents[ramalKey]=Date.now();
-      $("zodiacStatus").textContent=hasilRamal;
+      $("zodiacStatus").textContent="Membacakan: "+hasilRamal;
       log("🔮 RAMALAN ZODIAK OTOMATIS: "+hasilRamal);
       speak(hasilRamal);
      }
