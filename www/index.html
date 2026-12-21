@@ -500,15 +500,9 @@ function namaDariKomentarTanggal(teks,namaTikTok){
 // RAMALAN ARTI NAMA: hanya aktif jika nama diawali tanda #.
 function ramalArtiNama(teksKomentar,namaTikTok){
   const isi=String(teksKomentar||"").trim();
-  const namaEvent=String(namaTikTok||"").trim();
-  let nama="";
-  if(isi.startsWith("#")){
-    nama=(isi.slice(1).trim().split(/\s+/)[0]||"");
-  }else if(namaEvent.startsWith("#")){
-    nama=namaEvent.slice(1).trim().split(/\s+/)[0]||"";
-  }else{
-    return null;
-  }
+  // Komentar wajib diawali #; nama profil TikTok bukan pemicu ramalan.
+  if(!isi.startsWith("#"))return null;
+  let nama=(isi.slice(1).trim().split(/\s+/)[0]||"");
   nama=nama.replace(/[^\p{L}'-]/gu,"").slice(0,40);
   if(!nama)return null;
   const kunci=nama.toLocaleLowerCase("id-ID");
@@ -834,7 +828,7 @@ socket.on("live-event",event=>{
     const hasilArtiNama=ramalArtiNama(comment,name);
     if(hasilArtiNama){
       komentarTanggalLahir=true;
-      const namaRamal=(comment.trim().startsWith("#")?comment.trim().slice(1).trim().split(/\s+/)[0]:String(name).trim().slice(1).trim().split(/\s+/)[0]);
+      const namaRamal=comment.trim().slice(1).trim().split(/\s+/)[0]||"";
       const artiKey="name-meaning:"+String(event.username||name).toLowerCase()+":"+namaRamal.toLowerCase();
       if(Date.now()-(lastEvents[artiKey]||0)>=600000){
         lastEvents[artiKey]=Date.now();
