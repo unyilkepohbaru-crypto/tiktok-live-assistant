@@ -632,7 +632,7 @@ function pasangEventSocket(){
      const namaKomentar=comment.trim().split(/\s+/);
      const namaDepan=namaKomentar[0]||"";
      const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
-     if(namaKomentar.length===1&&kunciNama.length>=2){
+     if(namaKomentar.length===1&&!namaDepan.startsWith("@")&&kunciNama.length>=2){
       komentarKhusus=true;
       const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
       const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
