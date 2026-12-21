@@ -1281,18 +1281,16 @@ public class FloatingService extends Service {
 
         params = createParams(dp(235), dp(64));
 
-        // Area gelembung bisa ditekan untuk membuka panel, atau digeser.
-        layout.setClickable(true);
-        layout.setOnClickListener(v -> openBubblePanel());
-
-        layout.setOnTouchListener(new View.OnTouchListener() {
+        // Satu pengendali sentuhan dipakai oleh latar, logo, dan tulisan.
+        // Dengan begitu area logo/tulisan juga membuka panel, bukan hanya ruang kosong.
+        View.OnTouchListener bubbleTouchListener = new View.OnTouchListener() {
             int startX, startY;
             float touchX, touchY;
             boolean moved;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         startX = params.x;
                         startY = params.y;
@@ -1309,7 +1307,7 @@ public class FloatingService extends Service {
                             moved = true;
                         }
 
-                        if (moved) {
+                        if (moved && bubble != null) {
                             params.x = Math.max(0, Math.min(
                                 startX + (int) dx,
                                 getScreenWidth() - bubble.getWidth()
@@ -1326,9 +1324,8 @@ public class FloatingService extends Service {
                         return true;
 
                     case MotionEvent.ACTION_UP:
-                        if (!moved) {
-                            // Buka panel langsung dari event sentuh agar klik
-                            // tidak bergantung pada dispatch performClick Android.
+                        if (!moved && bubble != null) {
+                            v.performClick();
                             openBubblePanel();
                         }
                         return true;
@@ -1336,10 +1333,18 @@ public class FloatingService extends Service {
                     case MotionEvent.ACTION_CANCEL:
                         return true;
                 }
-
                 return true;
             }
-        });
+        };
+
+        layout.setClickable(true);
+        layout.setOnTouchListener(bubbleTouchListener);
+
+        // Anak view memakai listener yang sama agar sentuhan tidak tertelan.
+        logo.setClickable(true);
+        logo.setOnTouchListener(bubbleTouchListener);
+        bubbleText.setClickable(true);
+        bubbleText.setOnTouchListener(bubbleTouchListener);
 
         wm.addView(bubble, params);
     }
