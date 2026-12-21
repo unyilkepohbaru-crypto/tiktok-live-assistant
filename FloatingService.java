@@ -1283,10 +1283,7 @@ public class FloatingService extends Service {
 
         // Area gelembung bisa ditekan untuk membuka panel, atau digeser.
         layout.setClickable(true);
-        layout.setOnClickListener(v -> {
-            removeBubble();
-            showPanel();
-        });
+        layout.setOnClickListener(v -> openBubblePanel());
 
         layout.setOnTouchListener(new View.OnTouchListener() {
             int startX, startY;
@@ -1330,7 +1327,9 @@ public class FloatingService extends Service {
 
                     case MotionEvent.ACTION_UP:
                         if (!moved) {
-                            v.performClick();
+                            // Buka panel langsung dari event sentuh agar klik
+                            // tidak bergantung pada dispatch performClick Android.
+                            openBubblePanel();
                         }
                         return true;
 
@@ -1343,6 +1342,12 @@ public class FloatingService extends Service {
         });
 
         wm.addView(bubble, params);
+    }
+
+    private void openBubblePanel() {
+        if (bubble == null) return;
+        removeBubble();
+        showPanel();
     }
 
     private void removeBubble() {
