@@ -13,7 +13,8 @@ window.UnyilOverlay = {
     try {
       await FloatingOverlay.show();
     } catch (e) {
-      alert('Overlay gagal: ' + e.message);
+      console.error('Overlay gagal:', e);
+      throw e;
     }
   },
 
