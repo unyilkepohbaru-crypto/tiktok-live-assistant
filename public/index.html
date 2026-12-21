@@ -525,7 +525,7 @@ function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
  const cocok=String(teks||"").match(/^\s*(.*?)\s*(?:[0-3]?\d)[\s\-\/.]+(?:[01]?\d)[\s\-\/.]+(?:\d{2}|19\d{2}|20\d{2})\s*$/);
  const calonNama=(cocok&&cocok[1]?cocok[1].trim().split(/\s+/)[0]:"");
- const nama=calonNama.startsWith("@")?"":calonNama;
+ const nama=(calonNama.startsWith("@")||calonNama.toLowerCase().startsWith("assa"))?"":calonNama;
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const keys=Object.keys(zodiacTopics);
  const topic=keys[Math.floor(Math.random()*keys.length)];
@@ -783,7 +783,7 @@ function pasangEventSocket(){
      const namaKomentar=comment.trim().split(/\s+/);
      const namaDepan=namaKomentar[0]||"";
      const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
-     if(namaKomentar.length===1&&!namaDepan.startsWith("@")&&kunciNama.length>=2){
+     if(namaKomentar.length===1&&!namaDepan.startsWith("@")&&!kunciNama.startsWith("assa")&&kunciNama.length>=2){
       komentarKhusus=true;
       const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
       const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
