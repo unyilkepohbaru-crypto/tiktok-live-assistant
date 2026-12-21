@@ -613,21 +613,36 @@ function pasangEventSocket(){
    const aktif=$("chatEnabled").checked;
    $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
 
-   let komentarTanggalLahir=false;
+   let komentarKhusus=false;
    if($("zodiacAutoEnabled")?.checked){
     const hasilRamal=ramalanAcakDariTanggal(comment);
     if(hasilRamal){
-     komentarTanggalLahir=true;
+     komentarKhusus=true;
      const ramalKey="zodiac:"+String(event.username||name).toLowerCase()+":"+comment;
      if(Date.now()-(lastEvents[ramalKey]||0)>=3000){
       lastEvents[ramalKey]=Date.now();
-      $("zodiacStatus").textContent="Membacakan: "+hasilRamal;
+      $("zodiacStatus").textContent="Membacakan zodiak: "+hasilRamal;
       log("🔮 RAMALAN ZODIAK OTOMATIS: "+hasilRamal);
       speak(hasilRamal);
      }
+    }else{
+     const namaKomentar=comment.trim().split(/\\s+/);
+     const namaDepan=namaKomentar[0]||"";
+     const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
+     if(namaKomentar.length===1&&Object.prototype.hasOwnProperty.call(artiNamaUnyil,kunciNama)){
+      komentarKhusus=true;
+      const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
+      const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
+      if(Date.now()-(lastEvents[artiKey]||0)>=3000){
+       lastEvents[artiKey]=Date.now();
+       $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
+       log("📖 ARTI NAMA OTOMATIS: "+arti);
+       speak(arti);
+      }
+     }
     }
    }
-   if(aktif&&!komentarTanggalLahir){
+   if(aktif&&!komentarKhusus){
     const message=$("chatName").checked
      ?name+" berkomentar: "+comment
      :comment;
