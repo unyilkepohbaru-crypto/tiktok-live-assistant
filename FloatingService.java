@@ -1346,7 +1346,29 @@ public class FloatingService extends Service {
         bubbleText.setClickable(true);
         bubbleText.setOnTouchListener(bubbleTouchListener);
 
-        wm.addView(bubble, params);
+        try {
+            if (Build.VERSION.SDK_INT >= 23 &&
+                !android.provider.Settings.canDrawOverlays(this)) {
+                bubble = null;
+                bubbleText = null;
+                currentMessage = "IZIN TAMPIL DI ATAS APLIKASI BELUM DIIZINKAN";
+                android.util.Log.e("UNYIL_OVERLAY", currentMessage);
+                return;
+            }
+
+            wm.addView(bubble, params);
+            android.util.Log.i("UNYIL_OVERLAY", "Gelembung berhasil ditampilkan");
+        } catch (Exception e) {
+            android.util.Log.e("UNYIL_OVERLAY", "Gagal menampilkan gelembung", e);
+            bubble = null;
+            bubbleText = null;
+            currentMessage = "GELEMBUNG GAGAL TAMPIL: " + e.getClass().getSimpleName();
+            handler.post(() -> Toast.makeText(
+                getApplicationContext(),
+                currentMessage,
+                Toast.LENGTH_LONG
+            ).show());
+        }
     }
 
     private void openBubblePanel() {
