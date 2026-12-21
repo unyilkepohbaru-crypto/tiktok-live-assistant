@@ -257,7 +257,6 @@ async function pasangListenerOverlay(){
 // ZODIAK OTOMATIS: topik dan isi dipilih secara acak untuk hiburan.
 const zodiacSigns=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
 const zodiacTopics={
-const zodiacTopics={
 cinta:["Ada kesempatan memperbaiki komunikasi. Dengarkan dengan hati yang tenang.","Tunjukkan perhatian lewat tindakan kecil dan tulus.","Jangan terburu-buru mengambil kesimpulan dalam hubungan.","Kejujuran dan saling menghargai menjadi kunci."],
 jodoh:["Perluas pergaulan dan tetap menjadi diri sendiri.","Jangan memaksakan hubungan yang belum sejalan.","Kenali karakter seseorang sebelum melangkah lebih jauh.","Kesabaran memberi ruang bagi hubungan yang sehat."],
 rezeki:["Atur pengeluaran dan utamakan kebutuhan penting.","Peluang kecil bisa bermanfaat jika dikelola teliti.","Fokus pada pekerjaan sebelum mengambil langkah baru.","Konsistensi lebih penting daripada keputusan terburu-buru."],
@@ -289,10 +288,9 @@ sosial:["Sapa orang di sekitarmu dengan tulus.","Jaga ucapan agar tidak menimbul
 target:["Pecah impian besar menjadi langkah kecil.","Tentukan satu target utama yang bisa dikerjakan hari ini.","Evaluasi kemajuan tanpa membandingkan diri dengan orang lain.","Tetap konsisten meski hasil belum terlihat."],
 umum:["Jalani hari dengan tenang dan tetap realistis.","Ada hal yang bisa diperbaiki melalui komunikasi.","Utamakan hal penting dan jangan terburu-buru.","Percaya diri boleh, tetapi tetap pertimbangkan keadaan."]
 };
-};
 const zodiacTopicNames={cinta:"cinta",jodoh:"jodoh",rezeki:"rezeki",keuangan:"keuangan",karier:"karier",usaha:"usaha dan bisnis",keberuntungan:"keberuntungan",kesehatan:"kesehatan",keluarga:"keluarga",persahabatan:"persahabatan",hari:"hari ini",minggu:"minggu ini",bulan:"bulan ini",asmara:"asmara",pasangan:"hubungan pasangan",mantan:"masa lalu",pertemuan:"pertemuan baru",peluang:"peluang baru",tantangan:"tantangan",keputusan:"pengambilan keputusan",perjalanan:"perjalanan",pendidikan:"pendidikan",kreativitas:"kreativitas",emosi:"emosi",spiritual:"ketenangan batin",angka:"angka hiburan",warna:"warna",sosial:"kehidupan sosial",target:"target dan impian",umum:"ramalan umum"};
 function deteksiTanggalLahir(teks){
- const m=String(teks||"").match(/(?:^|\\D)([0-3]?\\d)[\\/.\\- ]([01]?\\d)[\\/.\\- ](19\\d{2}|20\\d{2})(?:$|\\D)/);
+ const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[\\/.\\- ]([01]?\d)[\\/.\\- ](19\d{2}|20\d{2})(?:$|\D)/);
  if(!m)return null;
  const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
  const d=new Date(year,month-1,day);
