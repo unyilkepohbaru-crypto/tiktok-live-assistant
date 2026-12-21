@@ -359,16 +359,25 @@ public class FloatingService extends Service {
         registerSoundReceiver();
         initializeTTS();
 
-        showBubble();
+        // Mulai layanan foreground lebih dahulu, lalu tampilkan gelembung
+        // setelah WindowManager siap menerima overlay.
+        handler.postDelayed(() -> {
+            if (bubble == null && panel == null) {
+                showBubble();
+            }
+        }, 500);
+
         setupSocket();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_SHOW_BUBBLE.equals(intent.getAction())) {
-            if (bubble == null && panel == null) {
-                showBubble();
-            }
+            handler.postDelayed(() -> {
+                if (bubble == null && panel == null) {
+                    showBubble();
+                }
+            }, 700);
         }
         return START_STICKY;
     }
