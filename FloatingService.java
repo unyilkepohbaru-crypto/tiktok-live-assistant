@@ -1281,9 +1281,17 @@ public class FloatingService extends Service {
 
         params = createParams(dp(235), dp(64));
 
+        // Area gelembung bisa ditekan untuk membuka panel, atau digeser.
+        layout.setClickable(true);
+        layout.setOnClickListener(v -> {
+            removeBubble();
+            showPanel();
+        });
+
         layout.setOnTouchListener(new View.OnTouchListener() {
             int startX, startY;
             float touchX, touchY;
+            boolean moved;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -1293,26 +1301,40 @@ public class FloatingService extends Service {
                         startY = params.y;
                         touchX = event.getRawX();
                         touchY = event.getRawY();
+                        moved = false;
                         return true;
 
                     case MotionEvent.ACTION_MOVE:
-                        params.x = startX +
-                            (int)(event.getRawX() - touchX);
+                        float dx = event.getRawX() - touchX;
+                        float dy = event.getRawY() - touchY;
 
-                        params.y = startY +
-                            (int)(event.getRawY() - touchY);
+                        if (Math.abs(dx) >= dp(8) || Math.abs(dy) >= dp(8)) {
+                            moved = true;
+                        }
 
-                        wm.updateViewLayout(bubble, params);
+                        if (moved) {
+                            params.x = Math.max(0, Math.min(
+                                startX + (int) dx,
+                                getScreenWidth() - bubble.getWidth()
+                            ));
+                            params.y = Math.max(dp(8), Math.min(
+                                startY + (int) dy,
+                                getScreenHeight() - bubble.getHeight()
+                            ));
+
+                            try {
+                                wm.updateViewLayout(bubble, params);
+                            } catch (Exception ignored) {}
+                        }
                         return true;
 
                     case MotionEvent.ACTION_UP:
-                        if (
-                            Math.abs(event.getRawX() - touchX) < dp(8) &&
-                            Math.abs(event.getRawY() - touchY) < dp(8)
-                        ) {
-                            removeBubble();
-                            showPanel();
+                        if (!moved) {
+                            v.performClick();
                         }
+                        return true;
+
+                    case MotionEvent.ACTION_CANCEL:
                         return true;
                 }
 
