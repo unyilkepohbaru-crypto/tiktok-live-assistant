@@ -780,19 +780,23 @@ function pasangEventSocket(){
       speak(hasilRamal);
      }
     }else{
-     const namaKomentar=comment.trim().split(/\s+/);
-     const namaDepan=namaKomentar[0]||"";
-     const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
-     if(namaKomentar.length===1&&!namaDepan.startsWith("@")&&!kunciNama.startsWith("assa")&&kunciNama.length>=2){
-      komentarKhusus=true;
-      const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
-      const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
-      if(Date.now()-(lastEvents[artiKey]||0)>=3000){
-       lastEvents[artiKey]=Date.now();
-       $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
-       log("📖 ARTI NAMA OTOMATIS: "+arti);
-       speak(arti);
+     // Arti nama hanya dibacakan jika komentar dimulai dengan tanda #.
+     const isiNama=comment.trim();
+     if(isiNama.startsWith("#")){
+      const namaDepan=(isiNama.slice(1).trim().split(/\s+/)[0]||"");
+      const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
+      if(namaDepan&&!namaDepan.startsWith("@")&&!kunciNama.startsWith("assa")&&kunciNama.length>=2){
+       komentarKhusus=true;
+       const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
+       const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
+       if(Date.now()-(lastEvents[artiKey]||0)>=3000){
+        lastEvents[artiKey]=Date.now();
+        $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
+        log("📖 ARTI NAMA OTOMATIS: "+arti);
+        speak(arti);
+       }
       }
+     }
      }
     }
    }
