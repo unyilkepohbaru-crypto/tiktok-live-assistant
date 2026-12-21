@@ -4,310 +4,185 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UNYIL ASISTEN</title>
+<title>UNYIL PRINTING | UNYIL ASISTEN</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#101827;color:white;font-family:Arial}
-main{max-width:650px;margin:auto}
-.panel{background:#1d293b;padding:16px;border-radius:14px;margin:14px 0}
-.logo{display:block;width:140px;height:140px;object-fit:contain;margin:5px auto}
-h1{text-align:center;color:#52d9ff}
-.sub{text-align:center;color:#b7c5d8}
-input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
-input,select,textarea{background:white;color:#111}
-button{background:#08a9d6;color:white;font-weight:bold}
-.secondary{background:#46556b}
-.danger{background:#c74343}
-label{display:block;margin-top:12px;color:#dce8f5}
-.status{padding:10px;background:#101827;border-radius:8px;margin-top:10px}
-.small{font-size:12px;color:#aabbd0}
-#log{max-height:230px;overflow:auto;font-size:14px;line-height:1.5}
-/* Tampilan APK: hanya kontrol gelembung; pengaturan tetap tersedia di dalam gelembung. */
-body.native-app .panel:not(:first-of-type){display:none}
-body.native-app .panel:first-of-type h3,
-body.native-app .panel:first-of-type p,
-body.native-app .panel:first-of-type .status{display:none}
-body.native-app .panel:first-of-type{margin-top:22px}
-body.native-app .panel:first-of-type button{margin:10px 0;padding:16px;font-size:16px}
+
+body{
+  margin:0;
+  background:#101827;
+  color:white;
+  font-family:Arial,sans-serif;
+}
+
+header{
+  text-align:center;
+  padding:35px 15px;
+  background:#172b46;
+}
+
+header h1{
+  color:#36d399;
+  margin:0;
+  font-size:30px;
+}
+
+main{
+  max-width:600px;
+  margin:auto;
+  padding:18px;
+}
+
+.card{
+  background:#1d293b;
+  padding:22px;
+  border-radius:18px;
+  margin:18px 0;
+  text-align:center;
+}
+
+.logo{
+  font-size:65px;
+}
+
+h2{
+  color:#52d9ff;
+}
+
+p{
+  color:#c4d1e0;
+  line-height:1.6;
+}
+
+.btn{
+  display:block;
+  text-decoration:none;
+  padding:16px;
+  border-radius:12px;
+  margin-top:15px;
+  font-weight:bold;
+  color:white;
+  border:0;
+  width:100%;
+  font-size:16px;
+  cursor:pointer;
+}
+
+.download{
+  background:#16a34a;
+}
+
+.donasi{
+  background:#0878df;
+}
+
+.qris{
+  display:none;
+  margin-top:20px;
+}
+
+.qris img{
+  width:100%;
+  max-width:260px;
+  background:white;
+  padding:8px;
+  border-radius:12px;
+}
+
+footer{
+  text-align:center;
+  padding:25px;
+  color:#9aabc0;
+}
 </style>
 </head>
+
 <body>
+
+<header>
+  <h1>UNYIL PRINTING</h1>
+  <p>Website Resmi UNYIL</p>
+</header>
+
 <main>
 
-<img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png" class="logo" alt="Logo">
-<h1>UNYIL ASISTEN</h1>
-<div class="sub">TikTok LIVE Assistant</div>
+  <!-- DONASI DI ATAS -->
 
-<div class="panel">
-<h3>🔵 OVERLAY ANDROID</h3>
-<p class="small">Aktifkan gelembung UNYIL ASISTEN agar tampil di atas aplikasi lain.</p>
-<button onclick="aktifkanOverlay()">AKTIFKAN GELEMBUNG</button>
-<button class="danger" onclick="hentikanOverlay()">MATIKAN GELEMBUNG</button>
-<div class="status" id="overlayStatus">Overlay belum diaktifkan.</div>
-</div>
+  <div class="card">
+    <div class="logo">❤️</div>
+    <h2>❤️ DUKUNG UNYIL ASISTEN</h2>
+    <h3>BANTU PENGEMBANGAN APLIKASI</h3>
 
-<div class="panel">
-<h3>🔴 Koneksi TikTok LIVE</h3>
-<label>Username TikTok (tanpa @)</label>
-<input id="username" placeholder="Masukkan username TikTok">
-<button onclick="connectLive()">HUBUNGKAN LIVE</button>
-<button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
-<div class="status" id="status">Belum terhubung</div>
-</div>
+    <p>
+      Mari dukung pengembangan UNYIL ASISTEN agar
+      terus berkembang dan menghadirkan fitur-fitur baru.
+      Dukungan sekecil apa pun sangat berarti bagi kami. Donasi Anda membantu pengembangan UNYIL ASISTEN agar terus menghadirkan fitur-fitur baru.
+    </p>
 
-<div class="panel">
-<h3>👋 Ucapan Orang Masuk</h3>
-<label><input type="checkbox" id="joinEnabled" style="width:auto"> Aktifkan ucapan orang masuk</label>
-<label>Kalimat ucapan</label>
-<input id="joinText" value="Halo {nama}, selamat datang di live kami!">
-<button class="secondary" onclick="testJoin()">TES UCAPAN MASUK</button>
-</div>
+    <button class="btn donasi"
+      onclick="document.getElementById('qris').style.display =
+      document.getElementById('qris').style.display === 'block'
+      ? 'none' : 'block'">
+      ❤️ DONASI SEKARANG — DUKUNG KAMI
+    </button>
 
-<div class="panel">
-<h3>💬 Pembaca Komentar</h3>
-<label><input type="checkbox" id="chatEnabled" style="width:auto"> Aktifkan pembaca komentar</label>
-<label><input type="checkbox" id="chatName" style="width:auto"> Sebut nama pengirim komentar</label>
-<button onclick="testComment()">TES SUARA KOMENTAR</button>
-</div>
+    <div class="qris" id="qris">
+      <h3>SCAN QRIS DANA UNTUK DONASI</h3>
+      <img src="./website/qris.png" alt="QRIS DANA">
+      <p>
+        Terima kasih telah berdonasi dan atas kebaikan serta dukungan Anda.
+        Semoga selalu diberikan kelancaran rezeki ❤️
+      </p>
+    </div>
+  </div>
 
-<div class="panel">
-<h3>🎁 Ucapan Pengirim Gift</h3>
-<label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
-<label>Kalimat ucapan gift</label>
-<textarea id="giftText" rows="3">Terima kasih {nama} sudah mengirim {gift}. Semoga rezekinya lancar!</textarea>
-<button class="secondary" onclick="testGift()">TES UCAPAN GIFT</button>
-</div>
+  <!-- DOWNLOAD DI BAWAH -->
 
-<div class="panel">
-<h3>🔊 Pengaturan Suara Android</h3>
-<label>Bahasa</label>
-<select id="language">
-<option value="id-ID">Bahasa Indonesia</option>
-<option value="en-US">English</option>
-</select>
-<label>Pilihan suara (untuk browser)</label>
-<select id="voiceSelect"><option value="">Otomatis dari perangkat</option></select>
-<label>Kecepatan suara</label>
-<input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
-<label>Volume</label>
-<input type="range" id="volume" min="0" max="1" step="0.1" value="1">
-<button onclick="testVoice()">🔊 TES SUARA</button>
-<button class="danger" onclick="stopSpeech()">HENTIKAN SUARA</button>
-<div class="small" id="voiceStatus">Memeriksa mesin suara...</div>
-</div>
+  <div class="card">
+    <div class="logo">🎵</div>
+    <h2>DOWNLOAD UNYIL AUDIO</h2>
+    <p>
+      Unduh UNYIL AUDIO untuk menikmati fitur pengaturan
+      audio, equalizer, dan penguat suara di perangkat Android.
+    </p>
+    <a class="btn download"
+       href="./website/unyilaudio.apk"
+       download="unyilaudio.apk">
+       ⬇ DOWNLOAD APK UNYIL AUDIO
+    </a>
+    <p>Untuk perangkat Android</p>
+  </div>
 
-<div class="panel">
-<h3>⚙️ Pengaturan</h3>
-<button onclick="saveSettings()">SIMPAN PENGATURAN</button>
-</div>
 
-<div class="panel">
-<h3>📋 Aktivitas LIVE</h3>
-<div id="log">Belum ada aktivitas.</div>
-<button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
-</div>
+
+  <div class="card">
+    <div class="logo">🤖</div>
+    <h2>DOWNLOAD UNYIL ASISTEN</h2>
+
+    <p>
+      Gunakan UNYIL ASISTEN untuk membantu membaca
+      komentar, menyapa penonton yang bergabung,
+      dan mengucapkan terima kasih atas gift secara
+      otomatis saat TikTok LIVE.
+    </p>
+
+    <a class="btn download"
+       href="./website/unyil-asisten.apk"
+       download="unyil-asisten.apk">
+       ⬇ DOWNLOAD APK TERBARU
+    </a>
+
+    <p>Untuk perangkat Android</p>
+  </div>
 
 </main>
 
-<script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
-<script src="./tts-bridge.js"></script>
-<script src="./mobile-overlay.js"></script>
+<footer>
+  © 2026 UNYIL PRINTING
+  <p>Terima kasih telah menggunakan UNYIL ASISTEN ❤️</p>
+</footer>
 
-<script>
-if(window.Capacitor?.isNativePlatform?.())document.body.classList.add("native-app");
-const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
-const socket=io(SERVER);
-const $=id=>document.getElementById(id);
-let queue=[];
-let speaking=false;
-let voices=[];
-
-async function aktifkanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.aktifkan();
-$("overlayStatus").textContent="Periksa izin tampil di atas aplikasi lain. Jika diminta, izinkan lalu coba lagi.";
-}catch(e){
-$("overlayStatus").textContent="Overlay gagal: "+e.message;
-}
-}
-
-async function hentikanOverlay(){
-try{
-if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
-await window.UnyilOverlay.hentikan();
-$("overlayStatus").textContent="Perintah menghentikan overlay dikirim.";
-}catch(e){
-$("overlayStatus").textContent="Gagal: "+e.message;
-}
-}
-
-function log(msg){
-const d=document.createElement("div");
-d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
-$("log").prepend(d);
-}
-function clearLog(){$("log").textContent="Aktivitas dibersihkan.";}
-
-async function speak(message){
-if(!message)return;
-queue.push(String(message));
-playQueue();
-}
-
-async function playQueue(){
-if(speaking||!queue.length)return;
-speaking=true;
-const message=queue.shift();
-try{
-const native=window.Capacitor?.isNativePlatform?.() && window.UnyilTTS;
-if(native){
-await window.UnyilTTS.speak({
-text:message,
-lang:$("language").value,
-rate:Number($("speed").value),
-volume:Number($("volume").value),
-pitch:1,
-queueStrategy:1
-});
-}else if("speechSynthesis" in window){
-await new Promise(resolve=>{
-const u=new SpeechSynthesisUtterance(message);
-u.lang=$("language").value;
-u.rate=Number($("speed").value);
-u.volume=Number($("volume").value);
-const v=voices.find(x=>x.name===$("voiceSelect").value);
-if(v)u.voice=v;
-u.onend=resolve;
-u.onerror=resolve;
-speechSynthesis.speak(u);
-});
-}else{
-$("voiceStatus").textContent="Mesin suara tidak tersedia.";
-}
-}catch(e){
-console.error(e);
-$("voiceStatus").textContent="Gagal memutar suara: "+(e.message||e);
-}
-speaking=false;
-setTimeout(playQueue,150);
-}
-
-async function stopSpeech(){
-queue=[];
-if("speechSynthesis" in window)speechSynthesis.cancel();
-try{
-if(window.Capacitor?.isNativePlatform?.() && window.UnyilTTS){
-await window.UnyilTTS.stop();
-}
-}catch(e){console.error(e);}
-speaking=false;
-log("Suara dihentikan");
-}
-
-function pilihSuaraGoogle(){
-if(!voices.length || window.Capacitor?.isNativePlatform?.())return;
-const google=voices.find(v=>/google/i.test(v.name)&&/^id[-_]ID$/i.test(v.lang))
-|| voices.find(v=>/^id[-_]ID$/i.test(v.lang));
-if(google)$("voiceSelect").value=google.name;
-}
-function loadVoices(){
-if(!("speechSynthesis" in window))return;
-voices=speechSynthesis.getVoices();
-$("voiceSelect").innerHTML='<option value="">Otomatis dari perangkat</option>';
-voices.forEach(v=>{
-const o=document.createElement("option");
-o.value=v.name;
-o.textContent=v.name+" ("+v.lang+")";
-$("voiceSelect").appendChild(o);
-});
-pilihSuaraGoogle();
-}
-if("speechSynthesis" in window){
-speechSynthesis.onvoiceschanged=loadVoices;
-loadVoices();
-}
-
-function testVoice(){speak("Halo, ini suara Unyil Asisten. Tes suara berhasil.");}
-function testJoin(){speak($("joinText").value.replaceAll("{nama}","Budi"));}
-function testComment(){
-speak($("chatName").checked?"Budi berkomentar: Halo semuanya, apa kabar?":"Halo semuanya, apa kabar?");
-}
-function testGift(){
-speak($("giftText").value.replaceAll("{nama}","Teman").replaceAll("{gift}","Mawar").replaceAll("{jumlah}","1"));
-}
-
-function connectLive(){
-const handle=$("username").value.trim().replace("@","");
-if(!handle){alert("Masukkan username TikTok");return;}
-saveSettings(false);
-$("status").textContent="Menghubungkan...";
-socket.emit("connect-live",{handle});
-}
-function disconnectLive(){
-socket.emit("disconnect-live");
-$("status").textContent="Memutuskan koneksi...";
-}
-
-socket.on("connect",()=>$("status").textContent="Server terhubung");
-socket.on("disconnect",()=>$("status").textContent="Server terputus");
-socket.on("status",d=>$("status").textContent=d?.message||d?.state||"Status berubah");
-
-const lastEvents={};
-socket.on("live-event",event=>{
-if(!event)return;
-const name=event.name||event.username||"Teman";
-const type=String(event.type||"").toLowerCase();
-
-if(type==="join"){
-const key="join:"+name;
-if(Date.now()-(lastEvents[key]||0)<60000)return;
-lastEvents[key]=Date.now();
-log("👋 ORANG MASUK: "+name);
-if($("joinEnabled").checked)speak($("joinText").value.replaceAll("{nama}",name));
-}else if(type==="comment"||type==="chat"){
-const comment=event.comment||event.text||event.message||"";
-if(!comment)return;
-const key="comment:"+name+":"+comment;
-if(Date.now()-(lastEvents[key]||0)<3000)return;
-lastEvents[key]=Date.now();
-log("💬 "+name+": "+comment);
-if($("chatEnabled").checked)speak($("chatName").checked?name+" berkomentar: "+comment:comment);
-}else if(type==="gift"){
-const gift=event.giftName||event.gift||"gift";
-const count=Number(event.repeatCount||event.count||1);
-log("🎁 GIFT: "+name+" mengirim "+gift+" x"+count);
-if($("giftEnabled").checked){
-speak($("giftText").value.replaceAll("{nama}",name).replaceAll("{gift}",gift).replaceAll("{jumlah}",String(count)));
-}
-}
-});
-
-function saveSettings(show=true){
-const ids=["username","joinEnabled","joinText","chatEnabled","chatName","giftEnabled","giftText","language","voiceSelect","speed","volume"];
-const data={};
-ids.forEach(id=>data[id]=$(id).type==="checkbox"?$(id).checked:$(id).value);
-localStorage.setItem("unyilSettings",JSON.stringify(data));
-if(show)alert("Pengaturan disimpan.");
-}
-
-function loadSettings(){
-try{
-const data=JSON.parse(localStorage.getItem("unyilSettings")||"{}");
-Object.keys(data).forEach(id=>{
-if($(id)){
-if($(id).type==="checkbox")$(id).checked=data[id];
-else if(id!=="voiceSelect")$(id).value=data[id];
-}
-});
-}catch(e){}
-}
-loadSettings();
-pilihSuaraGoogle();
-
-$("voiceStatus").textContent=window.Capacitor?.isNativePlatform?.()
-?"Mesin suara Android siap diperiksa. Tekan TES SUARA."
-:"Mode browser: menggunakan suara perangkat.";
-</script>
+<!-- UNYIL PRINTING download and donation page: publish from website folder -->
 </body>
 </html>
