@@ -379,8 +379,10 @@ function ramalanAcakDariTanggal(teks){
  const topic=keys[Math.floor(Math.random()*keys.length)];
  const pilihan=zodiacTopics[topic];
  const isi=pilihan[Math.floor(Math.random()*pilihan.length)];
- const identitas=(nama?nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+". ":"")+"Tanggal "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". ";
- return identitas+"Zodiak "+sign+". Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
+ const identitas="Tanggal "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". Zodiak "+sign+". ";
+ const ramalan="Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan."; 
+ const arti=(nama?" Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".":"");
+ return identitas+ramalan+arti;
 }
 
 // SUARA
