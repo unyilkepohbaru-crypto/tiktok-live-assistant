@@ -307,6 +307,69 @@ function zodiakDariTanggal(day,month){
  if(x>=1122&&x<=1221)return "Sagittarius"; if(x>=1222||x<=119)return "Capricorn";
  if(x>=120&&x<=218)return "Aquarius"; return "Pisces";
 }
+const artiNamaUnyil={
+ budi:"berakal baik, bijaksana, dan berbudi luhur",
+ adi:"unggul, utama, dan mulia",
+ agus:"baik dan terpuji",
+ joko:"pemuda atau laki-laki muda",
+ satria:"kesatria yang berani dan melindungi",
+ putra:"anak laki-laki",
+ putri:"anak perempuan",
+ dewi:"perempuan yang anggun dan mulia",
+ ayu:"cantik dan elok",
+ bagus:"baik, tampan, dan terpuji",
+ rizky:"rezeki atau karunia",
+ rizki:"rezeki atau karunia",
+ rizq:"rezeki dan pemberian",
+ muhammad:"yang terpuji",
+ ahmad:"yang banyak dipuji",
+ ali:"tinggi, luhur, dan mulia",
+ hasan:"baik dan tampan",
+ husain:"baik dan elok",
+ abdullah:"hamba Allah",
+ abdurrahman:"hamba Allah Yang Maha Pengasih",
+ amir:"pemimpin atau penguasa",
+ farhan:"gembira dan penuh kebahagiaan",
+ faiz:"berhasil dan memperoleh kemenangan",
+ fajar:"cahaya awal pagi",
+ nur:"cahaya",
+ nisa:"perempuan",
+ aisyah:"hidup dan penuh kehidupan",
+ siti:"perempuan yang dihormati",
+ zahra:"bersinar dan cemerlang",
+ hana:"kebahagiaan atau bunga",
+ zahira:"bercahaya dan bersinar",
+ salma:"selamat dan damai",
+ salman:"selamat dan sejahtera",
+ fitri:"suci dan bersih",
+ fitriya:"kesucian",
+ rahma:"kasih sayang",
+ rahman:"Maha Pengasih",
+ rahmat:"kasih sayang dan anugerah",
+ joko:"pemuda",
+ wahyu:"petunjuk atau pesan",
+ joko:"pemuda",
+ eka:"satu atau pertama",
+ dwi:"dua",
+ tri:"tiga",
+ candra:"bulan",
+ surya:"matahari",
+ satria:"kesatria pemberani",
+ melati:"bunga melati yang harum",
+ mawar:"bunga mawar",
+ intan:"permata yang berharga",
+ permata:"batu mulia yang berharga",
+ cinta:"kasih sayang",
+ kasih:"sayang dan cinta",
+ dewi:"perempuan yang mulia",
+ wulan:"bulan",
+ lestari:"abadi dan terjaga",
+ joko:"pemuda"
+};
+function artiNamaDepan(nama){
+ const k=String(nama||"").toLowerCase().replace(/[^a-z]/g,"");
+ return artiNamaUnyil[k]||"maknanya belum tersedia dalam daftar arti nama UNYIL";
+}
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
  const cocok=String(teks||"").match(/^\s*(.*?)\s*(?:[0-3]?\d)[\s\-\/.]+(?:[01]?\d)[\s\-\/.]+(?:\d{2}|19\d{2}|20\d{2})\s*$/);
@@ -316,7 +379,7 @@ function ramalanAcakDariTanggal(teks){
  const topic=keys[Math.floor(Math.random()*keys.length)];
  const pilihan=zodiacTopics[topic];
  const isi=pilihan[Math.floor(Math.random()*pilihan.length)];
- const identitas=(nama?nama+". ":"")+"Tanggal "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". ";
+ const identitas=(nama?nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+". ":"")+"Tanggal "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". ";
  return identitas+"Zodiak "+sign+". Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
 }
 
