@@ -44,6 +44,7 @@ body.native-app #zodiacPanel.active{display:block}
 
 <img src="./logo-unyil.png" class="logo" alt="Logo UNYIL ASISTEN">
 <button id="activateBubbleButton" onclick="aktifkanOverlay()" style="display:flex;align-items:center;justify-content:center;text-align:center;width:132px;height:132px;margin:14px auto;border-radius:50%;background:linear-gradient(145deg,#12c9f2,#0879c8);border:4px solid #8cecff;box-shadow:0 0 22px #08a9d6;color:white;font-weight:bold;font-size:16px;line-height:1.25">AKTIFKAN<br>GELEMBUNG</button>
+<div id="overlayStatusMobile" class="small" style="text-align:center;min-height:18px;margin:6px auto 12px">Tekan tombol untuk menampilkan gelembung.</div>
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
 <button id="zodiacToggle" class="secondary" onclick="toggleZodiac()" style="max-width:220px;display:block;margin:14px auto">♈ BUKA ZODIAK</button>
@@ -186,13 +187,22 @@ function usernameSekarang(){
 // OVERLAY
 
 async function aktifkanOverlay(){
+  const statusMobile=$("overlayStatusMobile");
+  const statusLama=$("overlayStatus");
+  const tampilkanStatus=(pesan)=>{
+    if(statusMobile)statusMobile.textContent=pesan;
+    if(statusLama)statusLama.textContent=pesan;
+  };
+  tampilkanStatus("Meminta Android menampilkan gelembung...");
   try{
-    if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat.");
+    if(!window.UnyilOverlay)throw new Error("Plugin overlay belum dimuat. Tutup lalu buka ulang APK.");
     await window.UnyilOverlay.aktifkan();
-    $("overlayStatus").textContent="Gelembung diaktifkan.";
+    tampilkanStatus("Perintah aktivasi terkirim. Jika gelembung belum muncul, periksa izin tampil di atas aplikasi.");
     kirimStatusOverlay(liveConnected,$("status").textContent);
   }catch(e){
-    $("overlayStatus").textContent="Overlay gagal: "+e.message;
+    const pesan="Overlay gagal: "+(e?.message||String(e));
+    tampilkanStatus(pesan);
+    alert(pesan);
   }
 }
 
