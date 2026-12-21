@@ -78,7 +78,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="panel">
 <h3>🔮 UNYIL ZODIAK OTOMATIS</h3>
 <label><input type="checkbox" id="zodiacAutoEnabled" style="width:auto" checked> Aktifkan ramalan otomatis dari komentar nama + tanggal lahir</label>
-<div class="small">Contoh komentar: Budi 17-08-1995. Nama, tanggal lahir, zodiak, dan ramalan akan dibacakan otomatis.</div>
+<div class="small">Contoh komentar: Budi 17 08 1995. Nama, tanggal lahir, zodiak, dan ramalan akan dibacakan otomatis.</div>
 <div class="status" id="zodiacStatus">Ramalan otomatis siap.</div>
 </div>
 
@@ -308,14 +308,14 @@ function zodiakDariTanggal(day,month){
 }
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
- const cocok=String(teks||"").match(/^\\s*(.*?)\\s*(?:[0-3]?\\d)[-\\/. ](?:[01]?\\d)[-\\/. ](?:19\\d{2}|20\\d{2})\\s*$/);
+ const cocok=String(teks||"").match(/^\\s*(.*?)\\s*(?:[0-3]?\\d)[\\s\\-\\/.]+(?:[01]?\\d)[\\s\\-\\/.]+(?:19\\d{2}|20\\d{2})\\s*$/);
  const nama=(cocok&&cocok[1]?cocok[1].trim():"");
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const keys=Object.keys(zodiacTopics);
  const topic=keys[Math.floor(Math.random()*keys.length)];
  const pilihan=zodiacTopics[topic];
  const isi=pilihan[Math.floor(Math.random()*pilihan.length)];
- const identitas=(nama?"Nama "+nama+". ":"")+"Tanggal lahir "+lahir.day+"-"+String(lahir.month).padStart(2,"0")+"-"+lahir.year+". ";
+ const identitas=(nama?"Nama "+nama+". ":"")+"Tanggal lahir "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+lahir.year+". ";
  return identitas+"Zodiak "+sign+". Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
 }
 
