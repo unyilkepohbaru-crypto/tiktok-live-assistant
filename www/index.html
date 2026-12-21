@@ -166,7 +166,29 @@ body.native-app #zodiacPanel.active{display:block}
 
 <script>
 const SERVER="https://tiktok-live-assistant-production-ba932767.up.railway.app";
-const socket=io(SERVER);
+// Jangan biarkan kegagalan memuat Socket.IO menghentikan seluruh JavaScript halaman.
+// Tombol gelembung dan fitur lokal harus tetap bisa dipakai meski server sedang gagal.
+let socketReady=false;
+const socket=(()=>{
+  try{
+    if(typeof io==="function"){
+      const s=io(SERVER);
+      socketReady=true;
+      return s;
+    }
+  }catch(e){
+    console.error("Socket.IO gagal dimulai:",e);
+  }
+  return {
+    on(){return this;},
+    emit(){
+      if(typeof perbaruiStatus==="function"){
+        perbaruiStatus(false,"SERVER BELUM TERSEDIA - PERIKSA INTERNET","bad");
+      }
+      if(typeof log==="function")log("Server belum tersedia. Fitur gelembung tetap dapat digunakan.");
+    }
+  };
+})();
 const $=id=>document.getElementById(id);
 
 let queue=[];
