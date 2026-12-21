@@ -492,7 +492,7 @@ function namaDariKomentarTanggal(teks,namaTikTok){
  const isi=String(teks||"");
  const m=isi.match(/([0-3]?\\d)[\\/\\.\\- ]([01]?\\d)[\\/\\.\\- ](19\\d{2}|20\\d{2})/);
  if(!m)return namaTikTok||"Teman";
- const sebelum=isi.slice(0,m.index).replace(/^(nama saya|nama|saya)\\s*[:\\-]?\\s*/i,"").trim();
+ const sebelum=isi.slice(0,m.index).replace(/^(nama saya|nama|saya)\s*[:\\-]?\s*/i,"").trim();
  const sesudah=isi.slice(m.index+m[0].length).trim();
  const kandidat=(sebelum||sesudah).replace(/^[,;:\\-]+|[,;:\\-]+$/g,"").trim();
  return kandidat ? kandidat.slice(0,40) : (namaTikTok||"Teman");
@@ -503,13 +503,13 @@ function ramalArtiNama(teksKomentar,namaTikTok){
   const namaEvent=String(namaTikTok||"").trim();
   let nama="";
   if(isi.startsWith("#")){
-    nama=(isi.slice(1).trim().split(/\\s+/)[0]||"");
+    nama=(isi.slice(1).trim().split(/\s+/)[0]||"");
   }else if(namaEvent.startsWith("#")){
-    nama=namaEvent.slice(1).trim().split(/\\s+/)[0]||"";
+    nama=namaEvent.slice(1).trim().split(/\s+/)[0]||"";
   }else{
     return null;
   }
-  nama=nama.replace(/[^\\p{L}'-]/gu,"").slice(0,40);
+  nama=nama.replace(/[^\p{L}'-]/gu,"").slice(0,40);
   if(!nama)return null;
   const kunci=nama.toLocaleLowerCase("id-ID");
   const arti={
@@ -834,7 +834,7 @@ socket.on("live-event",event=>{
     const hasilArtiNama=ramalArtiNama(comment,name);
     if(hasilArtiNama){
       komentarTanggalLahir=true;
-      const namaRamal=(comment.trim().startsWith("#")?comment.trim().slice(1).trim().split(/\\s+/)[0]:String(name).trim().slice(1).trim().split(/\\s+/)[0]);
+      const namaRamal=(comment.trim().startsWith("#")?comment.trim().slice(1).trim().split(/\s+/)[0]:String(name).trim().slice(1).trim().split(/\s+/)[0]);
       const artiKey="name-meaning:"+String(event.username||name).toLowerCase()+":"+namaRamal.toLowerCase();
       if(Date.now()-(lastEvents[artiKey]||0)>=600000){
         lastEvents[artiKey]=Date.now();
