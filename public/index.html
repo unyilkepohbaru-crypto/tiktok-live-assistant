@@ -373,7 +373,8 @@ function artiNamaDepan(nama){
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
  const cocok=String(teks||"").match(/^\s*(.*?)\s*(?:[0-3]?\d)[\s\-\/.]+(?:[01]?\d)[\s\-\/.]+(?:\d{2}|19\d{2}|20\d{2})\s*$/);
- const nama=(cocok&&cocok[1]?cocok[1].trim().split(/\s+/)[0]:"");
+ const calonNama=(cocok&&cocok[1]?cocok[1].trim().split(/\s+/)[0]:"");
+ const nama=calonNama.startsWith("@")?"":calonNama;
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const keys=Object.keys(zodiacTopics);
  const topic=keys[Math.floor(Math.random()*keys.length)];
