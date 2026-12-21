@@ -78,7 +78,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="panel">
 <h3>🔮 UNYIL ZODIAK OTOMATIS</h3>
 <label><input type="checkbox" id="zodiacAutoEnabled" style="width:auto" checked> Aktifkan ramalan otomatis dari komentar nama + tanggal lahir</label>
-<div class="small">Contoh komentar: Budi 17 08 1995. Nama, tanggal lahir, zodiak, dan ramalan akan dibacakan otomatis.</div>
+<div class="small">Contoh komentar: Budi 17 08 95. Nama, tanggal lahir, zodiak, dan ramalan akan dibacakan otomatis.</div>
 <div class="status" id="zodiacStatus">Ramalan otomatis siap.</div>
 </div>
 
@@ -290,9 +290,10 @@ umum:["Jalani hari dengan tenang dan tetap realistis.","Ada hal yang bisa diperb
 };
 const zodiacTopicNames={cinta:"cinta",jodoh:"jodoh",rezeki:"rezeki",keuangan:"keuangan",karier:"karier",usaha:"usaha dan bisnis",keberuntungan:"keberuntungan",kesehatan:"kesehatan",keluarga:"keluarga",persahabatan:"persahabatan",hari:"hari ini",minggu:"minggu ini",bulan:"bulan ini",asmara:"asmara",pasangan:"hubungan pasangan",mantan:"masa lalu",pertemuan:"pertemuan baru",peluang:"peluang baru",tantangan:"tantangan",keputusan:"pengambilan keputusan",perjalanan:"perjalanan",pendidikan:"pendidikan",kreativitas:"kreativitas",emosi:"emosi",spiritual:"ketenangan batin",angka:"angka hiburan",warna:"warna",sosial:"kehidupan sosial",target:"target dan impian",umum:"ramalan umum"};
 function deteksiTanggalLahir(teks){
- const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[-\/. ]([01]?\d)[-\/. ](19\d{2}|20\d{2})(?:$|\D)/);
+ const m=String(teks||"").match(/(?:^|\\D)([0-3]?\\d)[\\s\\-\\/.]+([01]?\\d)[\\s\\-\\/.]+(\\d{2}|19\\d{2}|20\\d{2})(?:$|\\D)/);
  if(!m)return null;
- const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
+ const day=Number(m[1]),month=Number(m[2]),rawYear=String(m[3]);
+ const year=rawYear.length===2?(Number(rawYear)<=29?2000+Number(rawYear):1900+Number(rawYear)):Number(rawYear);
  const d=new Date(year,month-1,day);
  if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
  return {day,month,year};
@@ -308,14 +309,14 @@ function zodiakDariTanggal(day,month){
 }
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
- const cocok=String(teks||"").match(/^\\s*(.*?)\\s*(?:[0-3]?\\d)[\\s\\-\\/.]+(?:[01]?\\d)[\\s\\-\\/.]+(?:19\\d{2}|20\\d{2})\\s*$/);
+ const cocok=String(teks||"").match(/^\\s*(.*?)\\s*(?:[0-3]?\\d)[\\s\\-\\/.]+(?:[01]?\\d)[\\s\\-\\/.]+(?:\\d{2}|19\\d{2}|20\\d{2})\\s*$/);
  const nama=(cocok&&cocok[1]?cocok[1].trim():"");
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const keys=Object.keys(zodiacTopics);
  const topic=keys[Math.floor(Math.random()*keys.length)];
  const pilihan=zodiacTopics[topic];
  const isi=pilihan[Math.floor(Math.random()*pilihan.length)];
- const identitas=(nama?"Nama "+nama+". ":"")+"Tanggal lahir "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+lahir.year+". ";
+ const identitas=(nama?"Nama "+nama+". ":"")+"Tanggal lahir "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". ";
  return identitas+"Zodiak "+sign+". Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
 }
 
