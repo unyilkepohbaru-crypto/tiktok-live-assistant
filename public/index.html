@@ -290,7 +290,7 @@ umum:["Jalani hari dengan tenang dan tetap realistis.","Ada hal yang bisa diperb
 };
 const zodiacTopicNames={cinta:"cinta",jodoh:"jodoh",rezeki:"rezeki",keuangan:"keuangan",karier:"karier",usaha:"usaha dan bisnis",keberuntungan:"keberuntungan",kesehatan:"kesehatan",keluarga:"keluarga",persahabatan:"persahabatan",hari:"hari ini",minggu:"minggu ini",bulan:"bulan ini",asmara:"asmara",pasangan:"hubungan pasangan",mantan:"masa lalu",pertemuan:"pertemuan baru",peluang:"peluang baru",tantangan:"tantangan",keputusan:"pengambilan keputusan",perjalanan:"perjalanan",pendidikan:"pendidikan",kreativitas:"kreativitas",emosi:"emosi",spiritual:"ketenangan batin",angka:"angka hiburan",warna:"warna",sosial:"kehidupan sosial",target:"target dan impian",umum:"ramalan umum"};
 function deteksiTanggalLahir(teks){
- const m=String(teks||"").match(/(?:^|\\D)([0-3]?\\d)[\\s\\-\\/.]+([01]?\\d)[\\s\\-\\/.]+(\\d{2}|19\\d{2}|20\\d{2})(?:$|\\D)/);
+ const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[\s\-\/.]+([01]?\d)[\s\-\/.]+(\d{2}|19\d{2}|20\d{2})(?:$|\D)/);
  if(!m)return null;
  const day=Number(m[1]),month=Number(m[2]),rawYear=String(m[3]);
  const year=rawYear.length===2?(Number(rawYear)<=29?2000+Number(rawYear):1900+Number(rawYear)):Number(rawYear);
@@ -309,8 +309,8 @@ function zodiakDariTanggal(day,month){
 }
 function ramalanAcakDariTanggal(teks){
  const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
- const cocok=String(teks||"").match(/^\\s*(.*?)\\s*(?:[0-3]?\\d)[\\s\\-\\/.]+(?:[01]?\\d)[\\s\\-\\/.]+(?:\\d{2}|19\\d{2}|20\\d{2})\\s*$/);
- const nama=(cocok&&cocok[1]?cocok[1].trim().split(/\\s+/)[0]:"");
+ const cocok=String(teks||"").match(/^\s*(.*?)\s*(?:[0-3]?\d)[\s\-\/.]+(?:[01]?\d)[\s\-\/.]+(?:\d{2}|19\d{2}|20\d{2})\s*$/);
+ const nama=(cocok&&cocok[1]?cocok[1].trim().split(/\s+/)[0]:"");
  const sign=zodiakDariTanggal(lahir.day,lahir.month);
  const keys=Object.keys(zodiacTopics);
  const topic=keys[Math.floor(Math.random()*keys.length)];
