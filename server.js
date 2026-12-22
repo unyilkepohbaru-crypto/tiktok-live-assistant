@@ -265,9 +265,10 @@ async function mulaiLive(username, ownerSocketId) {
   connection.on(WebcastEvent.MEMBER, (event) => {
     if (!sesiAktif(session, key, myGeneration)) return;
 
-    const user = event.user || {};
+    // TikTok member payload memakai field user secara langsung (flattened).
+    const user = event.user || event;
     const name = user.nickname || user.uniqueId || "Teman";
-    const userId = user.uniqueId || name;
+    const userId = user.uniqueId || user.displayId || name;
 
     bersihkanRiwayat(session.greetedUsers, 86400000);
 
