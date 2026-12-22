@@ -269,7 +269,7 @@ function aktifkanGeserFoto(){
  toast.addEventListener("pointercancel",selesai);
 }
 bacaLayoutFoto();
-function tampilkanFotoPenonton(event,nama,tipo){
+function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  const toast=$("joinPhotoToast");
  const img=$("joinPhotoAvatar");
  const fallback=$("joinPhotoFallback");
@@ -284,7 +284,8 @@ function tampilkanFotoPenonton(event,nama,tipo){
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
- joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
+ if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+ if(!ikutiSuara)joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
 }
 
 function clearLog(){
@@ -644,11 +645,11 @@ function ramalanAcakDariTanggal(teks){
 }
 
 // SUARA
-function speak(message){
+function speak(message,photoInfo=null){
  message=String(message||"").trim();
  if(!message)return;
 
- queue.push({text:message,pitch:0.95});
+ queue.push({text:message,pitch:0.95,photoInfo});
  log("Masuk antrean suara: "+message);
  playQueue();
 }
@@ -660,6 +661,8 @@ async function playQueue(){
  const item=queue.shift();
  const message=typeof item==="string"?item:item.text;
  const speechPitch=typeof item==="object"&&item.pitch?item.pitch:0.95;
+ const photoInfo=typeof item==="object"?item.photoInfo:null;
+ if(photoInfo)tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
 
  try{
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
@@ -708,6 +711,7 @@ async function playQueue(){
  }
 
  speaking=false;
+ if(photoInfo){if(joinPhotoTimer)clearTimeout(joinPhotoTimer);$("joinPhotoToast").classList.remove("show");}
  if(queue.length)setTimeout(playQueue,200);
 }
 
@@ -783,7 +787,7 @@ function testGiftMeaning(){
  const nama="Budi";
  const arti="Terima kasih, "+nama+", sudah mengirim hadiah. Arti nama kamu adalah "+artiNamaDepan(nama)+".";
  $("giftMeaningStatus").textContent="Tes: "+arti;
- speak(arti);
+ speak(arti,{event,name,type});
  speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
  speak("Ingat, bacaan arti nama dan zodiak ini hanya hiburan. Jangan dianggap sebagai kepastian atau penentu masa depan.");
 }
@@ -876,7 +880,7 @@ function pasangEventSocket(){
   const type=String(event.type||"").toLowerCase();
 
   if(["join","comment","chat","gift","follow","share"].includes(type)){
-   tampilkanFotoPenonton(event,name,type);
+   // Foto ditampilkan saat suara penonton ini mulai dibacakan.
   }
 
   if(type==="join"){
@@ -887,7 +891,7 @@ function pasangEventSocket(){
    log("👋 ORANG MASUK: "+name);
 
    if($("joinEnabled").checked){
-    speak($("joinText").value.replaceAll("{nama}",name));
+    speak($("joinText").value.replaceAll("{nama}",name),{event,name,type});
    }
 
   }else if(type==="comment"||type==="chat"){
@@ -910,7 +914,7 @@ function pasangEventSocket(){
       lastEvents[ramalKey]=Date.now();
       $("zodiacStatus").textContent="Membacakan zodiak: "+hasilRamal;
       log("🔮 RAMALAN ZODIAK OTOMATIS: "+hasilRamal);
-      speak(hasilRamal);
+      speak(hasilRamal,{event,name,type});
      }
     }
    }
@@ -937,7 +941,7 @@ function pasangEventSocket(){
     const message=$("chatName").checked
      ?name+" berkomentar: "+comment
      :comment;
-    speak(message);
+    speak(message,{event,name,type});
    }
 
   }else if(type==="gift"){
@@ -951,7 +955,8 @@ function pasangEventSocket(){
      $("giftText").value
       .replaceAll("{nama}",name)
       .replaceAll("{gift}",gift)
-      .replaceAll("{jumlah}",String(count))
+      .replaceAll("{jumlah}",String(count)),
+     {event,name,type}
     );
    }
    // Baca arti nama pengirim gift hanya jika tombol fiturnya aktif.
@@ -964,7 +969,7 @@ function pasangEventSocket(){
      const artiGift="Terima kasih, "+namaPengirimGift+", sudah mengirim "+count+" "+gift+". Arti nama kamu adalah "+artiNamaDepan(namaPengirimGift)+".";
      $("giftMeaningStatus").textContent="UNYIL AI membacakan: "+artiGift;
      log("🤖 UNYIL AI: "+artiGift);
-     speak(artiGift);
+     speak(artiGift,{event,name,type});
      speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
  speak("Ingat, bacaan arti nama dan zodiak ini hanya hiburan. Jangan dianggap sebagai kepastian atau penentu masa depan.");
     }
@@ -978,7 +983,7 @@ function pasangEventSocket(){
    log("❤️ FOLLOW: "+name);
 
    if($("followEnabled").checked){
-    speak($("followText").value.replaceAll("{nama}",name));
+    speak($("followText").value.replaceAll("{nama}",name),{event,name,type});
    }
 
   }else if(type==="share"){
@@ -989,7 +994,7 @@ function pasangEventSocket(){
    log("🔄 SHARE: "+name);
 
    if($("shareEnabled").checked){
-    speak($("shareText").value.replaceAll("{nama}",name));
+    speak($("shareText").value.replaceAll("{nama}",name),{event,name,type});
    }
   }
  });
