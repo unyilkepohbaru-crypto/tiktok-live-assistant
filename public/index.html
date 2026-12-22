@@ -46,10 +46,19 @@ label{display:block;margin-top:12px;color:#dcecff}
 }
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+
+#joinPhotoToast{position:fixed;z-index:99999;top:18px;right:18px;display:none;align-items:center;gap:12px;max-width:min(340px,calc(100vw - 36px));padding:12px 16px;border:1px solid rgba(85,223,255,.7);border-radius:16px;background:linear-gradient(135deg,rgba(9,35,63,.97),rgba(7,17,35,.98));box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 18px rgba(0,180,255,.2);animation:joinToastIn .25s ease-out}
+#joinPhotoToast.show{display:flex}
+#joinPhotoToast img,#joinPhotoFallback{width:54px;height:54px;flex:0 0 54px;border-radius:50%;object-fit:cover;border:2px solid #55dfff;background:#173c60}
+#joinPhotoFallback{display:none;align-items:center;justify-content:center;font-size:24px;font-weight:bold;color:#fff}
+#joinPhotoName{font-weight:bold;color:#fff;overflow-wrap:anywhere}
+#joinPhotoLabel{font-size:12px;color:#9edfff;margin-bottom:4px}
+@keyframes joinToastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 </style>
 </head>
 
 <body>
+<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div></div>
 <main>
 
 <img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png"
@@ -189,6 +198,24 @@ function log(msg){
  const d=document.createElement("div");
  d.textContent=new Date().toLocaleTimeString("id-ID")+" - "+msg;
  $("log").prepend(d);
+}
+
+
+let joinPhotoTimer=null;
+function tampilkanFotoPenonton(event,nama){
+ const toast=$("joinPhotoToast");
+ const img=$("joinPhotoAvatar");
+ const fallback=$("joinPhotoFallback");
+ const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
+ const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
+ $("joinPhotoName").textContent=nama||"Penonton baru";
+ img.style.display=safeUrl?"block":"none";
+ fallback.style.display=safeUrl?"none":"flex";
+ img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
+ if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
+ toast.classList.add("show");
+ if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+ joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),4500);
 }
 
 function clearLog(){
