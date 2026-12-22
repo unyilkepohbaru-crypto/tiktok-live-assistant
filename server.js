@@ -514,6 +514,58 @@ io.on("connection", (socket) => {
     }
   });
 
+
+  // NGOBROL AI UNYIL - permintaan hanya dari klien web yang tersambung ke LIVE
+  socket.on("ai-chat-request", async (data) => {
+    const key = socket.data.liveKey;
+    const session = key ? liveSessions.get(key) : null;
+    const viewer = String(data?.username || data?.name || "penonton").slice(0, 80);
+    const comment = String(data?.comment || "").trim().slice(0, 500);
+    if (!session || !session.connected || !socket.rooms.has(roomUsername(session.username))) {
+      socket.emit("ai-chat-reply", { error: "Hubungkan TikTok LIVE terlebih dahulu." });
+      return;
+    }
+    if (!comment) return;
+    if (!process.env.OPENAI_API_KEY) {
+      socket.emit("ai-chat-reply", { error: "API Key AI belum dipasang di Railway." });
+      return;
+    }
+    const now = Date.now();
+    if (session.aiLastAt && now - session.aiLastAt < 6500) return;
+    session.aiLastAt = now;
+    if (!session.aiHistory) session.aiHistory = new Map();
+    const history = session.aiHistory.get(viewer) || [];
+    const input = [...history, { role: "user", content: comment }];
+    try {
+      const response = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          instructions: "Kamu UNYIL, teman ngobrol TikTok LIVE yang ceria, ramah, lucu, sopan, dan menggemaskan. Balas dalam Bahasa Indonesia santai atau Jawa Timuran mengikuti bahasa penonton. Jawaban alami dan singkat, maksimal dua kalimat. Tanggapi isi komentar dan boleh bertanya balik agar obrolan berlanjut. Jangan mengaku manusia, jangan mengulang salam terus-menerus, jangan meminta data pribadi, dan jangan memberi instruksi berbahaya.",
+          input
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        console.error("OpenAI API error:", result?.error?.message || response.status);
+        socket.emit("ai-chat-reply", { error: "AI belum bisa menjawab. Periksa API Key dan billing OpenAI." });
+        return;
+      }
+      const answer = String(result.output_text || (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text || "").join(" ")).trim().slice(0, 420);
+      if (!answer) {
+        socket.emit("ai-chat-reply", { error: "AI belum menghasilkan jawaban." });
+        return;
+      }
+      session.aiHistory.set(viewer, [...input, { role: "assistant", content: answer }].slice(-8));
+      while (session.aiHistory.size > 80) session.aiHistory.delete(session.aiHistory.keys().next().value);
+      if (liveSessions.get(key) === session && socket.connected) socket.emit("ai-chat-reply", { name: viewer, answer });
+    } catch (error) {
+      console.error("AI chat error:", error?.message || error);
+      socket.emit("ai-chat-reply", { error: "Koneksi AI gagal. Coba lagi sebentar." });
+    }
+  });
+
   socket.on("disconnect-live", (data) => {
     const requested = String(
       data?.handle || socket.data.liveUsername || ""
