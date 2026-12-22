@@ -92,11 +92,11 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 
 <div class="panel">
-<h3>🤖 Ngobrol AI UNYIL (Chrome)</h3>
-<label><input type="checkbox" id="aiChatEnabled" style="width:auto"> AKTIFKAN / MATIKAN NGOBROL AI</label>
-<div class="small">Saat aktif, UNYIL membalas komentar penonton dengan jawaban AI dan suara browser. Untuk mengetes, hubungkan TikTok LIVE lalu tekan tombol tes.</div>
-<button class="secondary" onclick="testAIChat()">TES NGOBROL AI</button>
-<div class="status" id="aiChatStatus">Ngobrol AI mati. Aktifkan tombol untuk mulai.</div>
+<h3>🎁 BACA ARTI NAMA PENGIRIM GIFT</h3>
+<label><input type="checkbox" id="giftMeaningEnabled" style="width:auto"> AKTIFKAN / MATIKAN BACA ARTI NAMA GIFT</label>
+<div class="small">Saat aktif, setiap pengirim gift akan dibacakan makna namanya, lalu UNYIL mengajak penonton berkomentar #nama atau tanggal lahir untuk zodiak.</div>
+<button class="secondary" onclick="testGiftMeaning()">TES BACA ARTI NAMA GIFT</button>
+<div class="status" id="giftMeaningStatus">Fitur baca arti nama gift mati.</div>
 </div>
 
 <div class="panel">
@@ -682,18 +682,13 @@ function testComment(){
  );
 }
 
-function testAIChat(){
- $("aiChatEnabled").checked=true;
- if(!socket||!socket.connected){
-  $("aiChatStatus").textContent="Server belum terhubung. Hubungkan server dan TikTok LIVE dahulu.";
-  return;
- }
- $("aiChatStatus").textContent="Mengirim komentar tes ke UNYIL AI...";
- socket.emit("ai-chat-request",{
-  username:"tes-unyil",
-  name:"Teman Tes",
-  comment:"Halo Unyil, ayo ngobrol. Apa kabar?"
- });
+function testGiftMeaning(){
+ $("giftMeaningEnabled").checked=true;
+ const nama="Budi";
+ const arti="Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".";
+ $("giftMeaningStatus").textContent="Tes: "+arti;
+ speak(arti);
+ speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
 }
 
 function testGift(){
@@ -848,14 +843,6 @@ function pasangEventSocket(){
     }
    }
 
-   if($("aiChatEnabled")?.checked && !komentarKhusus){
-    const aiKey=String(event.username||name).toLowerCase();
-    if(Date.now()-(aiReplyCooldown[aiKey]||0)>=6500){
-     aiReplyCooldown[aiKey]=Date.now();
-     $("aiChatStatus").textContent="UNYIL sedang memikirkan balasan...";
-     socket.emit("ai-chat-request",{username:aiKey,name,comment});
-    }
-   }
    if(aktif&&!komentarKhusus){
     const message=$("chatName").checked
      ?name+" berkomentar: "+comment
@@ -877,17 +864,19 @@ function pasangEventSocket(){
       .replaceAll("{jumlah}",String(count))
     );
    }
-   // Setiap pengirim gift dibacakan arti namanya, lalu diberi petunjuk.
-   const namaPengirimGift=String(name||"").trim().split(/\s+/)[0];
-   const kunciPengirimGift=namaPengirimGift.toLowerCase().replace(/[^a-z]/g,"");
-   const giftArtiKey="giftArti:"+String(event.username||name).toLowerCase()+":"+String(gift).toLowerCase();
-   if(namaPengirimGift&&!namaPengirimGift.startsWith("@")&&kunciPengirimGift.length>=2&&Date.now()-(lastEvents[giftArtiKey]||0)>=5000){
-    lastEvents[giftArtiKey]=Date.now();
-    const artiGift="Nama "+namaPengirimGift+". Arti nama "+namaPengirimGift+" adalah "+artiNamaDepan(namaPengirimGift)+".";
-    $("zodiacStatus").textContent="Membacakan arti nama pengirim gift: "+artiGift;
-    log("📖 ARTI NAMA PENGIRIM GIFT: "+artiGift);
-    speak(artiGift);
-    speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
+   // Baca arti nama pengirim gift hanya jika tombol fiturnya aktif.
+   if($("giftMeaningEnabled")?.checked){
+    const namaPengirimGift=String(name||"").trim().split(/\s+/)[0];
+    const kunciPengirimGift=namaPengirimGift.toLowerCase().replace(/[^a-z]/g,"");
+    const giftArtiKey="giftArti:"+String(event.username||name).toLowerCase()+":"+String(gift).toLowerCase();
+    if(namaPengirimGift&&!namaPengirimGift.startsWith("@")&&kunciPengirimGift.length>=2&&Date.now()-(lastEvents[giftArtiKey]||0)>=5000){
+     lastEvents[giftArtiKey]=Date.now();
+     const artiGift="Nama "+namaPengirimGift+". Arti nama "+namaPengirimGift+" adalah "+artiNamaDepan(namaPengirimGift)+".";
+     $("giftMeaningStatus").textContent="Membacakan: "+artiGift;
+     log("📖 ARTI NAMA PENGIRIM GIFT: "+artiGift);
+     speak(artiGift);
+     speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
+    }
    }
 
   }else if(type==="follow"){
@@ -946,7 +935,7 @@ async function hentikanOverlay(){
 // SIMPAN PENGATURAN
 function saveSettings(show=true){
  const ids=[
-  "username","joinEnabled","joinText","aiChatEnabled",
+  "username","joinEnabled","joinText","giftMeaningEnabled",
   "chatEnabled","chatName","giftEnabled","giftText",
   "followEnabled","followText",
   "shareEnabled","shareText","zodiacAutoEnabled",
