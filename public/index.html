@@ -149,6 +149,9 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 <label>Kecepatan suara</label>
 <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
+<label>Nada suara (lebih lembut/ceria)</label>
+<input type="range" id="pitch" min="0.8" max="1.4" step="0.05" value="1.1">
+<div class="small">Geser ke kanan untuk suara lebih tinggi dan ceria.</div>
 
 <label>Volume</label>
 <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
@@ -673,7 +676,7 @@ async function playQueue(){
      lang:$("language").value,
      rate:Number($("speed").value),
      volume:Number($("volume").value),
-     pitch:speechPitch,
+     pitch:speechPitch*Number($("pitch").value),
      queueStrategy:1
     }),
     new Promise(resolve=>setTimeout(resolve,20000))
@@ -684,7 +687,7 @@ async function playQueue(){
     u.lang=$("language").value;
     u.rate=Number($("speed").value);
     u.volume=Number($("volume").value);
-    u.pitch=speechPitch;
+    u.pitch=speechPitch*Number($("pitch").value);
 
     const v=voices.find(x=>x.name===$("voiceSelect").value);
     if(v)u.voice=v;
@@ -1036,7 +1039,7 @@ function saveSettings(show=true){
   "chatEnabled","chatName","giftEnabled","giftText",
   "followEnabled","followText",
   "shareEnabled","shareText","zodiacAutoEnabled",
-  "language","voiceSelect","speed","volume"
+  "language","voiceSelect","speed","volume","pitch"
  ];
 
  const data={};
@@ -1108,7 +1111,7 @@ $("username").addEventListener("input",()=>{
  "giftEnabled","giftText",
  "followEnabled","followText",
  "shareEnabled","shareText","zodiacAutoEnabled",
- "language","voiceSelect","speed","volume"
+ "language","voiceSelect","speed","volume","pitch"
 ].forEach(id=>{
  $(id).addEventListener("change",()=>saveSettings(false));
 });
