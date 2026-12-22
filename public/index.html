@@ -685,7 +685,7 @@ function testComment(){
 function testGiftMeaning(){
  $("giftMeaningEnabled").checked=true;
  const nama="Budi";
- const arti="Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".";
+ const arti="Terima kasih, "+nama+", sudah mengirim hadiah. Arti nama kamu adalah "+artiNamaDepan(nama)+".";
  $("giftMeaningStatus").textContent="Tes: "+arti;
  speak(arti);
  speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
@@ -860,9 +860,9 @@ function pasangEventSocket(){
     const giftArtiKey="giftArti:"+String(event.username||name).toLowerCase()+":"+String(gift).toLowerCase();
     if(namaPengirimGift&&!namaPengirimGift.startsWith("@")&&kunciPengirimGift.length>=2&&Date.now()-(lastEvents[giftArtiKey]||0)>=5000){
      lastEvents[giftArtiKey]=Date.now();
-     const artiGift="Nama "+namaPengirimGift+". Arti nama "+namaPengirimGift+" adalah "+artiNamaDepan(namaPengirimGift)+".";
-     $("giftMeaningStatus").textContent="Membacakan: "+artiGift;
-     log("📖 ARTI NAMA PENGIRIM GIFT: "+artiGift);
+     const artiGift="Terima kasih, "+namaPengirimGift+", sudah mengirim hadiah. Arti nama kamu adalah "+artiNamaDepan(namaPengirimGift)+".";
+     $("giftMeaningStatus").textContent="UNYIL AI membacakan: "+artiGift;
+     log("🤖 UNYIL AI: "+artiGift);
      speak(artiGift);
      speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
     }
