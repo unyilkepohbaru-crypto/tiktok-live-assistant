@@ -202,7 +202,14 @@ function log(msg){
 
 
 let joinPhotoTimer=null;
-function tampilkanFotoPenonton(event,nama){
+function tampilkanFotoPenonton(event,nama,tipo){
+ const toast=$("joinPhotoToast");
+ const img=$("joinPhotoAvatar");
+ const fallback=$("joinPhotoFallback");
+ const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
+ const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
+ const labels={join:"👋 PENONTON BARU MASUK",comment:"💬 PENONTON BERKOMENTAR",chat:"💬 PENONTON BERKOMENTAR",gift:"🎁 PENGIRIM HADIAH",follow:"❤️ PENGIKUT BARU",share:"🔄 MEMBAGIKAN LIVE"};
+ $("joinPhotoLabel").textContent=labels[tipo]||"👋 AKTIVITAS PENONTON";
  const toast=$("joinPhotoToast");
  const img=$("joinPhotoAvatar");
  const fallback=$("joinPhotoFallback");
@@ -805,6 +812,10 @@ function pasangEventSocket(){
 
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
+
+  if(["join","comment","chat","gift","follow","share"].includes(type)){
+   tampilkanFotoPenonton(event,name,type);
+  }
 
   if(type==="join"){
    const key="join:"+String(event.username||name).toLowerCase();
