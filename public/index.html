@@ -284,7 +284,6 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
- if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
  if(!ikutiSuara)joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
 }
 
@@ -731,6 +730,8 @@ async function stopSpeech(){
  }
 
  speaking=false;
+ if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+ $("joinPhotoToast").classList.remove("show");
  log("Suara dihentikan.");
 }
 
