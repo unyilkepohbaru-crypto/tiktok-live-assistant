@@ -35,6 +35,21 @@ const liveSessions = new Map();
 // RIWAYAT KOMENTAR GLOBAL
 const riwayatKomentar = new Map();
 
+function ambilFotoProfil(event) {
+  const user = event?.user || event || {};
+  const details = user.userDetails || event?.userDetails || {};
+  const picture = user.profilePicture || event?.profilePicture || {};
+  const urls = details.profilePictureUrls || [];
+  return user.profilePictureUrl ||
+    event?.profilePictureUrl ||
+    (Array.isArray(urls) ? urls[0] : "") ||
+    picture.urlList?.[0] ||
+    picture.urls?.[0] ||
+    user.avatarUrl ||
+    event?.avatarUrl ||
+    "";
+}
+
 function ambilKomentar(event) {
   const kemungkinan = [
     event?.comment,
@@ -280,7 +295,7 @@ async function mulaiLive(username, ownerSocketId) {
       type: "join",
       name,
       username: userId,
-      profilePictureUrl: user.profilePictureUrl || event.profilePictureUrl || user.userDetails?.profilePictureUrls?.[0] || event.userDetails?.profilePictureUrls?.[0] || user.profilePicture?.urlList?.[0] || user.profilePicture?.urls?.[0] || event.profilePicture?.urlList?.[0] || event.profilePicture?.urls?.[0] || "",
+      profilePictureUrl: ambilFotoProfil(event),
       at: Date.now(),
       connectedAt: session.connectedAt
     });
@@ -312,6 +327,7 @@ async function mulaiLive(username, ownerSocketId) {
     io.to(room).emit("live-event", {
       type: "comment",
       name,
+      profilePictureUrl: ambilFotoProfil(event),
       username: userId,
       comment,
       text: comment,
@@ -334,6 +350,7 @@ async function mulaiLive(username, ownerSocketId) {
     io.to(room).emit("live-event", {
       type: "gift",
       name: user.nickname || user.uniqueId || "Teman",
+      profilePictureUrl: ambilFotoProfil(event),
       username: user.uniqueId || "Teman",
       giftName:
         event.giftDetails?.giftName ||
@@ -361,6 +378,7 @@ async function mulaiLive(username, ownerSocketId) {
     io.to(room).emit("live-event", {
       type: "follow",
       name,
+      profilePictureUrl: ambilFotoProfil(event),
       username: userId,
       at: Date.now(),
       connectedAt: session.connectedAt
@@ -383,6 +401,7 @@ async function mulaiLive(username, ownerSocketId) {
     io.to(room).emit("live-event", {
       type: "share",
       name,
+      profilePictureUrl: ambilFotoProfil(event),
       username: userId,
       at: Date.now(),
       connectedAt: session.connectedAt
