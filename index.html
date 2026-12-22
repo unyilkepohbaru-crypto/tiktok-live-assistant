@@ -517,6 +517,54 @@ function testShare(){
  speak($("shareText").value.replaceAll("{nama}","Budi"));
 }
 
+// BACA ARTI NAMA KHUSUS CHROME (tidak dijalankan di APK Android)
+function browserOnly(){
+ return !window.Capacitor?.isNativePlatform?.();
+}
+function buatBacaanArtiNama(nama){
+ const n=String(nama||"").trim().replace(/^@/,"").replace(/^#+/,"").split(/\s+/)[0];
+ if(!n)return "";
+ const arti={
+  "aisyah":"Aisyah bermakna hidup atau penuh kehidupan.",
+  "budi":"Budi bermakna kebaikan hati dan kebijaksanaan.",
+  "joko":"Joko sering dimaknai sebagai pemuda atau lelaki muda.",
+  "putri":"Putri bermakna anak perempuan atau perempuan bangsawan.",
+  "dewi":"Dewi bermakna perempuan yang mulia.",
+  "ayu":"Ayu bermakna cantik atau elok.",
+  "nur":"Nur bermakna cahaya.",
+  "cahyo":"Cahyo bermakna cahaya atau terang.",
+  "wahyu":"Wahyu bermakna petunjuk atau anugerah.",
+  "rizky":"Rizky bermakna rezeki atau karunia.",
+  "andika":"Andika bermakna sosok yang mulia atau berkedudukan.",
+  "agung":"Agung bermakna besar, luhur, atau mulia.",
+  "bagus":"Bagus bermakna baik atau tampan.",
+  "sari":"Sari bermakna inti atau bagian terbaik.",
+  "melati":"Melati adalah nama bunga yang melambangkan kesucian.",
+  "intan":"Intan bermakna permata yang berharga.",
+  "fitri":"Fitri bermakna suci atau kembali kepada kesucian.",
+  "rahma":"Rahma bermakna kasih sayang.",
+  "rahmat":"Rahmat bermakna kasih dan anugerah.",
+  "fajar":"Fajar bermakna cahaya awal pagi.",
+  "bintang":"Bintang melambangkan cahaya dan harapan."
+ };
+ const meaning=arti[n.toLocaleLowerCase("id-ID")]||("Nama "+n+" memiliki bunyi yang khas dan menjadi identitas yang berharga. Makna nama bisa berbeda menurut bahasa dan asal keluarga.");
+ return "Arti nama "+n+". "+meaning+" Semoga pemilik nama ini selalu membawa kebaikan, bersemangat, dan menjadi kebanggaan keluarga.";
+}
+function bacaArtiNama(nama,ajakZodiak=false){
+ if(!browserOnly())return;
+ const bacaan=buatBacaanArtiNama(nama);
+ if(!bacaan)return;
+ speak(bacaan);
+ if(ajakZodiak)speak("Kalau mau dibacakan zodiaknya, silakan komen tanggal, bulan, dan tahun lahir kamu ya.");
+}
+function cekPerintahArtiNama(komentar){
+ if(!browserOnly())return false;
+ const m=String(komentar||"").trim().match(/^#([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]*(?:\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]*){0,2})$/);
+ if(!m)return false;
+ bacaArtiNama(m[1],false);
+ return true;
+}
+
 // KONEKSI LIVE
 function connectLive(){
  if(!socket||!socket.connected){
@@ -602,6 +650,9 @@ function pasangEventSocket(){
 
    log("💬 "+name+": "+comment);
 
+   // Perintah #Nama tetap aktif di Chrome.
+   if(cekPerintahArtiNama(comment))return;
+
    const aktif=$("chatEnabled").checked;
    $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
 
@@ -630,6 +681,9 @@ function pasangEventSocket(){
    const count=Number(event.repeatCount||event.count||1);
 
    log("🎁 "+name+" mengirim "+gift+" x"+count);
+
+   // Pengirim gift di Chrome mendapat arti nama dan ajakan kirim tanggal lahir.
+   if(browserOnly())bacaArtiNama(name,true);
 
    if($("giftEnabled").checked){
     speak(
