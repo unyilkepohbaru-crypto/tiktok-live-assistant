@@ -93,9 +93,10 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 <div class="panel">
 <h3>🤖 Ngobrol AI UNYIL (Chrome)</h3>
-<label><input type="checkbox" id="aiChatEnabled" style="width:auto"> AKTIFKAN NGOBROL AI</label>
-<div class="small">Saat aktif, UNYIL membalas komentar penonton dengan jawaban AI dan suara browser. Fitur baca komentar dan ramalan tetap berjalan sendiri sesuai tombolnya.</div>
-<div class="status" id="aiChatStatus">Ngobrol AI mati.</div>
+<label><input type="checkbox" id="aiChatEnabled" style="width:auto"> AKTIFKAN / MATIKAN NGOBROL AI</label>
+<div class="small">Saat aktif, UNYIL membalas komentar penonton dengan jawaban AI dan suara browser. Untuk mengetes, hubungkan TikTok LIVE lalu tekan tombol tes.</div>
+<button class="secondary" onclick="testAIChat()">TES NGOBROL AI</button>
+<div class="status" id="aiChatStatus">Ngobrol AI mati. Aktifkan tombol untuk mulai.</div>
 </div>
 
 <div class="panel">
@@ -679,6 +680,20 @@ function testComment(){
   ?"Budi ngomong: Halo rek, piye kabare kabeh?"
   :"Halo rek, piye kabare kabeh?"
  );
+}
+
+function testAIChat(){
+ $("aiChatEnabled").checked=true;
+ if(!socket||!socket.connected){
+  $("aiChatStatus").textContent="Server belum terhubung. Hubungkan server dan TikTok LIVE dahulu.";
+  return;
+ }
+ $("aiChatStatus").textContent="Mengirim komentar tes ke UNYIL AI...";
+ socket.emit("ai-chat-request",{
+  username:"tes-unyil",
+  name:"Teman Tes",
+  comment:"Halo Unyil, ayo ngobrol. Apa kabar?"
+ });
 }
 
 function testGift(){
