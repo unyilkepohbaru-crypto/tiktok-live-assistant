@@ -36,18 +36,30 @@ const liveSessions = new Map();
 const riwayatKomentar = new Map();
 
 function ambilFotoProfil(event) {
-  const user = event?.user || event || {};
-  const details = user.userDetails || event?.userDetails || {};
-  const picture = user.profilePicture || event?.profilePicture || {};
-  const urls = details.profilePictureUrls || [];
-  return user.profilePictureUrl ||
-    event?.profilePictureUrl ||
-    (Array.isArray(urls) ? urls[0] : "") ||
-    picture.urlList?.[0] ||
-    picture.urls?.[0] ||
-    user.avatarUrl ||
-    event?.avatarUrl ||
-    "";
+  const kunciFoto = /^(profilePictureUrl|profilePictureUrls|avatarUrl|avatarThumb|urlList|urls)$/i;
+  const sudahDilihat = new Set();
+  const antrean = [event];
+
+  while (antrean.length) {
+    const nilai = antrean.shift();
+    if (!nilai || typeof nilai !== "object" || sudahDilihat.has(nilai)) continue;
+    sudahDilihat.add(nilai);
+
+    for (const [kunci, isi] of Object.entries(nilai)) {
+      if (kunciFoto.test(kunci)) {
+        const kandidat = Array.isArray(isi) ? isi : [isi];
+        for (const item of kandidat) {
+          if (typeof item === "string" && /^https?:\/\//i.test(item.trim())) {
+            return item.trim();
+          }
+        }
+        if (isi && typeof isi === "object") antrean.push(isi);
+      } else if (isi && typeof isi === "object") {
+        antrean.push(isi);
+      }
+    }
+  }
+  return "";
 }
 
 function ambilKomentar(event) {
