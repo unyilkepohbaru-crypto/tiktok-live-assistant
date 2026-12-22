@@ -279,6 +279,7 @@ async function mulaiLive(username, ownerSocketId) {
       type: "join",
       name,
       username: userId,
+      profilePictureUrl: user.profilePictureUrl || user.userDetails?.profilePictureUrls?.[0] || user.profilePicture?.urlList?.[0] || "",
       at: Date.now(),
       connectedAt: session.connectedAt
     });
