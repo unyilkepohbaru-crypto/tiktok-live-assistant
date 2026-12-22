@@ -92,11 +92,11 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 
 <div class="panel">
-<h3>🎁 BACA ARTI NAMA PENGIRIM GIFT</h3>
-<label><input type="checkbox" id="giftMeaningEnabled" style="width:auto"> AKTIFKAN / MATIKAN BACA ARTI NAMA GIFT</label>
-<div class="small">Saat aktif, setiap pengirim gift akan dibacakan makna namanya, lalu UNYIL mengajak penonton berkomentar #nama atau tanggal lahir untuk zodiak.</div>
-<button class="secondary" onclick="testGiftMeaning()">TES BACA ARTI NAMA GIFT</button>
-<div class="status" id="giftMeaningStatus">Fitur baca arti nama gift mati.</div>
+<h3>🤖 UNYIL AI — BACA ARTI NAMA PENGIRIM GIFT</h3>
+<label><input type="checkbox" id="giftMeaningEnabled" style="width:auto"> AKTIFKAN / MATIKAN FITUR UNYIL AI</label>
+<div class="small">Jika aktif, UNYIL AI membacakan arti nama setiap pengirim gift, lalu mengajak penonton komentar #nama untuk arti nama atau tanggal, bulan, dan tahun lahir untuk zodiak.</div>
+<button class="secondary" onclick="testGiftMeaning()">TES SUARA UNYIL AI</button>
+<div class="status" id="giftMeaningStatus">UNYIL AI mati.</div>
 </div>
 
 <div class="panel">
@@ -745,18 +745,7 @@ function pasangEventSocket(){
   log("Server terhubung: "+socket.id);
  });
 
- socket.on("ai-chat-reply",data=>{
-  if(data?.error){
-   $("aiChatStatus").textContent=data.error;
-   log("🤖 "+data.error);
-   return;
-  }
-  if(data?.answer){
-   $("aiChatStatus").textContent="UNYIL: "+data.answer;
-   log("🤖 UNYIL menjawab: "+data.answer);
-   speakAI(data.answer);
-  }
- });
+
 
  socket.on("disconnect",reason=>{
   $("status").textContent="SERVER TERPUTUS: "+reason;
@@ -1004,7 +993,7 @@ $("username").addEventListener("input",()=>{
 });
 
 [
- "joinEnabled","joinText","aiChatEnabled",
+ "joinEnabled","joinText","giftMeaningEnabled",
  "chatEnabled","chatName",
  "giftEnabled","giftText",
  "followEnabled","followText",
@@ -1014,8 +1003,10 @@ $("username").addEventListener("input",()=>{
  $(id).addEventListener("change",()=>saveSettings(false));
 });
 
-$("aiChatEnabled").addEventListener("change",()=>{
- $("aiChatStatus").textContent=$("aiChatEnabled").checked?"Ngobrol AI aktif. Menunggu komentar penonton.":"Ngobrol AI mati.";
+$("giftMeaningEnabled").addEventListener("change",()=>{
+ $("giftMeaningStatus").textContent=$("giftMeaningEnabled").checked
+  ?"UNYIL AI aktif. Menunggu pengirim gift."
+  :"UNYIL AI mati.";
  saveSettings(false);
 });
 
