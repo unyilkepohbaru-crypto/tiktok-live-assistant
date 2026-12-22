@@ -280,7 +280,7 @@ async function mulaiLive(username, ownerSocketId) {
       type: "join",
       name,
       username: userId,
-      profilePictureUrl: user.profilePictureUrl || user.userDetails?.profilePictureUrls?.[0] || user.profilePicture?.urlList?.[0] || "",
+      profilePictureUrl: user.profilePictureUrl || event.profilePictureUrl || user.userDetails?.profilePictureUrls?.[0] || event.userDetails?.profilePictureUrls?.[0] || user.profilePicture?.urlList?.[0] || user.profilePicture?.urls?.[0] || event.profilePicture?.urlList?.[0] || event.profilePicture?.urls?.[0] || "",
       at: Date.now(),
       connectedAt: session.connectedAt
     });
