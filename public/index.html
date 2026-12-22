@@ -90,6 +90,14 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="status" id="chatStatus">Pembaca komentar belum diperiksa.</div>
 </div>
 
+
+<div class="panel">
+<h3>🤖 Ngobrol AI UNYIL (Chrome)</h3>
+<label><input type="checkbox" id="aiChatEnabled" style="width:auto"> AKTIFKAN NGOBROL AI</label>
+<div class="small">Saat aktif, UNYIL membalas komentar penonton dengan jawaban AI dan suara browser. Fitur baca komentar dan ramalan tetap berjalan sendiri sesuai tombolnya.</div>
+<div class="status" id="aiChatStatus">Ngobrol AI mati.</div>
+</div>
+
 <div class="panel">
 <h3>🎁 Ucapan Pengirim Gift</h3>
 <label><input type="checkbox" id="giftEnabled" style="width:auto"> Aktifkan ucapan gift otomatis</label>
@@ -169,6 +177,7 @@ const $=id=>document.getElementById(id);
 let socket=null;
 let queue=[];
 let speaking=false;
+let aiReplyCooldown={};
 let voices=[];
 let lastEvents={};
 let overlayListenersReady=false;
@@ -542,7 +551,7 @@ function speak(message){
  message=String(message||"").trim();
  if(!message)return;
 
- queue.push(message);
+ queue.push({text:message,pitch:0.95});
  log("Masuk antrean suara: "+message);
  playQueue();
 }
@@ -551,7 +560,9 @@ async function playQueue(){
  if(speaking||!queue.length)return;
 
  speaking=true;
- const message=queue.shift();
+ const item=queue.shift();
+ const message=typeof item==="string"?item:item.text;
+ const speechPitch=typeof item==="object"&&item.pitch?item.pitch:0.95;
 
  try{
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
@@ -563,7 +574,7 @@ async function playQueue(){
      lang:$("language").value,
      rate:Number($("speed").value),
      volume:Number($("volume").value),
-     pitch:1.1,
+     pitch:speechPitch,
      queueStrategy:1
     }),
     new Promise(resolve=>setTimeout(resolve,20000))
@@ -574,7 +585,7 @@ async function playQueue(){
     u.lang=$("language").value;
     u.rate=Number($("speed").value);
     u.volume=Number($("volume").value);
-    u.pitch=0.95;
+    u.pitch=speechPitch;
 
     const v=voices.find(x=>x.name===$("voiceSelect").value);
     if(v)u.voice=v;
@@ -646,6 +657,14 @@ if("speechSynthesis" in window){
  loadVoices();
 }
 
+function speakAI(message){
+ message=String(message||"").trim();
+ if(!message)return;
+ queue.push({text:message,pitch:1.22});
+ log("🤖 Balasan AI masuk antrean suara.");
+ playQueue();
+}
+
 function testVoice(){
  speak("Halo rek, iki swarane Unyil Asisten. Matur nuwun wis gabung.");
 }
@@ -714,6 +733,19 @@ function pasangEventSocket(){
   $("status").textContent="SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
   updateOverlayStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG");
   log("Server terhubung: "+socket.id);
+ });
+
+ socket.on("ai-chat-reply",data=>{
+  if(data?.error){
+   $("aiChatStatus").textContent=data.error;
+   log("🤖 "+data.error);
+   return;
+  }
+  if(data?.answer){
+   $("aiChatStatus").textContent="UNYIL: "+data.answer;
+   log("🤖 UNYIL menjawab: "+data.answer);
+   speakAI(data.answer);
+  }
  });
 
  socket.on("disconnect",reason=>{
@@ -799,6 +831,15 @@ function pasangEventSocket(){
      }
      }
     }
+
+   if($("aiChatEnabled")?.checked && !komentarKhusus){
+    const aiKey=String(event.username||name).toLowerCase();
+    if(Date.now()-(aiReplyCooldown[aiKey]||0)>=6500){
+     aiReplyCooldown[aiKey]=Date.now();
+     $("aiChatStatus").textContent="UNYIL sedang memikirkan balasan...";
+     socket.emit("ai-chat-request",{username:aiKey,name,comment});
+    }
+   }
    if(aktif&&!komentarKhusus){
     const message=$("chatName").checked
      ?name+" berkomentar: "+comment
@@ -877,7 +918,7 @@ async function hentikanOverlay(){
 // SIMPAN PENGATURAN
 function saveSettings(show=true){
  const ids=[
-  "username","joinEnabled","joinText",
+  "username","joinEnabled","joinText","aiChatEnabled",
   "chatEnabled","chatName","giftEnabled","giftText",
   "followEnabled","followText",
   "shareEnabled","shareText","zodiacAutoEnabled",
@@ -946,7 +987,7 @@ $("username").addEventListener("input",()=>{
 });
 
 [
- "joinEnabled","joinText",
+ "joinEnabled","joinText","aiChatEnabled",
  "chatEnabled","chatName",
  "giftEnabled","giftText",
  "followEnabled","followText",
@@ -954,6 +995,11 @@ $("username").addEventListener("input",()=>{
  "language","voiceSelect","speed","volume"
 ].forEach(id=>{
  $(id).addEventListener("change",()=>saveSettings(false));
+});
+
+$("aiChatEnabled").addEventListener("change",()=>{
+ $("aiChatStatus").textContent=$("aiChatEnabled").checked?"Ngobrol AI aktif. Menunggu komentar penonton.":"Ngobrol AI mati.";
+ saveSettings(false);
 });
 
 $("chatEnabled").addEventListener("change",()=>{
