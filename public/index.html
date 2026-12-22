@@ -800,6 +800,7 @@ function pasangEventSocket(){
    $("chatStatus").textContent="STATUS PEMBACA KOMENTAR: "+aktif;
 
    let komentarKhusus=false;
+   // Tanggal lahir diproses hanya jika fitur zodiak sedang aktif.
    if($("zodiacAutoEnabled")?.checked){
     const hasilRamal=ramalanAcakDariTanggal(comment);
     if(hasilRamal){
@@ -811,26 +812,26 @@ function pasangEventSocket(){
       log("🔮 RAMALAN ZODIAK OTOMATIS: "+hasilRamal);
       speak(hasilRamal);
      }
-    }else{
-     // Arti nama hanya dibacakan jika komentar dimulai dengan tanda #.
-     const isiNama=comment.trim();
-     if(isiNama.startsWith("#")){
-      const namaDepan=(isiNama.slice(1).trim().split(/\s+/)[0]||"");
-      const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
-      if(namaDepan&&!namaDepan.startsWith("@")&&!kunciNama.startsWith("assa")&&kunciNama.length>=2){
-       komentarKhusus=true;
-       const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
-       const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
-       if(Date.now()-(lastEvents[artiKey]||0)>=3000){
-        lastEvents[artiKey]=Date.now();
-        $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
-        log("📖 ARTI NAMA OTOMATIS: "+arti);
-        speak(arti);
-       }
-      }
-     }
+    }
+   }
+   // Arti nama tetap aktif terpisah dari fitur zodiak; wajib memakai tanda #.
+   const isiNama=comment.trim();
+   if(!komentarKhusus && isiNama.startsWith("#")){
+    const namaDepan=(isiNama.slice(1).trim().split(/\s+/)[0]||"");
+    const kunciNama=namaDepan.toLowerCase().replace(/[^a-z]/g,"");
+    if(namaDepan&&!namaDepan.startsWith("@")&&!kunciNama.startsWith("assa")&&kunciNama.length>=2){
+     komentarKhusus=true;
+     const arti="Nama "+namaDepan+". Arti nama "+namaDepan+" adalah "+artiNamaDepan(namaDepan)+".";
+     const artiKey="artiNama:"+String(event.username||name).toLowerCase()+":"+kunciNama;
+     if(Date.now()-(lastEvents[artiKey]||0)>=3000){
+      lastEvents[artiKey]=Date.now();
+      $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
+      log("📖 ARTI NAMA OTOMATIS: "+arti);
+      speak(arti);
+      speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
      }
     }
+   }
 
    if($("aiChatEnabled")?.checked && !komentarKhusus){
     const aiKey=String(event.username||name).toLowerCase();
@@ -860,6 +861,18 @@ function pasangEventSocket(){
       .replaceAll("{gift}",gift)
       .replaceAll("{jumlah}",String(count))
     );
+   }
+   // Setiap pengirim gift dibacakan arti namanya, lalu diberi petunjuk.
+   const namaPengirimGift=String(name||"").trim().split(/\s+/)[0];
+   const kunciPengirimGift=namaPengirimGift.toLowerCase().replace(/[^a-z]/g,"");
+   const giftArtiKey="giftArti:"+String(event.username||name).toLowerCase()+":"+String(gift).toLowerCase();
+   if(namaPengirimGift&&!namaPengirimGift.startsWith("@")&&kunciPengirimGift.length>=2&&Date.now()-(lastEvents[giftArtiKey]||0)>=5000){
+    lastEvents[giftArtiKey]=Date.now();
+    const artiGift="Nama "+namaPengirimGift+". Arti nama "+namaPengirimGift+" adalah "+artiNamaDepan(namaPengirimGift)+".";
+    $("zodiacStatus").textContent="Membacakan arti nama pengirim gift: "+artiGift;
+    log("📖 ARTI NAMA PENGIRIM GIFT: "+artiGift);
+    speak(artiGift);
+    speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
    }
 
   }else if(type==="follow"){
