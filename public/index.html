@@ -861,7 +861,7 @@ function pasangEventSocket(){
     const giftArtiKey="giftArti:"+String(event.username||name).toLowerCase()+":"+String(gift).toLowerCase();
     if(namaPengirimGift&&!namaPengirimGift.startsWith("@")&&kunciPengirimGift.length>=2&&Date.now()-(lastEvents[giftArtiKey]||0)>=5000){
      lastEvents[giftArtiKey]=Date.now();
-     const artiGift="Terima kasih, "+namaPengirimGift+", sudah mengirim hadiah. Arti nama kamu adalah "+artiNamaDepan(namaPengirimGift)+".";
+     const artiGift="Terima kasih, "+namaPengirimGift+", sudah mengirim "+count+" "+gift+". Arti nama kamu adalah "+artiNamaDepan(namaPengirimGift)+".";
      $("giftMeaningStatus").textContent="UNYIL AI membacakan: "+artiGift;
      log("🤖 UNYIL AI: "+artiGift);
      speak(artiGift);
