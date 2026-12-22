@@ -207,14 +207,9 @@ function tampilkanFotoPenonton(event,nama,tipo){
  const img=$("joinPhotoAvatar");
  const fallback=$("joinPhotoFallback");
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
+ const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
  const labels={join:"👋 PENONTON BARU MASUK",comment:"💬 PENONTON BERKOMENTAR",chat:"💬 PENONTON BERKOMENTAR",gift:"🎁 PENGIRIM HADIAH",follow:"❤️ PENGIKUT BARU",share:"🔄 MEMBAGIKAN LIVE"};
  $("joinPhotoLabel").textContent=labels[tipo]||"👋 AKTIVITAS PENONTON";
- const toast=$("joinPhotoToast");
- const img=$("joinPhotoAvatar");
- const fallback=$("joinPhotoFallback");
- const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
  $("joinPhotoName").textContent=nama||"Penonton baru";
  img.style.display=safeUrl?"block":"none";
  fallback.style.display=safeUrl?"none":"flex";
