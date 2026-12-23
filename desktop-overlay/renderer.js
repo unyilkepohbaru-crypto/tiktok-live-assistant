@@ -501,18 +501,4 @@ window.unyilOverlay.onStatus(data=>{
 });
 window.unyilOverlay.onEvent(showEvent);
 
-$("testZodiac").addEventListener("click",()=>{
- const result=ramalanAcakDariTanggal("Budi 17-08-1995");
- $("eventMessage").textContent=result||"Format tanggal belum benar.";
- speechQueue.push(result||"Format tanggal belum benar.");playNextSpeech();
-});
-$("testName").addEventListener("click",()=>{
- const result="Nama Budi. Arti nama Budi adalah "+artiNamaDepan("Budi")+".";
- $("eventMessage").textContent=result;speechQueue.push(result);playNextSpeech();
-});
-$("testAI").addEventListener("click",()=>{
- const result="Terima kasih, Budi, sudah mengirim Mawar. Arti nama kamu adalah "+artiNamaDepan("Budi")+".";
- $("eventMessage").textContent=result;speechQueue.push(result);playNextSpeech();
-});
-
-// Pengaturan overlay dikelola dari Chrome; tidak ada panel pengaturan lokal.
+// Kontrol tes/pengaturan dihapus; pengaturan dikelola dari Chrome.
