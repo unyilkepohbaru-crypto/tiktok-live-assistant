@@ -1,6 +1,42 @@
 const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
-function status(message){ $("status").textContent=message||""; }
+let speechQueue = [], speaking = false;
+function status(message, connected) {
+ const el = $("status");
+ const text = String(message || "");
+ el.textContent = text;
+ el.classList.remove("is-connected", "is-connecting");
+ if (connected === true) el.classList.add("is-connected");
+ else if (/menghubungkan|memulai koneksi|connecting|mencoba menyambung/i.test(text)) el.classList.add("is-connecting");
+}
+function speakEvent(data) {
+ if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
+ const name = String(data.name || "Teman").trim().slice(0, 50);
+ let phrase = "";
+ if (data.type === "join") phrase = "Selamat bergabung, " + name;
+ else if (data.type === "comment") {
+   const comment = String(data.comment || data.text || "").trim().slice(0, 160);
+   if (comment) phrase = name + " berkomentar, " + comment;
+ }
+ else if (data.type === "follow") phrase = "Terima kasih " + name + " sudah follow UNYIL ASISTEN";
+ else if (data.type === "share") phrase = "Terima kasih " + name + " sudah membagikan live ini";
+ else if (data.type === "gift") phrase = "Terima kasih " + name + " sudah mengirim " + String(data.giftName || "hadiah").slice(0, 50);
+ if (!phrase) return;
+ speechQueue.push(phrase);
+ if (speechQueue.length > 5) speechQueue.shift();
+ playNextSpeech();
+}
+function playNextSpeech() {
+ if (speaking || !speechQueue.length || !window.speechSynthesis) return;
+ speaking = true;
+ const phrase = speechQueue.shift();
+ const utterance = new SpeechSynthesisUtterance(phrase);
+ utterance.lang = "id-ID";
+ utterance.rate = 0.92;
+ utterance.pitch = 1.08;
+ utterance.onend = utterance.onerror = () => { speaking = false; setTimeout(playNextSpeech, 180); };
+ window.speechSynthesis.speak(utterance);
+}
 function setSize(){ $("avatar").style.width=photoSize+"px"; }
 function hidePhoto(){
  $("avatar").style.display="none";$("fallback").style.display="none";
@@ -26,14 +62,16 @@ function showEvent(data){
   $("avatar").src=url;$("avatar").style.display="block";$("fallback").style.display="none";
  }else{$("avatar").style.display="none";$("fallback").style.display="block";}
  clearTimeout(hideTimer);hideTimer=setTimeout(hidePhoto,7000);
+ speakEvent(data);
 }
 $("connect").addEventListener("click",async()=>{
- const result=await window.unyilOverlay.connect($("username").value);status(result.message);
+ const result=await window.unyilOverlay.connect($("username").value);
+ status(result.message, false);
 });
 $("min").addEventListener("click",()=>window.unyilOverlay.minimize());
 $("close").addEventListener("click",()=>window.unyilOverlay.close());
 $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
 $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
 $("hide").addEventListener("click",hidePhoto);
-window.unyilOverlay.onStatus(data=>status(data.message+(data.connected?" ✓":"")));
+window.unyilOverlay.onStatus(data=>status(data.message+(data.connected?" ✓":""),data.connected));
 window.unyilOverlay.onEvent(showEvent);
