@@ -68,7 +68,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 /* Gelembung foto kecil berada di belakang foto utama; tidak mengubah menu pengaturan. */
 #photoBubbleLayer{position:fixed;inset:0;z-index:99998;pointer-events:none;overflow:hidden}
-.photo-float-bubble{position:absolute;width:48px;height:48px;border-radius:50%;object-fit:cover;border:3px solid #55dfff;background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift 60s linear forwards;opacity:.96}
+.photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-duration,60s) linear forwards;opacity:.96}
 @keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:0}4%{opacity:1}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(.82);opacity:.15}}
 
 </style>
@@ -91,6 +91,20 @@ label{display:block;margin-top:12px;color:#dcecff}
 </div>
 
 <div id="settingsDrawer" hidden>
+<div class="panel">
+<h3>🫧 Pengaturan Gelembung Foto</h3>
+<label><input type="checkbox" id="bubbleEnabled" style="width:auto" checked> Aktifkan gelembung foto</label>
+<label>Ukuran gelembung: <span id="bubbleSizeValue">48</span> px</label>
+<input type="range" id="bubbleSize" min="28" max="80" step="4" value="48">
+<label>Jumlah gelembung: <span id="bubbleCountValue">3</span></label>
+<input type="range" id="bubbleCount" min="1" max="6" step="1" value="3">
+<label>Lama melayang: <span id="bubbleDurationValue">60</span> detik</label>
+<input type="range" id="bubbleDuration" min="10" max="120" step="5" value="60">
+<label>Warna bingkai gelembung</label>
+<input type="color" id="bubbleColor" value="#55dfff">
+<div class="small">Pengaturan tersimpan otomatis. Gelembung kecil muncul di belakang foto besar.</div>
+</div>
+
 <div class="panel">
 <h3>👋 Ucapan Orang Masuk</h3>
 <label><input type="checkbox" id="joinEnabled" style="width:auto"> Aktifkan ucapan orang masuk</label>
@@ -288,27 +302,33 @@ bacaLayoutFoto();
 
 function buatGelembungFoto(event,nama){
  const layer=$("photoBubbleLayer");
- if(!layer)return;
+ if(!layer||$("bubbleEnabled")?.checked===false)return;
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
  const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
  const toast=$("joinPhotoToast");
  const rect=toast.getBoundingClientRect();
  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
- const jumlah=safeUrl?3:2;
+ const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
+ const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
+ const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
+ const warna=$("bubbleColor")?.value||"#55dfff";
+ layer.style.setProperty("--bubble-size",ukuran+"px");
+ layer.style.setProperty("--bubble-duration",durasi+"s");
+ layer.style.setProperty("--bubble-color",warna);
  for(let i=0;i<jumlah;i++){
   const b=document.createElement(safeUrl?"img":"div");
   b.className="photo-float-bubble";
   if(safeUrl){b.src=safeUrl;b.alt="Foto "+nama;b.referrerPolicy="no-referrer";}
-  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize="24px";}
+  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize=Math.round(ukuran*.5)+"px";}
   const angle=(Math.PI*2*i/jumlah)+(Math.random()*.55);
   const radius=55+Math.random()*35;
-  b.style.left=(cx+Math.cos(angle)*radius-24)+"px";
-  b.style.top=(cy+Math.sin(angle)*radius-24)+"px";
+  b.style.left=(cx+Math.cos(angle)*radius-ukuran/2)+"px";
+  b.style.top=(cy+Math.sin(angle)*radius-ukuran/2)+"px";
   b.style.setProperty("--bubble-dx",(Math.random()*2-1)*Math.min(innerWidth*.42,260)+"px");
   b.style.setProperty("--bubble-dy",(Math.random()*2-1)*Math.min(innerHeight*.42,220)+"px");
   b.style.animationDelay=(i*.12)+"s";
   layer.appendChild(b);
-  setTimeout(()=>b.remove(),61000);
+  setTimeout(()=>b.remove(),durasi*1000+1000);
  }
 }
 
@@ -1141,7 +1161,7 @@ async function hentikanOverlay(){
 // SIMPAN PENGATURAN
 function saveSettings(show=true){
  const ids=[
-  "username","joinEnabled","joinText","giftMeaningEnabled",
+  "username","bubbleEnabled","bubbleSize","bubbleCount","bubbleDuration","bubbleColor","joinEnabled","joinText","giftMeaningEnabled",
   "chatEnabled","chatName","giftEnabled","giftText",
   "followEnabled","followText",
   "shareEnabled","shareText","zodiacAutoEnabled",
@@ -1201,10 +1221,30 @@ function loadSettings(){
  }
 }
 
+function updateBubbleSettingLabels(){
+ if($("bubbleSizeValue"))$("bubbleSizeValue").textContent=$("bubbleSize").value;
+ if($("bubbleCountValue"))$("bubbleCountValue").textContent=$("bubbleCount").value;
+ if($("bubbleDurationValue"))$("bubbleDurationValue").textContent=$("bubbleDuration").value;
+}
+function applyBubbleSettings(){
+ updateBubbleSettingLabels();
+ const layer=$("photoBubbleLayer");
+ if(layer){
+  layer.style.setProperty("--bubble-size",$("bubbleSize").value+"px");
+  layer.style.setProperty("--bubble-duration",$("bubbleDuration").value+"s");
+  layer.style.setProperty("--bubble-color",$("bubbleColor").value);
+ }
+}
+
 // MULAI APLIKASI
 terapkanLayoutFoto();
 aktifkanGeserFoto();
 loadSettings();
+applyBubbleSettings();
+["bubbleEnabled","bubbleSize","bubbleCount","bubbleDuration","bubbleColor"].forEach(id=>{
+ $(id).addEventListener("input",()=>{applyBubbleSettings();saveSettings(false);});
+ $(id).addEventListener("change",()=>{applyBubbleSettings();saveSettings(false);});
+});
 
 $("username").addEventListener("input",()=>{
  saveSettings(false);
