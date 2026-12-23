@@ -764,6 +764,10 @@ async function playQueue(){
  const speechPitch=typeof item==="object"&&item.pitch?item.pitch:0.95;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
 
+ if(photoInfo?.event){
+  tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
+ }
+
  try{
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
 
@@ -821,7 +825,12 @@ async function playQueue(){
  }
 
  speaking=false;
- if(photoInfo){if(joinPhotoTimer)clearTimeout(joinPhotoTimer);$("joinPhotoToast").classList.remove("show");}
+ if(photoInfo){
+  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+  $("joinPhotoToast").classList.remove("show");
+  const layer=$("photoBubbleLayer");
+  if(layer){layer.replaceChildren();layer.classList.remove("has-bubbles");}
+ }
  if(queue.length)setTimeout(playQueue,200);
 }
 
@@ -1029,12 +1038,6 @@ function pasangEventSocket(){
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
 
-  if(["join","comment","chat","gift","follow","share"].includes(type)){
-   // Tampilkan foto besar dan gelembung kecil setiap ada aktivitas baru, tidak bergantung pada pengaturan suara.
-   tampilkanFotoPenonton(event,name,type,false);
-   // Foto ditampilkan saat suara penonton ini mulai dibacakan.
-  }
-
   if(type==="join"){
    const key="join:"+String(event.username||name).toLowerCase();
    if(Date.now()-(lastEvents[key]||0)<60000)return;
@@ -1083,7 +1086,7 @@ function pasangEventSocket(){
       lastEvents[artiKey]=Date.now();
       $("zodiacStatus").textContent="Membacakan arti nama: "+arti;
       log("📖 ARTI NAMA OTOMATIS: "+arti);
-      speak(arti);
+      speak(arti,{event,name,type});
       speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
      }
     }
