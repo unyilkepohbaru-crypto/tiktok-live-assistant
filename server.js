@@ -306,6 +306,7 @@ async function mulaiLive(username, ownerSocketId) {
 
     io.to(room).emit("live-event", {
       type: "join",
+      eventId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
       name,
       username: userId,
       profilePictureUrl: ambilFotoProfil(event),
@@ -339,6 +340,7 @@ async function mulaiLive(username, ownerSocketId) {
 
     io.to(room).emit("live-event", {
       type: "comment",
+      eventId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
       name,
       profilePictureUrl: ambilFotoProfil(event),
       username: userId,
@@ -362,6 +364,7 @@ async function mulaiLive(username, ownerSocketId) {
 
     io.to(room).emit("live-event", {
       type: "gift",
+      eventId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
       name: user.nickname || user.uniqueId || "Teman",
       profilePictureUrl: ambilFotoProfil(event),
       username: user.uniqueId || "Teman",
@@ -390,6 +393,7 @@ async function mulaiLive(username, ownerSocketId) {
 
     io.to(room).emit("live-event", {
       type: "follow",
+      eventId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
       name,
       profilePictureUrl: ambilFotoProfil(event),
       username: userId,
@@ -413,6 +417,7 @@ async function mulaiLive(username, ownerSocketId) {
 
     io.to(room).emit("live-event", {
       type: "share",
+      eventId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
       name,
       profilePictureUrl: ambilFotoProfil(event),
       username: userId,
@@ -492,6 +497,14 @@ async function mulaiLive(username, ownerSocketId) {
 
 io.on("connection", (socket) => {
   console.log("Aplikasi terhubung:", socket.id);
+
+  // Sinkronkan tampilan overlay dengan saat suara Chrome mulai diputar.
+  socket.on("overlay-speech-queued", (data) => {
+    if (data?.eventId) io.to("desktop-overlay").emit("overlay-speech-queued", { eventId: String(data.eventId) });
+  });
+  socket.on("overlay-speech-start", (data) => {
+    if (data?.eventId) io.to("desktop-overlay").emit("overlay-speech-start", { eventId: String(data.eventId) });
+  });
 
   socket.on("connect-live", async (data) => {
     const username = String(data?.handle || "")
