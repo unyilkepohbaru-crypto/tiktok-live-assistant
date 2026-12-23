@@ -20,9 +20,6 @@ main{max-width:650px;margin:auto}
 .username-dock button[onclick="connectLive()"]{width:auto;min-width:104px;margin:0;padding:9px 12px;font-size:13px;height:38px}
 .username-dock .status{grid-column:1/-1;margin:0;padding:6px 9px;font-size:11px}
 .settings-toggle{grid-column:1/-1;justify-self:end;width:auto;margin:0;padding:7px 12px;min-height:32px;font-size:12px}
-#settingsDrawer[hidden]{display:none!important}
-#settingsDrawer{animation:settingsOpen .22s ease-out}
-@keyframes settingsOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 .panel{
  background:linear-gradient(145deg,rgba(24,53,85,.97),rgba(13,27,49,.99));
  border:1px solid rgba(67,190,255,.25);
@@ -90,10 +87,8 @@ label{display:block;margin-top:12px;color:#dcecff}
 <input id="username" placeholder="Masukkan username TikTok">
 <button type="button" onclick="connectLive()">HUBUNGKAN</button>
 <div class="status" id="status">Menyiapkan koneksi server...</div>
-<button type="button" class="settings-toggle" onclick="togglePengaturan()" aria-expanded="false" aria-controls="settingsDrawer">⚙️ PENGATURAN</button>
 </div>
 
-<div id="settingsDrawer" hidden>
 <div class="panel">
 <h3>🫧 Pengaturan Gelembung Foto</h3>
 <label><input type="checkbox" id="bubbleEnabled" style="width:auto" checked> Aktifkan gelembung foto</label>
@@ -206,7 +201,6 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>📋 Aktivitas LIVE</h3>
 <div id="log">Belum ada aktivitas.</div>
 <button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
-</div>
 </div>
 
 </main>
