@@ -67,9 +67,9 @@ label{display:block;margin-top:12px;color:#dcecff}
 #joinPhotoControls .photo-reset{background:#344d6c}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
-/* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
-#photoBubbleLayer{display:none!important;visibility:hidden!important;pointer-events:none!important}#photoBubbleLayer.has-bubbles{display:none!important}
-#photoBubbleLayer.has-bubbles{display:block}
+/* Gelembung foto hanya untuk overlay Android, tidak ditampilkan di Chrome. */
+#photoBubbleLayer,#photoBubbleLayer.has-bubbles{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#chromeBubbleSettings{display:none!important}
 .photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 14px rgba(0,180,255,.65);animation:photoBubbleDrift var(--bubble-speed,3.6s) ease-in-out infinite alternate;opacity:.97;will-change:transform}
 @keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.82}25%{transform:translate(calc(var(--bubble-dx)*.38),calc(var(--bubble-dy)*-.45)) scale(1.08);opacity:1}60%{transform:translate(calc(var(--bubble-dx)*-.22),calc(var(--bubble-dy)*.55)) scale(.9);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.02);opacity:.82}}
 
@@ -89,7 +89,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="status" id="status">Menyiapkan koneksi server...</div>
 </div>
 
-<div class="panel">
+<div class="panel" id="chromeBubbleSettings">
 <h3>🫧 Pengaturan Gelembung Foto</h3>
 <label><input type="checkbox" id="bubbleEnabled" style="width:auto" checked> Aktifkan gelembung foto</label>
 <label>Ukuran gelembung: <span id="bubbleSizeValue">48</span> px</label>
@@ -303,87 +303,8 @@ function aktifkanGeserFoto(){
 bacaLayoutFoto();
 
 function buatGelembungFoto(event,nama){
- const layer=$("photoBubbleLayer");
- if(!layer)return;
- if($("bubbleEnabled")?.checked===false)return;
- const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
- const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
- const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
- const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
- const warna=$("bubbleColor")?.value||"#55dfff";
- const lebar=window.innerWidth;
- const tinggi=Math.max(220,window.innerHeight*.72);
- const dock=$(".username-dock");
- const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
- layer.style.top=(Math.max(bawahDock,150)+10)+"px";
- layer.style.left="0";
- layer.style.width="100vw";
- layer.style.height=tinggi+"px";
- layer.style.transform="none";
- const ukuranTampil=Math.min(ukuran,80);
- layer.style.setProperty("--bubble-size",ukuranTampil+"px");
- layer.style.setProperty("--bubble-color",warna);
- layer.classList.add("has-bubbles");
- // Batasi jumlah elemen agar event LIVE yang ramai tidak membebani Chrome.
- while(layer.children.length>18)layer.firstElementChild.remove();
- for(let i=0;i<jumlah;i++){
-  const b=document.createElement(safeUrl?"img":"div");
-  b.className="photo-float-bubble";
-  if(safeUrl){b.src=safeUrl;b.alt="Foto "+nama;b.referrerPolicy="no-referrer";}
-  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize=Math.round(ukuranTampil*.5)+"px";}
-  const maxX=Math.max(0,lebar-ukuranTampil);
-  const maxY=Math.max(0,tinggi-ukuranTampil);
-  const x=Math.random()*maxX;
-  const y=Math.random()*maxY;
-  const jarakX=Math.min(lebar*.72,Math.max(150,lebar*.55));
-  const jarakY=Math.min(tinggi*.72,Math.max(130,tinggi*.55));
-  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*jarakX));
-  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*jarakY));
-  b.style.left=x+"px";
-  b.style.top=y+"px";
-  b.style.setProperty("--bubble-dx",dx+"px");
-  b.style.setProperty("--bubble-dy",dy+"px");
-  b.style.setProperty("--bubble-speed",(2.2+Math.random()*1.8)+"s");
-  b.style.animationDelay=(-Math.random()*2)+"s";
-  layer.appendChild(b);
-  // Setiap gelembung punya waktu sendiri; tidak dihapus saat suara/foto besar selesai.
-  setTimeout(()=>{
-   b.remove();
-   if(!layer.children.length)layer.classList.remove("has-bubbles");
-  },durasi*1000);
- }
-}
-function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
- const toast=$("joinPhotoToast");
- const img=$("joinPhotoAvatar");
- const fallback=$("joinPhotoFallback");
- const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
- const labels={join:"👋 PENONTON BARU MASUK",comment:"💬 PENONTON BERKOMENTAR",chat:"💬 PENONTON BERKOMENTAR",gift:"🎁 PENGIRIM HADIAH",follow:"❤️ PENGIKUT BARU",share:"🔄 MEMBAGIKAN LIVE"};
- $("joinPhotoLabel").textContent=labels[tipo]||"👋 AKTIVITAS PENONTON";
- $("joinPhotoName").textContent=nama||"Penonton baru";
- const komentar=String(event.comment||event.text||event.message||"").trim();
- const komentarEl=$("joinPhotoComment");
- komentarEl.textContent=(tipo==="comment"||tipo==="chat")?komentar:"";
- komentarEl.style.display=(tipo==="comment"||tipo==="chat")&&komentar?"block":"none";
- img.style.display=safeUrl?"block":"none";
- fallback.style.display=safeUrl?"none":"flex";
- img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
- if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
- toast.classList.add("show");
- // Gelembung kecil dibuat saat event datang dan tidak dihapus saat foto besar ditutup.
- const dock=$(".username-dock");
- const layer=$("photoBubbleLayer");
- if(layer&&layer.classList.contains("has-bubbles")){
-  const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
-  layer.style.top=(Math.max(bawahDock,toast.getBoundingClientRect().bottom)+10)+"px";
- }
- if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
- if(!ikutiSuara){
-  const lamaGelembung=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
-  joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),lamaGelembung*1000);
- }
+ // Gelembung kecil tidak ditampilkan di halaman Chrome.
+ return;
 }
 
 function togglePengaturan(){
