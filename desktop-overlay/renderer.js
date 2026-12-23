@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let photoSize = 230, hideTimer;
+let photoSize = 230, hideTimer;\nconst activeBubbles = new Set();
 let speechQueue = [], speaking = false;
 const defaults = {showComment:true,speakComment:true,joinEnabled:true,followEnabled:true,giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80};
 let settings = {...defaults};
@@ -69,6 +69,24 @@ function hidePhoto(){
  $("avatar").style.display="none";$("fallback").style.display="none";
  $("who").textContent="Menunggu penonton…";$("event").textContent="";
  $("eventCard").style.display="none";
+}
+function createFloatingBubble(data){
+ if(!settings.photoEnabled || data.type!=="join") return;
+ const layer=$("bubbleLayer");
+ if(!layer) return;
+ const bubble=document.createElement("div");
+ bubble.className="photo-bubble";
+ const maxX=Math.max(8,layer.clientWidth-78), maxY=Math.max(90,layer.clientHeight-86);
+ bubble.style.left=(12+Math.random()*Math.max(0,maxX-12))+"px";
+ bubble.style.top=(72+Math.random()*Math.max(0,maxY-72))+"px";
+ const url=String(data.profilePictureUrl||"");
+ if(url){
+  const img=document.createElement("img");img.alt="Foto profil "+String(data.name||"penonton");img.src=url;
+  img.onerror=()=>{img.remove();const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);};
+  bubble.appendChild(img);
+ }else{const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);}
+ layer.appendChild(bubble);activeBubbles.add(bubble);
+ setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},60000);
 }
 function showEvent(data){
  const name=data.name||"Penonton";
