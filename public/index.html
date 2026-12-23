@@ -937,6 +937,27 @@ function testShare(){
  speak($("shareText").value.replaceAll("{nama}","Budi"));
 }
 
+// Siapkan mesin TTS dari sentuhan tombol HUBUNGKAN agar Chrome
+// mengizinkan ucapan otomatis saat event LIVE datang melalui Socket.IO.
+function bangunkanSuaraChrome(){
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return;
+ try{
+  const synth=window.speechSynthesis;
+  synth.cancel();
+  synth.resume();
+  const unlock=new SpeechSynthesisUtterance(" ");
+  unlock.lang="id-ID";
+  unlock.volume=0;
+  unlock.rate=1;
+  unlock.onend=()=>{try{synth.resume();}catch(e){}};
+  synth.speak(unlock);
+  setTimeout(()=>{try{synth.resume();}catch(e){}},300);
+  log("Mesin suara Chrome disiapkan untuk suara LIVE.");
+ }catch(e){
+  log("Gagal menyiapkan suara Chrome: "+(e.message||e));
+ }
+}
+
 // KONEKSI LIVE
 function connectLive(){
  if(!socket||!socket.connected){
@@ -952,6 +973,7 @@ function connectLive(){
  }
 
  saveSettings(false);
+ bangunkanSuaraChrome();
  setStatusKoneksi("Menghubungkan ke TikTok LIVE @"+handle+"...",false);
  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
  socket.emit("connect-live",{handle:handle});
