@@ -69,7 +69,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
-#photoBubbleLayer{position:relative;display:none;width:min(82vw,320px);height:76px;margin:2px auto 0;pointer-events:none;overflow:hidden;flex:0 0 76px}
+#photoBubbleLayer{position:fixed;z-index:100001;top:180px;left:50%;transform:translateX(-50%);display:none;width:min(82vw,320px);height:76px;margin:0;pointer-events:none;overflow:hidden}
 #photoBubbleLayer.has-bubbles{display:block}
 .photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-speed,12s) ease-in-out infinite alternate;opacity:.96;will-change:transform}
 @keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.08);opacity:.78}}
@@ -78,7 +78,8 @@ label{display:block;margin-top:12px;color:#dcecff}
 </head>
 
 <body>
-<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="photoBubbleLayer" aria-hidden="true"></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
+<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
+<div id="photoBubbleLayer" aria-hidden="true"></div>
 <main>
 
 <div class="username-dock panel">
@@ -252,7 +253,9 @@ function terapkanLayoutFoto(){
  toast.style.setProperty("--photo-size",photoLayout.size+"px");
  if(photoLayout.customPosition){
   toast.style.left=(photoLayout.x*100)+"%";
-  const dock=$(".username-dock");\n  const minTop=(dock?dock.getBoundingClientRect().bottom+12:150);\n  toast.style.top=Math.max(minTop,photoLayout.y*window.innerHeight)+"px";
+  const dock=$(".username-dock");
+  const minTop=(dock?dock.getBoundingClientRect().bottom+12:150);
+  toast.style.top=Math.max(minTop,photoLayout.y*window.innerHeight)+"px";
   toast.style.transform="translate(0,0)";
  }else{
   toast.style.left="50%";
@@ -284,7 +287,9 @@ function aktifkanGeserFoto(){
   const rect=toast.getBoundingClientRect();
   const width=window.innerWidth,height=window.innerHeight;
   const left=Math.max(0,Math.min(width-rect.width,ev.clientX-drag.dx));
-  const dock=$(".username-dock");\n  const batasAtas=dock?dock.getBoundingClientRect().bottom+12:150;\n  const top=Math.max(batasAtas,Math.min(height-rect.height,ev.clientY-drag.dy));
+  const dock=$(".username-dock");
+  const batasAtas=dock?dock.getBoundingClientRect().bottom+12:150;
+  const top=Math.max(batasAtas,Math.min(height-rect.height,ev.clientY-drag.dy));
   photoLayout.x=width?left/width:0;
   photoLayout.y=height?top/height:0;
   photoLayout.customPosition=true;
@@ -312,6 +317,13 @@ function buatGelembungFoto(event,nama){
  const warna=$("bubbleColor")?.value||"#55dfff";
  const lebar=Math.min(window.innerWidth*.82,320);
  const tinggi=76;
+ const dock=$(".username-dock");
+ const toast=$("joinPhotoToast");
+ const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
+ const bawahFoto=toast&&toast.classList.contains("show")?toast.getBoundingClientRect().bottom:0;
+ layer.style.top=(Math.max(bawahDock,bawahFoto)+10)+"px";
+ layer.style.left="50%";
+ layer.style.transform="translateX(-50%)";
  const ukuranTampil=Math.min(ukuran,Math.max(28,Math.floor((lebar-8)/jumlah)-6),64);
  layer.style.setProperty("--bubble-size",ukuranTampil+"px");
  layer.style.setProperty("--bubble-duration",durasi+"s");
