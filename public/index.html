@@ -235,6 +235,7 @@ function log(msg){
 
 
 let joinPhotoTimer=null;
+let photoBubbleTimer=null;
 const PHOTO_LAYOUT_KEY="unyilChromePhotoLayout";
 let photoLayout={x:0.5,y:0.24,size:112,customPosition:false};
 function bacaLayoutFoto(){
@@ -348,7 +349,12 @@ function buatGelembungFoto(event,nama){
   b.style.animationDelay=(-Math.random()*3)+"s";
   layer.appendChild(b);
  }
- setTimeout(()=>{layer.replaceChildren();layer.classList.remove("has-bubbles");},durasi*1000);
+ if(photoBubbleTimer)clearTimeout(photoBubbleTimer);
+ photoBubbleTimer=setTimeout(()=>{
+  layer.replaceChildren();
+  layer.classList.remove("has-bubbles");
+  photoBubbleTimer=null;
+ },durasi*1000);
 }
 
 function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
@@ -365,7 +371,12 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
- buatGelembungFoto(event,nama);
+ const dock=$(".username-dock");
+ const layer=$("photoBubbleLayer");
+ if(layer&&layer.classList.contains("has-bubbles")){
+  const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
+  layer.style.top=(Math.max(bawahDock,toast.getBoundingClientRect().bottom)+10)+"px";
+ }
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
  if(!ikutiSuara){
   const lamaGelembung=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
@@ -828,8 +839,6 @@ async function playQueue(){
  if(photoInfo){
   if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
   $("joinPhotoToast").classList.remove("show");
-  const layer=$("photoBubbleLayer");
-  if(layer){layer.replaceChildren();layer.classList.remove("has-bubbles");}
  }
  if(queue.length)setTimeout(playQueue,200);
 }
@@ -1037,6 +1046,9 @@ function pasangEventSocket(){
 
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
+
+  // Foto kecil langsung muncul dan mengikuti durasi di pengaturan.
+  buatGelembungFoto(event,name);
 
   if(type==="join"){
    const key="join:"+String(event.username||name).toLowerCase();
