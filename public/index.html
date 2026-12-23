@@ -763,10 +763,13 @@ async function playQueue(){
  const item=queue.shift();
  const message=typeof item==="string"?item:item.text;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
- if(photoInfo?.event){
-  tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
- }
  try{
+  // Jangan panggil fungsi foto yang tidak tersedia; tampilan foto tidak boleh
+  // menghentikan antrean suara LIVE.
+  if(photoInfo?.event && typeof tampilkanFotoPenonton==="function"){
+   tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
+  }
+
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
   if(native){
    await Promise.race([
@@ -786,13 +789,15 @@ async function playQueue(){
  }catch(e){
   console.error(e);
   log("ERROR SUARA: "+(e.message||e));
- }
- speaking=false;
- if(photoInfo){
-  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
-  $("joinPhotoToast").classList.remove("show");
- }
- if(queue.length)setTimeout(playQueue,250);
+ }finally{
+  speaking=false;
+  if(photoInfo){
+   if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+   const toast=$("joinPhotoToast");
+   if(toast)toast.classList.remove("show");
+  }
+  if(queue.length)setTimeout(playQueue,250);
+ } 
 }
 
 async function stopSpeech(){
