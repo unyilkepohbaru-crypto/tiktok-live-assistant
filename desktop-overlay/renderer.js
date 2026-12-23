@@ -471,6 +471,14 @@ $("connect").addEventListener("click",async()=>{
  catch(error){status("Gagal menghubungkan: "+error.message,false);}
 });
 $("min").addEventListener("click",()=>window.unyilOverlay.minimize());
+$("lockToggle").addEventListener("click",async()=>{await window.unyilOverlay.toggleLock();});
+window.unyilOverlay.onLockState(data=>{
+ const locked=!!data.locked;
+ $("lockToggle").textContent=locked?"🔒 TERKUNCI":"🔓 KUNCI";
+ $("lockToggle").classList.toggle("is-locked",locked);
+ $("lockToggle").title=locked?"Overlay terkunci. Tekan Ctrl + Shift + L untuk membuka kunci.":"Kunci posisi dan klik overlay";
+ $("lockNote").textContent=locked?"🔒 Overlay terkunci • Ctrl + Shift + L untuk membuka kunci":"UNYIL OVERLAY • Selalu di atas aplikasi lain • Ctrl + Shift + L untuk kunci/buka kunci";
+});
 $("close").addEventListener("click",()=>window.unyilOverlay.close());
 $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
 $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
