@@ -70,8 +70,8 @@ label{display:block;margin-top:12px;color:#dcecff}
 
 /* Gelembung foto kecil berada di belakang foto utama; tidak mengubah menu pengaturan. */
 #photoBubbleLayer{position:fixed;inset:0;z-index:99998;pointer-events:none;overflow:hidden}
-.photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-duration,60s) linear forwards;opacity:.96}
-@keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:0}4%{opacity:1}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(.82);opacity:.15}}
+.photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-speed,12s) ease-in-out infinite alternate;opacity:.96;will-change:transform}
+@keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.08);opacity:.78}}
 
 </style>
 </head>
@@ -323,9 +323,10 @@ function buatGelembungFoto(event,nama){
   const radius=55+Math.random()*35;
   b.style.left=(cx+Math.cos(angle)*radius-ukuran/2)+"px";
   b.style.top=(cy+Math.sin(angle)*radius-ukuran/2)+"px";
-  b.style.setProperty("--bubble-dx",(Math.random()*2-1)*Math.min(innerWidth*.42,260)+"px");
-  b.style.setProperty("--bubble-dy",(Math.random()*2-1)*Math.min(innerHeight*.42,220)+"px");
-  b.style.animationDelay=(i*.12)+"s";
+  b.style.setProperty("--bubble-dx",(Math.random()*2-1)*Math.max(120,innerWidth*.78)+"px");
+  b.style.setProperty("--bubble-dy",(Math.random()*2-1)*Math.max(120,innerHeight*.78)+"px");
+  b.style.setProperty("--bubble-speed",(7+Math.random()*8)+"s");
+  b.style.animationDelay=(-Math.random()*5)+"s";
   layer.appendChild(b);
   setTimeout(()=>b.remove(),durasi*1000+1000);
  }
