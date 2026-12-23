@@ -688,22 +688,86 @@ function speak(message,photoInfo=null){
  playQueue();
 }
 
+function ucapChrome(message){
+ return new Promise(resolve=>{
+  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
+   log("Mesin suara Chrome tidak tersedia.");
+   resolve();
+   return;
+  }
+  let selesai=false;
+  let percobaan=0;
+  let mulaiTimer=null;
+  let selesaiTimer=null;
+  const synth=window.speechSynthesis;
+  function beres(){
+   if(selesai)return;
+   selesai=true;
+   clearTimeout(mulaiTimer);
+   clearTimeout(selesaiTimer);
+   resolve();
+  }
+  function mulai(){
+   if(selesai)return;
+   percobaan++;
+   try{
+    // Chrome kadang meninggalkan mesin TTS dalam keadaan paused setelah LIVE aktif.
+    if(synth.paused)synth.resume();
+    const u=new SpeechSynthesisUtterance(message);
+    u.lang="id-ID";
+    u.rate=Number($("speed").value)||1;
+    u.volume=Number($("volume").value);
+    u.pitch=0.95*(Number($("pitch").value)||1);
+    const daftar=synth.getVoices();
+    const idVoices=daftar.filter(v=>/^id([-_]|$)/i.test(v.lang));
+    const pilihan=idVoices.find(v=>v.name===$("voiceSelect").value)||idVoices[0];
+    if(pilihan)u.voice=pilihan;
+    u.onstart=()=>{
+     clearTimeout(mulaiTimer);
+     log("Suara otomatis Chrome mulai diputar.");
+    };
+    u.onend=beres;
+    u.onerror=e=>{
+     log("Mesin suara Chrome: "+(e.error||"gagal memutar"));
+     beres();
+    };
+    mulaiTimer=setTimeout(()=>{
+     if(selesai)return;
+     if(percobaan===1){
+      log("Membangunkan ulang mesin suara Chrome...");
+      try{synth.cancel();}catch(e){}
+      setTimeout(mulai,250);
+     }else{
+      log("Suara Chrome tidak mulai. Periksa tab dan volume perangkat.");
+      beres();
+     }
+    },5000);
+    selesaiTimer=setTimeout(()=>{
+     try{synth.cancel();}catch(e){}
+     beres();
+    },35000);
+    synth.resume();
+    synth.speak(u);
+   }catch(error){
+    log("ERROR SUARA CHROME: "+(error.message||error));
+    beres();
+   }
+  }
+  mulai();
+ });
+}
+
 async function playQueue(){
  if(speaking||!queue.length)return;
-
  speaking=true;
  const item=queue.shift();
  const message=typeof item==="string"?item:item.text;
- const speechPitch=typeof item==="object"&&item.pitch?item.pitch:0.95;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
-
  if(photoInfo?.event){
   tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
  }
-
  try{
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
-
   if(native){
    await Promise.race([
     window.UnyilTTS.speak({
@@ -711,59 +775,24 @@ async function playQueue(){
      lang:$("language").value,
      rate:Number($("speed").value),
      volume:Number($("volume").value),
-     pitch:speechPitch*Number($("pitch").value),
+     pitch:0.95*Number($("pitch").value),
      queueStrategy:1
     }),
     new Promise(resolve=>setTimeout(resolve,20000))
    ]);
-  }else if("speechSynthesis" in window){
-   await new Promise(resolve=>{
-    const u=new SpeechSynthesisUtterance(message);
-    u.lang=$("language").value;
-    u.rate=Number($("speed").value);
-    u.volume=Number($("volume").value);
-    u.pitch=speechPitch*Number($("pitch").value);
-
-    const available=window.speechSynthesis.getVoices();
-    const indonesianVoices=available.filter(x=>/^id([-_]|$)/i.test(x.lang));
-    const selectedVoice=indonesianVoices.find(x=>x.name===$("voiceSelect").value);
-    const v=selectedVoice||indonesianVoices[0]||null;
-    u.lang="id-ID";
-    if(v)u.voice=v;
-
-    let finished=false;
-    function done(){
-     if(finished)return;
-     finished=true;
-     resolve();
-    }
-
-    u.onend=done;
-    u.onerror=done;
-    // Chrome speaks locally; no TTS message is sent to the Windows overlay.
-    try {
-     if (speechSynthesis.paused) speechSynthesis.resume();
-     speechSynthesis.speak(u);
-    } catch(error) {
-     console.error("Chrome TTS:", error);
-     done();
-    }
-    setTimeout(done,30000);
-   });
   }else{
-   log("Mesin suara tidak tersedia.");
+   await ucapChrome(message);
   }
  }catch(e){
   console.error(e);
   log("ERROR SUARA: "+(e.message||e));
  }
-
  speaking=false;
  if(photoInfo){
   if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
   $("joinPhotoToast").classList.remove("show");
  }
- if(queue.length)setTimeout(playQueue,200);
+ if(queue.length)setTimeout(playQueue,250);
 }
 
 async function stopSpeech(){
