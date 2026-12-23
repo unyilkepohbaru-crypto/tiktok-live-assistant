@@ -311,7 +311,7 @@ function buatGelembungFoto(event,nama){
  if(!layer)return;
  if($("bubbleEnabled")?.checked===false)return;
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
+ const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
  const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
  const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
  const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
