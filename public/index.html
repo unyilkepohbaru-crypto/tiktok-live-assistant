@@ -57,7 +57,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 
-#joinPhotoToast{--photo-size:112px;position:fixed;z-index:99999;top:18px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:7px;width:max-content;max-width:92vw;padding:10px 12px;border:1px solid rgba(85,223,255,.35);border-radius:20px;background:rgba(5,18,32,.18);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:0 0 16px rgba(0,180,255,.12);text-align:center;touch-action:none;cursor:move;user-select:none}
+#joinPhotoToast{--photo-size:112px;position:fixed;z-index:99999;top:150px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:7px;width:max-content;max-width:92vw;padding:10px 12px;border:1px solid rgba(85,223,255,.35);border-radius:20px;background:rgba(5,18,32,.18);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:0 0 16px rgba(0,180,255,.12);text-align:center;touch-action:none;cursor:move;user-select:none}
 #joinPhotoToast.show{display:flex}
 #joinPhotoToast img,#joinPhotoFallback{width:var(--photo-size);height:var(--photo-size);flex:0 0 var(--photo-size);border-radius:50%;object-fit:cover;border:3px solid #55dfff;background:#173c60}
 #joinPhotoFallback{display:none;align-items:center;justify-content:center;font-size:42px;font-weight:bold;color:#fff}
@@ -235,12 +235,12 @@ function log(msg){
 
 let joinPhotoTimer=null;
 const PHOTO_LAYOUT_KEY="unyilChromePhotoLayout";
-let photoLayout={x:0.5,y:0.04,size:112,customPosition:false};
+let photoLayout={x:0.5,y:0.24,size:112,customPosition:false};
 function bacaLayoutFoto(){
  try{
   const saved=JSON.parse(localStorage.getItem(PHOTO_LAYOUT_KEY)||"null");
   if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)&&Number.isFinite(saved.size)){
-   photoLayout={x:Math.max(0,Math.min(1,saved.x)),y:Math.max(0,Math.min(1,saved.y)),size:Math.max(64,Math.min(220,saved.size)),customPosition:true};
+   photoLayout={x:Math.max(0,Math.min(1,saved.x)),y:Math.max(0.24,Math.min(1,saved.y)),size:Math.max(64,Math.min(220,saved.size)),customPosition:true};
   }
  }catch(e){console.warn("Pengaturan posisi foto:",e);}
 }
@@ -252,11 +252,11 @@ function terapkanLayoutFoto(){
  toast.style.setProperty("--photo-size",photoLayout.size+"px");
  if(photoLayout.customPosition){
   toast.style.left=(photoLayout.x*100)+"%";
-  toast.style.top=(photoLayout.y*100)+"%";
+  const dock=$(".username-dock");\n  const minTop=(dock?dock.getBoundingClientRect().bottom+12:150);\n  toast.style.top=Math.max(minTop,photoLayout.y*window.innerHeight)+"px";
   toast.style.transform="translate(0,0)";
  }else{
   toast.style.left="50%";
-  toast.style.top="18px";
+  toast.style.top="150px";
   toast.style.transform="translateX(-50%)";
  }
 }
@@ -267,7 +267,7 @@ function ubahUkuranFoto(perubahan,ev){
 }
 function resetPosisiFoto(ev){
  if(ev){ev.preventDefault();ev.stopPropagation();}
- photoLayout={x:0.5,y:0.04,size:112,customPosition:false};
+ photoLayout={x:0.5,y:0.24,size:112,customPosition:false};
  terapkanLayoutFoto();simpanLayoutFoto();
 }
 function aktifkanGeserFoto(){
@@ -284,7 +284,7 @@ function aktifkanGeserFoto(){
   const rect=toast.getBoundingClientRect();
   const width=window.innerWidth,height=window.innerHeight;
   const left=Math.max(0,Math.min(width-rect.width,ev.clientX-drag.dx));
-  const top=Math.max(0,Math.min(height-rect.height,ev.clientY-drag.dy));
+  const dock=$(".username-dock");\n  const batasAtas=dock?dock.getBoundingClientRect().bottom+12:150;\n  const top=Math.max(batasAtas,Math.min(height-rect.height,ev.clientY-drag.dy));
   photoLayout.x=width?left/width:0;
   photoLayout.y=height?top/height:0;
   photoLayout.customPosition=true;
