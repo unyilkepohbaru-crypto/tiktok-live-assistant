@@ -1,0 +1,26 @@
+{
+  "name": "unyil-overlay",
+  "version": "1.0.0",
+  "description": "UNYIL desktop photo overlay for Windows 10",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.unyil.overlay",
+    "productName": "UNYIL OVERLAY",
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "index.html", "renderer.js", "package.json"],
+    "win": { "target": ["nsis"], "artifactName": "UNYIL-OVERLAY-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+  }
+}
