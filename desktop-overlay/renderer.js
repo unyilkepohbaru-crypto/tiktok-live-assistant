@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
 const activeBubbles = new Set();
 let speechQueue = [], speaking = false;
+let liveConnected = false;
+const seenLiveEvents = new Map();
 const defaults = {
  showComment:true,speakComment:true,sayCommentName:true,joinEnabled:true,followEnabled:true,
  giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80,
@@ -121,7 +123,15 @@ function createFloatingBubble(data){
  setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},duration);
 }
 function showEvent(data){
- if(!eventEnabled(data.type))return;
+ if(!liveConnected || !data || !eventEnabled(data.type))return;
+ const eventId = data.eventId || data.id || data.msgId || data.messageId || data.createTime || data.timestamp;
+ const fingerprint = [data.type,data.name||"",data.comment||data.text||"",data.giftName||"",data.repeatCount||""].join("|");
+ const dedupeKey = eventId ? "id:"+String(eventId) : "fp:"+fingerprint;
+ const now = Date.now();
+ for (const [key,time] of seenLiveEvents) if (now-time > 24*60*60*1000) seenLiveEvents.delete(key);
+ const previous = seenLiveEvents.get(dedupeKey);
+ if (previous && (eventId || now-previous < 120000)) return;
+ seenLiveEvents.set(dedupeKey,now);
  createFloatingBubble(data);
  const name=data.name||"Penonton";
  const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
@@ -149,7 +159,18 @@ $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);s
 $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
 $("hide").addEventListener("click",hidePhoto);
 $("settingsToggle").addEventListener("click",()=> $("settings").classList.toggle("open"));
-window.unyilOverlay.onStatus(data=>status(data.message+(data.connected?" ✓":""),data.connected));
+window.unyilOverlay.onStatus(data=>{
+ const wasConnected=liveConnected;
+ liveConnected=!!data.connected;
+ if(!liveConnected){
+  speechQueue=[];
+  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  speaking=false;
+ }else if(!wasConnected){
+  speechQueue=[];
+ }
+ status(data.message+(data.connected?" ✓":""),data.connected);
+});
 window.unyilOverlay.onEvent(showEvent);
 applySettings();
 Object.keys(defaults).forEach(key=>{
