@@ -312,7 +312,7 @@ function hidePhoto(){
  $("eventCard").style.display="none";
 }
 function createFloatingBubble(data){
- if(!settings.photoEnabled||!["join","comment","gift"].includes(data.type))return;
+ if(!settings.photoEnabled||!["join","comment","gift","follow","share"].includes(data.type))return;
  const layer=$("bubbleLayer"); if(!layer)return;
  const bubble=document.createElement("div");
  bubble.className="photo-bubble"+(data.type==="comment"?" comment-bubble":"");
@@ -358,8 +358,7 @@ function createFloatingBubble(data){
 }
 function showEvent(data){
  if(!liveConnected || !data)return;
- // Komentar sepenuhnya diabaikan oleh overlay Windows; Chrome tetap memprosesnya.
- if(data.type==="comment" || data.type==="chat")return;
+ // Semua event ditampilkan secara visual; audio tetap hanya ditangani Chrome.
  const eventId = data.eventId || data.id || data.msgId || data.messageId || data.createTime || data.timestamp;
  const fingerprint = [data.type,data.name||"",data.comment||data.text||"",data.giftName||"",data.repeatCount||""].join("|");
  const dedupeKey = eventId ? "id:"+String(eventId) : "fp:"+fingerprint;
