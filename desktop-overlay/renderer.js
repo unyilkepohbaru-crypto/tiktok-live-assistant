@@ -1,6 +1,22 @@
 const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
 let speechQueue = [], speaking = false;
+const defaults = {showComment:true,speakComment:true,joinEnabled:true,followEnabled:true,giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80};
+let settings = {...defaults};
+try { settings = {...defaults, ...JSON.parse(localStorage.getItem("unyilOverlaySettings") || "{}")}; } catch {}
+function saveSettings(){ localStorage.setItem("unyilOverlaySettings", JSON.stringify(settings)); }
+function applySettings(){
+ Object.keys(defaults).forEach(key=>{const el=$(key); if(!el)return; if(el.type==="checkbox")el.checked=!!settings[key]; else el.value=settings[key];});
+}
+function eventEnabled(type){
+ if(type==="comment") return settings.showComment;
+ if(type==="join") return settings.joinEnabled;
+ if(type==="follow") return settings.followEnabled;
+ if(type==="gift") return settings.giftEnabled;
+ if(type==="share") return settings.shareEnabled;
+ return true;
+}
+
 
 function getIndonesianVoice() {
  const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
@@ -27,7 +43,7 @@ function speakEvent(data) {
  else if (data.type === "follow") phrase = "Terima kasih " + name + " sudah mengikuti UNYIL ASISTEN";
  else if (data.type === "share") phrase = "Terima kasih " + name + " sudah membagikan siaran langsung ini";
  else if (data.type === "gift") phrase = "Terima kasih " + name + " sudah mengirim " + String(data.giftName || "hadiah").slice(0, 50);
- if (!phrase) return;
+ if (!phrase || !settings.soundEnabled || (data.type==="comment" && !settings.speakComment)) return;
  speechQueue.push(phrase);
  if (speechQueue.length > 5) speechQueue.shift();
  playNextSpeech();
@@ -40,7 +56,7 @@ function playNextSpeech() {
  utterance.lang = "id-ID";
  const indonesianVoice = getIndonesianVoice();
  if (indonesianVoice) utterance.voice = indonesianVoice;
- utterance.rate = 0.92;
+ utterance.volume = Math.max(0, Math.min(1, Number(settings.voiceVolume)/100));\n utterance.rate = 0.92;
  utterance.pitch = 1.08;
  utterance.onend = utterance.onerror = () => { speaking = false; setTimeout(playNextSpeech, 180); };
  window.speechSynthesis.speak(utterance);
@@ -86,3 +102,6 @@ $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);s
 $("hide").addEventListener("click",hidePhoto);
 window.unyilOverlay.onStatus(data=>status(data.message+(data.connected?" ✓":""),data.connected));
 window.unyilOverlay.onEvent(showEvent);
+$("settingsToggle").addEventListener("click",()=> $("settings").classList.toggle("open"));
+applySettings();
+Object.keys(defaults).forEach(key=>{const el=$(key); if(!el)return; el.addEventListener("change",()=>{settings[key]=el.type==="checkbox"?el.checked:Number(el.value);saveSettings();});});
