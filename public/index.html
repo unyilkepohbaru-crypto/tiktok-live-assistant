@@ -898,15 +898,45 @@ function testVoice(){
  }
 }
 
+// Tes tombol memakai mesin suara Chrome secara langsung, tidak menunggu
+// antrean event LIVE yang mungkin sedang tertahan.
+async function tesSuaraLangsungChrome(message,label){
+ message=String(message||"").trim();
+ if(!message)return;
+ queue=[];
+ try{
+  if("speechSynthesis" in window){
+   speechSynthesis.cancel();
+   speechSynthesis.resume();
+  }
+ }catch(e){}
+ speaking=false;
+ log("TES "+label+": menjalankan suara Chrome langsung.");
+ await new Promise(resolve=>setTimeout(resolve,180));
+ try{
+  await ucapChrome(message);
+  log("TES "+label+": proses suara selesai.");
+ }catch(e){
+  log("TES "+label+" gagal: "+(e.message||e));
+ }finally{
+  speaking=false;
+  if(queue.length)setTimeout(playQueue,250);
+ }
+}
+
 function testJoin(){
- speak($("joinText").value.replaceAll("{nama}","Budi"));
+ tesSuaraLangsungChrome(
+  $("joinText").value.replaceAll("{nama}","Budi"),
+  "UCAPAN ORANG MASUK"
+ );
 }
 
 function testComment(){
- speak(
+ tesSuaraLangsungChrome(
   $("chatName").checked
   ?"Budi ngomong: Halo rek, piye kabare kabeh?"
-  :"Halo rek, piye kabare kabeh?"
+  :"Halo rek, piye kabare kabeh?",
+  "KOMENTAR"
  );
 }
 
