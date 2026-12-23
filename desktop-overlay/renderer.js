@@ -3,6 +3,7 @@ let photoSize = 230, hideTimer;
 const activeBubbles = new Set();
 let liveConnected = false;
 const seenLiveEvents = new Map();
+const pendingSpeechEvents = new Map();
 const defaults = {
  showComment:true,speakComment:true,sayCommentName:true,joinEnabled:true,followEnabled:true,
  giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,zodiacAutoEnabled:true,giftMeaningEnabled:false,voiceVolume:80,
@@ -423,6 +424,33 @@ function showEvent(data){
  }
 
 }
+
+function receiveEvent(data){
+ if(!data)return;
+ const id=String(data.eventId||"");
+ if(!id){showEvent(data);return;}
+ const pending={data,timer:null,queued:false};
+ pending.timer=setTimeout(()=>{
+  if(!pending.queued){pendingSpeechEvents.delete(id);showEvent(data);}
+ },700);
+ pendingSpeechEvents.set(id,pending);
+}
+function markSpeechQueued(data){
+ const id=String(data?.eventId||"");
+ const pending=pendingSpeechEvents.get(id);
+ if(!pending)return;
+ pending.queued=true;
+ clearTimeout(pending.timer);
+}
+function showAtSpeechStart(data){
+ const id=String(data?.eventId||"");
+ const pending=pendingSpeechEvents.get(id);
+ if(!pending)return;
+ clearTimeout(pending.timer);
+ pendingSpeechEvents.delete(id);
+ showEvent(pending.data);
+}
+
 $("lockToggle").addEventListener("click",async()=>{await window.unyilOverlay.toggleLock();});
 $("hideOverlay").addEventListener("click",()=>{window.unyilOverlay.minimize();});
 window.unyilOverlay.onLockState(data=>{
@@ -439,6 +467,8 @@ window.unyilOverlay.onStatus(data=>{
  if(!liveConnected){ $("photoWrap")?.classList.remove("voice-active"); }
  status(data.message+(data.connected?" ✓":""),data.connected);
 });
-window.unyilOverlay.onEvent(showEvent);
+window.unyilOverlay.onEvent(receiveEvent);
+window.unyilOverlay.onSpeechQueued(markSpeechQueued);
+window.unyilOverlay.onSpeechStart(showAtSpeechStart);
 
 // Kontrol tes/pengaturan dihapus; pengaturan dikelola dari Chrome.
