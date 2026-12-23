@@ -48,9 +48,10 @@ button:disabled{opacity:.5}
 .danger{background:#bd3d52}
 label{display:block;margin-top:12px;color:#dcecff}
 .status{
- padding:10px;background:#09182d;border:1px solid #1d527c;
+ padding:10px;background:#35151d;border:1px solid #d94b5e;color:#ffdce1;
  border-radius:8px;margin-top:10px;overflow-wrap:anywhere;
 }
+.status.is-connected{background:#103b29;border-color:#28c879;color:#d8ffea;box-shadow:0 0 12px rgba(40,200,121,.2)}
 .small{font-size:12px;color:#aabbd0}
 #log{max-height:300px;overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 
@@ -350,6 +351,13 @@ function clearLog(){
 
 function ambilUsername(){
  return $("username").value.trim().replace(/^@/,"");
+}
+
+function setStatusKoneksi(message,connected=false){
+ const el=$("status");
+ if(!el)return;
+ el.textContent=message;
+ el.classList.toggle("is-connected",!!connected);
 }
 
 // OVERLAY
@@ -931,7 +939,7 @@ function connectLive(){
  }
 
  saveSettings(false);
- $("status").textContent="Menghubungkan ke TikTok LIVE @"+handle+"...";
+ setStatusKoneksi("Menghubungkan ke TikTok LIVE @"+handle+"...",false);
  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
  socket.emit("connect-live",{handle:handle});
 }
@@ -940,7 +948,7 @@ function disconnectLive(){
  if(!socket)return;
 
  socket.emit("disconnect-live");
- $("status").textContent="Memutuskan TikTok LIVE...";
+ setStatusKoneksi("Memutuskan TikTok LIVE...",false);
  updateOverlayStatus(false,"LIVE DIPUTUSKAN");
 }
 
@@ -948,7 +956,7 @@ function disconnectLive(){
 function pasangEventSocket(){
 
  socket.on("connect",()=>{
-  $("status").textContent="SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.";
+  setStatusKoneksi("SERVER TERHUBUNG. Silakan hubungkan TikTok LIVE.",false);
   updateOverlayStatus(false,"SERVER TERHUBUNG - LIVE BELUM TERHUBUNG");
   log("Server terhubung: "+socket.id);
  });
@@ -956,26 +964,25 @@ function pasangEventSocket(){
 
 
  socket.on("disconnect",reason=>{
-  $("status").textContent="SERVER TERPUTUS: "+reason;
+  setStatusKoneksi("SERVER TERPUTUS: "+reason,false);
   updateOverlayStatus(false,"SERVER TERPUTUS");
   log("Server terputus: "+reason);
  });
 
  socket.on("connect_error",error=>{
   const msg=error?.message||"Kesalahan tidak diketahui";
-  $("status").textContent="Koneksi server gagal: "+msg;
+  setStatusKoneksi("Koneksi server gagal: "+msg,false);
   updateOverlayStatus(false,"SERVER TERPUTUS");
   log("Koneksi error: "+msg);
  });
 
  socket.on("status",d=>{
   const message=String(d?.message||"Status berubah");
-  $("status").textContent=message;
-
   const connected=
    /berhasil terhubung ke @/i.test(message) ||
    /terhubung.*@[\w.]+/i.test(message);
 
+  setStatusKoneksi(message,connected);
   updateOverlayStatus(connected,message);
   log(message);
  });
