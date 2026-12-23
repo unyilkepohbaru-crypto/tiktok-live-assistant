@@ -1,6 +1,12 @@
 const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
 let speechQueue = [], speaking = false;
+
+function getIndonesianVoice() {
+ const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+ return voices.find(voice => /^id([_-]|$)/i.test(String(voice.lang || ""))) || null;
+}
+
 function status(message, connected) {
  const el = $("status");
  const text = String(message || "");
@@ -18,8 +24,8 @@ function speakEvent(data) {
    const comment = String(data.comment || data.text || "").trim().slice(0, 160);
    if (comment) phrase = name + " berkomentar, " + comment;
  }
- else if (data.type === "follow") phrase = "Terima kasih " + name + " sudah follow UNYIL ASISTEN";
- else if (data.type === "share") phrase = "Terima kasih " + name + " sudah membagikan live ini";
+ else if (data.type === "follow") phrase = "Terima kasih " + name + " sudah mengikuti UNYIL ASISTEN";
+ else if (data.type === "share") phrase = "Terima kasih " + name + " sudah membagikan siaran langsung ini";
  else if (data.type === "gift") phrase = "Terima kasih " + name + " sudah mengirim " + String(data.giftName || "hadiah").slice(0, 50);
  if (!phrase) return;
  speechQueue.push(phrase);
@@ -32,10 +38,15 @@ function playNextSpeech() {
  const phrase = speechQueue.shift();
  const utterance = new SpeechSynthesisUtterance(phrase);
  utterance.lang = "id-ID";
+ const indonesianVoice = getIndonesianVoice();
+ if (indonesianVoice) utterance.voice = indonesianVoice;
  utterance.rate = 0.92;
  utterance.pitch = 1.08;
  utterance.onend = utterance.onerror = () => { speaking = false; setTimeout(playNextSpeech, 180); };
  window.speechSynthesis.speak(utterance);
+}
+if ("speechSynthesis" in window) {
+ window.speechSynthesis.onvoiceschanged = () => {};
 }
 function setSize(){ $("avatar").style.width=photoSize+"px"; }
 function hidePhoto(){
@@ -46,7 +57,7 @@ function hidePhoto(){
 function showEvent(data){
  const name=data.name||"Penonton";
  const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
- $("who").textContent=name;$("event").textContent=labels[data.type]||"EVENT LIVE";
+ $("who").textContent=name;$("event").textContent=labels[data.type]||"AKTIVITAS LIVE";
  let message="";
  if(data.type==="comment") message=data.comment||data.text||"Mengirim komentar";
  else if(data.type==="gift") message="Mengirim "+(data.giftName||"hadiah")+(Number(data.repeatCount)>1?" × "+data.repeatCount:"");
