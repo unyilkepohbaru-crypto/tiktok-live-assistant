@@ -129,7 +129,7 @@ function createFloatingBubble(data){
  setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},duration);
 }
 function showEvent(data){
- if(!liveConnected || !data || !eventEnabled(data.type))return;
+ if(!liveConnected || !data)return;
  const eventId = data.eventId || data.id || data.msgId || data.messageId || data.createTime || data.timestamp;
  const fingerprint = [data.type,data.name||"",data.comment||data.text||"",data.giftName||"",data.repeatCount||""].join("|");
  const dedupeKey = eventId ? "id:"+String(eventId) : "fp:"+fingerprint;
@@ -138,7 +138,8 @@ function showEvent(data){
  const previous = seenLiveEvents.get(dedupeKey);
  if (previous && (eventId || now-previous < 120000)) return;
  seenLiveEvents.set(dedupeKey,now);
- createFloatingBubble(data);
+ if(data.type==="comment" || eventEnabled(data.type))createFloatingBubble(data);
+ if(!eventEnabled(data.type))return;
  const name=data.name||"Penonton";
  const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
  $("who").textContent=name;$("event").textContent=labels[data.type]||"AKTIVITAS LIVE";
