@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
-let photoSize = 230, hideTimer;\nconst activeBubbles = new Set();
+let photoSize = 230, hideTimer;
+const activeBubbles = new Set();
 let speechQueue = [], speaking = false;
 const defaults = {showComment:true,speakComment:true,joinEnabled:true,followEnabled:true,giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80};
 let settings = {...defaults};
@@ -56,7 +57,8 @@ function playNextSpeech() {
  utterance.lang = "id-ID";
  const indonesianVoice = getIndonesianVoice();
  if (indonesianVoice) utterance.voice = indonesianVoice;
- utterance.volume = Math.max(0, Math.min(1, Number(settings.voiceVolume)/100));\n utterance.rate = 0.92;
+ utterance.volume = Math.max(0, Math.min(1, Number(settings.voiceVolume)/100));
+ utterance.rate = 0.92;
  utterance.pitch = 1.08;
  utterance.onend = utterance.onerror = () => { speaking = false; setTimeout(playNextSpeech, 180); };
  window.speechSynthesis.speak(utterance);
@@ -89,6 +91,8 @@ function createFloatingBubble(data){
  setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},60000);
 }
 function showEvent(data){
+ if(!eventEnabled(data.type)) return;
+ createFloatingBubble(data);
  const name=data.name||"Penonton";
  const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
  $("who").textContent=name;$("event").textContent=labels[data.type]||"AKTIVITAS LIVE";
