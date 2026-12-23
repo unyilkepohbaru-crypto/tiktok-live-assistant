@@ -110,10 +110,12 @@ function hidePhoto(){
  $("eventCard").style.display="none";
 }
 function createFloatingBubble(data){
- if(!settings.photoEnabled||data.type!=="join")return;
+ if(!settings.photoEnabled||!["join","comment"].includes(data.type))return;
  const layer=$("bubbleLayer"); if(!layer)return;
- const bubble=document.createElement("div"); bubble.className="photo-bubble";
- const maxX=Math.max(8,layer.clientWidth-78),maxY=Math.max(90,layer.clientHeight-86);
+ const bubble=document.createElement("div");
+ bubble.className="photo-bubble"+(data.type==="comment"?" comment-bubble":"");
+ const bubbleSize=data.type==="comment"?58:78;
+ const maxX=Math.max(8,layer.clientWidth-bubbleSize),maxY=Math.max(90,layer.clientHeight-bubbleSize-8);
  bubble.style.left=(12+Math.random()*Math.max(0,maxX-12))+"px";
  bubble.style.top=(72+Math.random()*Math.max(0,maxY-72))+"px";
  const url=String(data.profilePictureUrl||data.profilePicture||"");
