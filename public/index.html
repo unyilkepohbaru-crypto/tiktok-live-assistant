@@ -724,18 +724,12 @@ async function playQueue(){
     u.volume=Number($("volume").value);
     u.pitch=speechPitch*Number($("pitch").value);
 
-    const indonesianVoices=voices.filter(x=>/^id([-_]|$)/i.test(x.lang));
+    const available=window.speechSynthesis.getVoices();
+    const indonesianVoices=available.filter(x=>/^id([-_]|$)/i.test(x.lang));
     const selectedVoice=indonesianVoices.find(x=>x.name===$("voiceSelect").value);
-    const v=selectedVoice||indonesianVoices[0];
-    if(!v){
-     log("SUARA INDONESIA TIDAK TERSEDIA. Aktifkan suara Bahasa Indonesia di pengaturan perangkat.");
-     $("voiceStatus").textContent="Suara Indonesia belum tersedia. Aktifkan/unduh Google Text-to-Speech Bahasa Indonesia.";
-     speaking=false;
-     if(queue.length)setTimeout(playQueue,200);
-     return;
-    }
+    const v=selectedVoice||indonesianVoices[0]||null;
     u.lang="id-ID";
-    u.voice=v;
+    if(v)u.voice=v;
 
     let finished=false;
     function done(){
@@ -746,6 +740,7 @@ async function playQueue(){
 
     u.onend=done;
     u.onerror=done;
+    speechSynthesis.resume();
     speechSynthesis.speak(u);
     setTimeout(done,30000);
    });
@@ -838,17 +833,15 @@ function testVoice(){
   u.rate=Number($("speed").value)||1;
   u.pitch=Number($("pitch").value)||1;
   u.volume=1;
-  const indonesianVoices=voices.filter(v=>/^id([-_]|$)/i.test(v.lang));
+  const available=speechSynthesis.getVoices();
+  const indonesianVoices=available.filter(v=>/^id([-_]|$)/i.test(v.lang));
   const selected=indonesianVoices.find(v=>v.name===$("voiceSelect").value);
-  const indonesian=selected||indonesianVoices[0];
-  if(!indonesian){
-   status.textContent="Suara Bahasa Indonesia tidak ditemukan. Aktifkan atau unduh suara Bahasa Indonesia pada Google Text-to-Speech, lalu muat ulang halaman.";
-   log("TES SUARA DIBATALKAN: suara Bahasa Indonesia belum terpasang.");
-   return;
-  }
+  const indonesian=selected||indonesianVoices[0]||null;
   u.lang="id-ID";
-  u.voice=indonesian;
-  status.textContent="Sedang mencoba suara Bahasa Indonesia: "+indonesian.name;
+  if(indonesian)u.voice=indonesian;
+  status.textContent=indonesian
+   ?"Sedang mencoba suara Bahasa Indonesia: "+indonesian.name
+   :"Mencoba suara bawaan browser dengan bahasa Indonesia...";
   u.onstart=()=>{status.textContent="Mesin suara aktif. Sedang berbicara...";};
   u.onend=()=>{status.textContent="Tes selesai. Jika tidak terdengar, periksa volume media dan mesin Google Text-to-Speech.";};
   u.onerror=(e)=>{status.textContent="Suara gagal: "+(e.error||"kesalahan browser")+". Periksa Google Text-to-Speech.";log("TES SUARA ERROR: "+(e.error||"unknown"));};
