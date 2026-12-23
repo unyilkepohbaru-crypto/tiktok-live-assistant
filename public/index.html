@@ -68,8 +68,9 @@ label{display:block;margin-top:12px;color:#dcecff}
 #joinPhotoControls .photo-reset{background:#344d6c}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
-/* Gelembung foto kecil berada di belakang foto utama; tidak mengubah menu pengaturan. */
-#photoBubbleLayer{position:fixed;inset:0;z-index:99998;pointer-events:none;overflow:hidden}
+/* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
+#photoBubbleLayer{position:relative;display:none;width:min(82vw,320px);height:76px;margin:2px auto 0;pointer-events:none;overflow:hidden;flex:0 0 76px}
+#photoBubbleLayer.has-bubbles{display:block}
 .photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-speed,12s) ease-in-out infinite alternate;opacity:.96;will-change:transform}
 @keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.08);opacity:.78}}
 
@@ -77,8 +78,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 </head>
 
 <body>
-<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
-<div id="photoBubbleLayer" aria-hidden="true"></div>
+<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="photoBubbleLayer" aria-hidden="true"></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
 <main>
 
 <div class="username-dock panel">
@@ -302,63 +302,41 @@ bacaLayoutFoto();
 function buatGelembungFoto(event,nama){
  const layer=$("photoBubbleLayer");
  if(!layer||$("bubbleEnabled")?.checked===false)return;
+ layer.replaceChildren();
+ layer.classList.remove("has-bubbles");
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
  const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
- const toast=$("joinPhotoToast");
- const rect=toast.getBoundingClientRect();
  const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
  const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
  const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
  const warna=$("bubbleColor")?.value||"#55dfff";
- const margin=ukuran+12;
- const ruang={
-  top:Math.max(0,rect.top-margin),
-  bottom:Math.max(0,innerHeight-rect.bottom-margin),
-  left:Math.max(0,rect.left-margin),
-  right:Math.max(0,innerWidth-rect.right-margin)
- };
- const sisi=["top","bottom","left","right"].filter(s=>
-  (s==="top"||s==="bottom")?ruang[s]>=ukuran*1.4:ruang[s]>=ukuran*1.4
- );
- if(!sisi.length)return;
- layer.style.setProperty("--bubble-size",ukuran+"px");
+ const lebar=Math.min(window.innerWidth*.82,320);
+ const tinggi=76;
+ const ukuranTampil=Math.min(ukuran,Math.max(28,Math.floor((lebar-8)/jumlah)-6),64);
+ layer.style.setProperty("--bubble-size",ukuranTampil+"px");
  layer.style.setProperty("--bubble-duration",durasi+"s");
  layer.style.setProperty("--bubble-color",warna);
+ layer.classList.add("has-bubbles");
  for(let i=0;i<jumlah;i++){
-  const side=sisi[i%sisi.length];
   const b=document.createElement(safeUrl?"img":"div");
   b.className="photo-float-bubble";
   if(safeUrl){b.src=safeUrl;b.alt="Foto "+nama;b.referrerPolicy="no-referrer";}
-  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize=Math.round(ukuran*.5)+"px";}
-  let x,y,dx,dy;
-  if(side==="top"||side==="bottom"){
-   const bandTop=side==="top"?0:rect.bottom+margin;
-   const bandBottom=side==="top"?rect.top-margin:innerHeight;
-   x=Math.random()*Math.max(1,innerWidth-ukuran);
-   y=bandTop+Math.random()*Math.max(1,bandBottom-bandTop-ukuran);
-   dx=(Math.random()*2-1)*Math.min(innerWidth*.55,320);
-   dy=(Math.random()*2-1)*Math.min(Math.max(30,(bandBottom-bandTop)*.35),180);
-   dx=Math.max(-x,Math.min(innerWidth-ukuran-x,dx));
-   dy=Math.max(bandTop-y,Math.min(bandBottom-ukuran-y,dy));
-  }else{
-   const bandLeft=side==="left"?0:rect.right+margin;
-   const bandRight=side==="left"?rect.left-margin:innerWidth;
-   x=bandLeft+Math.random()*Math.max(1,bandRight-bandLeft-ukuran);
-   y=Math.random()*Math.max(1,innerHeight-ukuran);
-   dx=(Math.random()*2-1)*Math.min(Math.max(30,(bandRight-bandLeft)*.35),180);
-   dy=(Math.random()*2-1)*Math.min(innerHeight*.55,320);
-   dx=Math.max(bandLeft-x,Math.min(bandRight-ukuran-x,dx));
-   dy=Math.max(-y,Math.min(innerHeight-ukuran-y,dy));
-  }
+  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize=Math.round(ukuranTampil*.5)+"px";}
+  const maxX=Math.max(0,lebar-ukuranTampil);
+  const maxY=Math.max(0,tinggi-ukuranTampil);
+  const x=Math.random()*maxX;
+  const y=Math.random()*maxY;
+  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*Math.min(70,lebar*.22)));
+  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*Math.min(12,maxY)));
   b.style.left=x+"px";
   b.style.top=y+"px";
   b.style.setProperty("--bubble-dx",dx+"px");
   b.style.setProperty("--bubble-dy",dy+"px");
-  b.style.setProperty("--bubble-speed",(7+Math.random()*8)+"s");
-  b.style.animationDelay=(-Math.random()*5)+"s";
+  b.style.setProperty("--bubble-speed",(4+Math.random()*4)+"s");
+  b.style.animationDelay=(-Math.random()*3)+"s";
   layer.appendChild(b);
-  setTimeout(()=>b.remove(),durasi*1000+1000);
  }
+ setTimeout(()=>{layer.replaceChildren();layer.classList.remove("has-bubbles");},durasi*1000);
 }
 
 function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
