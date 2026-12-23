@@ -721,7 +721,6 @@ async function playQueue(){
  const message=typeof item==="string"?item:item.text;
  const speechPitch=typeof item==="object"&&item.pitch?item.pitch:0.95;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
- if(photoInfo)tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
 
  try{
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
@@ -989,6 +988,8 @@ function pasangEventSocket(){
   const type=String(event.type||"").toLowerCase();
 
   if(["join","comment","chat","gift","follow","share"].includes(type)){
+   // Tampilkan foto besar dan gelembung kecil setiap ada aktivitas baru, tidak bergantung pada pengaturan suara.
+   tampilkanFotoPenonton(event,name,type,false);
    // Foto ditampilkan saat suara penonton ini mulai dibacakan.
   }
 
