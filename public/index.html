@@ -771,7 +771,36 @@ function speakAI(message){
 }
 
 function testVoice(){
- speak("Halo rek, iki swarane Unyil Asisten. Matur nuwun wis gabung.");
+ const status=$("voiceStatus");
+ if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance==="undefined"){
+  status.textContent="Browser ini tidak menyediakan mesin suara. Periksa Google Text-to-Speech di pengaturan Android.";
+  log("TES SUARA GAGAL: mesin suara browser tidak tersedia.");
+  return;
+ }
+ try{
+  queue=[];
+  speechSynthesis.cancel();
+  speaking=false;
+  const u=new SpeechSynthesisUtterance("Halo, ini tes suara Unyil Asisten. Jika terdengar, berarti suara sudah aktif.");
+  u.lang="id-ID";
+  u.rate=Number($("speed").value)||1;
+  u.pitch=Number($("pitch").value)||1;
+  u.volume=1;
+  const selected=voices.find(v=>v.name===$("voiceSelect").value);
+  const indonesian=voices.find(v=>/^id([-_]|$)/i.test(v.lang));
+  if(selected)u.voice=selected;
+  else if(indonesian)u.voice=indonesian;
+  status.textContent="Sedang mencoba suara Bahasa Indonesia...";
+  u.onstart=()=>{status.textContent="Mesin suara aktif. Sedang berbicara...";};
+  u.onend=()=>{status.textContent="Tes selesai. Jika tidak terdengar, periksa volume media dan mesin Google Text-to-Speech.";};
+  u.onerror=(e)=>{status.textContent="Suara gagal: "+(e.error||"kesalahan browser")+". Periksa Google Text-to-Speech.";log("TES SUARA ERROR: "+(e.error||"unknown"));};
+  speechSynthesis.resume();
+  speechSynthesis.speak(u);
+  log("Tes suara Bahasa Indonesia dimulai.");
+ }catch(e){
+  status.textContent="Gagal menjalankan suara: "+(e.message||e);
+  log("TES SUARA ERROR: "+(e.message||e));
+ }
 }
 
 function testJoin(){
