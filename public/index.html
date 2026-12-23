@@ -14,6 +14,13 @@ body{
  background:radial-gradient(ellipse at top,#123d68,#101c35 48%,#070d1b);
 }
 main{max-width:650px;margin:auto}
+.username-dock{position:sticky;top:10px;z-index:1000;margin:18px 0;background:linear-gradient(145deg,rgba(24,65,101,.99),rgba(10,29,53,.99));box-shadow:0 8px 24px rgba(0,0,0,.28),0 0 16px rgba(0,153,255,.16)}
+.username-dock label{margin-top:0;font-weight:bold}
+.username-dock input{margin:8px 0}
+.settings-toggle{margin:4px 0 0;min-height:46px}
+#settingsDrawer[hidden]{display:none!important}
+#settingsDrawer{animation:settingsOpen .22s ease-out}
+@keyframes settingsOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 .panel{
  background:linear-gradient(145deg,rgba(24,53,85,.97),rgba(13,27,49,.99));
  border:1px solid rgba(67,190,255,.25);
@@ -77,10 +84,15 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h1>UNYIL ASISTEN</h1>
 <div class="sub">TikTok LIVE Assistant</div>
 
+<div class="username-dock panel">
+<label for="username">Username TikTok (tanpa @)</label>
+<input id="username" placeholder="Masukkan username TikTok">
+<button type="button" class="settings-toggle" onclick="togglePengaturan()" aria-expanded="false" aria-controls="settingsDrawer">⚙️ PENGATURAN</button>
+</div>
+
+<div id="settingsDrawer" hidden>
 <div class="panel">
 <h3>🔴 Koneksi TikTok LIVE</h3>
-<label>Username TikTok (tanpa @)</label>
-<input id="username" placeholder="Masukkan username TikTok">
 <button onclick="connectLive()">HUBUNGKAN LIVE</button>
 <button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
 <div class="status" id="status">Menyiapkan koneksi server...</div>
@@ -184,6 +196,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <h3>📋 Aktivitas LIVE</h3>
 <div id="log">Belum ada aktivitas.</div>
 <button class="secondary" onclick="clearLog()">BERSIHKAN AKTIVITAS</button>
+</div>
 </div>
 
 </main>
@@ -323,6 +336,15 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  buatGelembungFoto(event,nama);
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
  if(!ikutiSuara)joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
+}
+
+function togglePengaturan(){
+ const drawer=$("settingsDrawer");
+ const button=document.querySelector(".settings-toggle");
+ const buka=drawer.hidden;
+ drawer.hidden=!buka;
+ button.setAttribute("aria-expanded",String(buka));
+ button.textContent=buka?"✖ TUTUP PENGATURAN":"⚙️ PENGATURAN";
 }
 
 function clearLog(){
