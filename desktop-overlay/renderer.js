@@ -380,8 +380,25 @@ function createFloatingBubble(data){
   bubble.appendChild(img);
  }else{const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);}
  layer.appendChild(bubble);activeBubbles.add(bubble);
+ // Each photo bubble wanders independently across the whole overlay, staying inside its edges.
+ let x=parseFloat(bubble.style.left)||12, y=parseFloat(bubble.style.top)||72;
+ const moveBubble=()=>{
+  if(!bubble.isConnected){clearInterval(bubble._wanderTimer);return;}
+  const w=layer.clientWidth,h=layer.clientHeight;
+  const maxLeft=Math.max(4,w-bubbleSize-12),minTop=64,maxTop=Math.max(minTop,h-bubbleSize-12);
+  const nextX=4+Math.random()*Math.max(0,maxLeft-4);
+  const nextY=minTop+Math.random()*Math.max(0,maxTop-minTop);
+  const dx=nextX-x,dy=nextY-y;
+  const distance=Math.sqrt(dx*dx+dy*dy);
+  const seconds=Math.max(1.1,Math.min(3.2,distance/95));
+  bubble.style.transition="left "+seconds+"s ease-in-out, top "+seconds+"s ease-in-out, opacity .7s ease";
+  bubble.style.left=nextX+"px";bubble.style.top=nextY+"px";
+  x=nextX;y=nextY;
+ };
+ bubble._wanderTimer=setInterval(moveBubble,1250);
+ setTimeout(moveBubble,500);
  const duration=Math.max(10,Number(settings.bubbleDuration)||60)*1000;
- setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},duration);
+ bubble._lifeTimer=setTimeout(()=>{clearInterval(bubble._wanderTimer);bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},duration);
 }
 function showEvent(data){
  if(!liveConnected || !data)return;
