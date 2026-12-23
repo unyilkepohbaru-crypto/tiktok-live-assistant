@@ -85,14 +85,9 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div class="username-dock panel">
 <label for="username">Username TikTok (tanpa @)</label>
 <input id="username" placeholder="Masukkan username TikTok">
-<button type="button" class="settings-toggle" onclick="togglePengaturan()" aria-expanded="false" aria-controls="settingsDrawer">⚙️ PENGATURAN</button>
-</div>
-
-<div class="panel">
-<h3>🔴 Koneksi TikTok LIVE</h3>
-<button onclick="connectLive()">HUBUNGKAN</button>
-<button class="danger" onclick="disconnectLive()">PUTUSKAN</button>
+<button type="button" onclick="connectLive()">HUBUNGKAN</button>
 <div class="status" id="status">Menyiapkan koneksi server...</div>
+<button type="button" class="settings-toggle" onclick="togglePengaturan()" aria-expanded="false" aria-controls="settingsDrawer">⚙️ PENGATURAN</button>
 </div>
 
 <div id="settingsDrawer" hidden>
