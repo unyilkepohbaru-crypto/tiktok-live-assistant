@@ -303,28 +303,57 @@ function buatGelembungFoto(event,nama){
  const layer=$("photoBubbleLayer");
  if(!layer||$("bubbleEnabled")?.checked===false)return;
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
+ const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
  const toast=$("joinPhotoToast");
  const rect=toast.getBoundingClientRect();
- const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
  const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
  const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
  const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
  const warna=$("bubbleColor")?.value||"#55dfff";
+ const margin=ukuran+12;
+ const ruang={
+  top:Math.max(0,rect.top-margin),
+  bottom:Math.max(0,innerHeight-rect.bottom-margin),
+  left:Math.max(0,rect.left-margin),
+  right:Math.max(0,innerWidth-rect.right-margin)
+ };
+ const sisi=["top","bottom","left","right"].filter(s=>
+  (s==="top"||s==="bottom")?ruang[s]>=ukuran*1.4:ruang[s]>=ukuran*1.4
+ );
+ if(!sisi.length)return;
  layer.style.setProperty("--bubble-size",ukuran+"px");
  layer.style.setProperty("--bubble-duration",durasi+"s");
  layer.style.setProperty("--bubble-color",warna);
  for(let i=0;i<jumlah;i++){
+  const side=sisi[i%sisi.length];
   const b=document.createElement(safeUrl?"img":"div");
   b.className="photo-float-bubble";
   if(safeUrl){b.src=safeUrl;b.alt="Foto "+nama;b.referrerPolicy="no-referrer";}
   else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize=Math.round(ukuran*.5)+"px";}
-  const angle=(Math.PI*2*i/jumlah)+(Math.random()*.55);
-  const radius=55+Math.random()*35;
-  b.style.left=(cx+Math.cos(angle)*radius-ukuran/2)+"px";
-  b.style.top=(cy+Math.sin(angle)*radius-ukuran/2)+"px";
-  b.style.setProperty("--bubble-dx",(Math.random()*2-1)*Math.max(120,innerWidth*.78)+"px");
-  b.style.setProperty("--bubble-dy",(Math.random()*2-1)*Math.max(120,innerHeight*.78)+"px");
+  let x,y,dx,dy;
+  if(side==="top"||side==="bottom"){
+   const bandTop=side==="top"?0:rect.bottom+margin;
+   const bandBottom=side==="top"?rect.top-margin:innerHeight;
+   x=Math.random()*Math.max(1,innerWidth-ukuran);
+   y=bandTop+Math.random()*Math.max(1,bandBottom-bandTop-ukuran);
+   dx=(Math.random()*2-1)*Math.min(innerWidth*.55,320);
+   dy=(Math.random()*2-1)*Math.min(Math.max(30,(bandBottom-bandTop)*.35),180);
+   dx=Math.max(-x,Math.min(innerWidth-ukuran-x,dx));
+   dy=Math.max(bandTop-y,Math.min(bandBottom-ukuran-y,dy));
+  }else{
+   const bandLeft=side==="left"?0:rect.right+margin;
+   const bandRight=side==="left"?rect.left-margin:innerWidth;
+   x=bandLeft+Math.random()*Math.max(1,bandRight-bandLeft-ukuran);
+   y=Math.random()*Math.max(1,innerHeight-ukuran);
+   dx=(Math.random()*2-1)*Math.min(Math.max(30,(bandRight-bandLeft)*.35),180);
+   dy=(Math.random()*2-1)*Math.min(innerHeight*.55,320);
+   dx=Math.max(bandLeft-x,Math.min(bandRight-ukuran-x,dx));
+   dy=Math.max(-y,Math.min(innerHeight-ukuran-y,dy));
+  }
+  b.style.left=x+"px";
+  b.style.top=y+"px";
+  b.style.setProperty("--bubble-dx",dx+"px");
+  b.style.setProperty("--bubble-dy",dy+"px");
   b.style.setProperty("--bubble-speed",(7+Math.random()*8)+"s");
   b.style.animationDelay=(-Math.random()*5)+"s";
   layer.appendChild(b);
