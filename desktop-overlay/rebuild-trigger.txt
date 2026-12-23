@@ -1,0 +1,1 @@
+Rebuild Windows installer after settings update.
