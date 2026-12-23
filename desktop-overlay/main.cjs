@@ -1,11 +1,13 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
+const { spawn } = require("child_process");
 const { io } = require("socket.io-client");
 
 const SERVER_URL = "https://tiktok-live-assistant-production-ba932767.up.railway.app";
 let win;
 let socket;
 let activeUsername = "";
+let speechProcess = null;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -57,6 +59,42 @@ ipcMain.handle("overlay-disconnect", () => {
   send("overlay-status", { message: "Koneksi overlay diputus.", connected: false });
   return { ok: true };
 });
+
+ipcMain.handle("overlay-speak", async (_event, options = {}) => {
+  const text = String(options.text || "").trim();
+  if (!text) return { ok: false };
+  if (speechProcess) { try { speechProcess.kill(); } catch {} speechProcess = null; }
+  const text64 = Buffer.from(text, "utf8").toString("base64");
+  const language = String(options.language || "id-ID").slice(0, 12).replace(/[^a-zA-Z0-9-]/g, "");
+  const volume = Math.max(0, Math.min(100, Number(options.volume ?? 80)));
+  const rate = Math.max(-10, Math.min(10, Math.round((Number(options.rate ?? 0.92) - 1) * 10)));
+  const script = [
+    "Add-Type -AssemblyName System.Speech",
+    "$bytes = [Convert]::FromBase64String('" + text64 + "')",
+    "$text = [Text.Encoding]::UTF8.GetString($bytes)",
+    "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+    "$s.Volume = " + volume,
+    "$s.Rate = " + rate,
+    "$lang = '" + language + "'",
+    "$voice = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like ($lang.Split('-')[0] + '*') } | Select-Object -First 1",
+    "if ($voice) { $s.SelectVoice($voice.VoiceInfo.Name) }",
+    "$s.Speak($text)",
+    "$s.Dispose()"
+  ].join("; ");
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  return await new Promise(resolve => {
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], { windowsHide: true });
+    speechProcess = child;
+    let errorText = "";
+    child.stderr.on("data", chunk => { errorText += chunk.toString(); });
+    child.on("error", error => { if (speechProcess === child) speechProcess = null; resolve({ ok: false, error: error.message }); });
+    child.on("close", code => { if (speechProcess === child) speechProcess = null; resolve({ ok: code === 0, error: code === 0 ? "" : errorText.slice(0, 500) }); });
+  });
+});
+ipcMain.on("overlay-stop-speech", () => {
+  if (speechProcess) { try { speechProcess.kill(); } catch {} speechProcess = null; }
+});
+
 ipcMain.on("overlay-minimize", () => { if (win) win.minimize(); });
 ipcMain.on("overlay-close", () => { app.quit(); });
 app.whenReady().then(createWindow);
