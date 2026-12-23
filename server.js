@@ -251,6 +251,7 @@ async function mulaiLive(username, ownerSocketId) {
   };
 
   liveSessions.set(key, session);
+  io.to("desktop-overlay").emit("overlay-live-start", { username, message: "Mengikuti koneksi Chrome @" + username });
 
   const myGeneration = session.generation;
 
@@ -547,6 +548,18 @@ io.on("connection", (socket) => {
     }
   });
 
+
+  // DESKTOP OVERLAY: otomatis mengikuti sesi yang dihubungkan dari Chrome.
+  socket.on("overlay-follow", () => {
+    socket.join("desktop-overlay");
+    const session = [...liveSessions.values()].find(item => item.connected || item.connecting);
+    if (session) {
+      socket.join(session.room);
+      socket.emit("status", { message: session.message, connected: session.connected, connectedAt: session.connectedAt, at: Date.now() });
+    } else {
+      socket.emit("status", { message: "Menunggu Chrome menghubungkan TikTok LIVE…", connected: false, connectedAt: 0, at: Date.now() });
+    }
+  });
 
   // DESKTOP OVERLAY: hanya ikut mendengarkan room, tidak mengambil alih sesi LIVE.
   socket.on("listen-live", (data) => {
