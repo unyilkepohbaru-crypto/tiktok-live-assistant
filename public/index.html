@@ -900,27 +900,46 @@ function testVoice(){
 
 // Tes tombol memakai mesin suara Chrome secara langsung, tidak menunggu
 // antrean event LIVE yang mungkin sedang tertahan.
-async function tesSuaraLangsungChrome(message,label){
+function tesSuaraLangsungChrome(message,label){
  message=String(message||"").trim();
  if(!message)return;
  queue=[];
- try{
-  if("speechSynthesis" in window){
-   speechSynthesis.cancel();
-   speechSynthesis.resume();
-  }
- }catch(e){}
  speaking=false;
  log("TES "+label+": menjalankan suara Chrome langsung.");
- await new Promise(resolve=>setTimeout(resolve,180));
  try{
-  await ucapChrome(message);
-  log("TES "+label+": proses suara selesai.");
+  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
+   log("TES "+label+" gagal: mesin suara Chrome tidak tersedia.");
+   return;
+  }
+  const synth=window.speechSynthesis;
+  synth.cancel();
+  synth.resume();
+  const u=new SpeechSynthesisUtterance(message);
+  u.lang="id-ID";
+  u.rate=Number($("speed").value)||1;
+  u.pitch=0.95*(Number($("pitch").value)||1);
+  // Tes memakai volume penuh agar tidak terpengaruh slider volume yang tersimpan.
+  u.volume=1;
+  const daftar=synth.getVoices();
+  const idVoices=daftar.filter(v=>/^id([-_]|$)/i.test(v.lang));
+  const pilihan=idVoices.find(v=>v.name===$("voiceSelect").value)||idVoices[0];
+  if(pilihan)u.voice=pilihan;
+  u.onstart=()=>log("TES "+label+": suara Chrome mulai berbunyi.");
+  u.onend=()=>{
+   log("TES "+label+": selesai.");
+   speaking=false;
+   if(queue.length)setTimeout(playQueue,250);
+  };
+  u.onerror=e=>{
+   log("TES "+label+" gagal: "+(e.error||"kesalahan mesin suara"));
+   speaking=false;
+   if(queue.length)setTimeout(playQueue,250);
+  };
+  // Penting: panggil speak langsung dalam klik tombol, tanpa jeda async.
+  synth.speak(u);
  }catch(e){
-  log("TES "+label+" gagal: "+(e.message||e));
- }finally{
   speaking=false;
-  if(queue.length)setTimeout(playQueue,250);
+  log("TES "+label+" gagal: "+(e.message||e));
  }
 }
 
@@ -967,27 +986,6 @@ function testShare(){
  speak($("shareText").value.replaceAll("{nama}","Budi"));
 }
 
-// Siapkan mesin TTS dari sentuhan tombol HUBUNGKAN agar Chrome
-// mengizinkan ucapan otomatis saat event LIVE datang melalui Socket.IO.
-function bangunkanSuaraChrome(){
- if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return;
- try{
-  const synth=window.speechSynthesis;
-  synth.cancel();
-  synth.resume();
-  const unlock=new SpeechSynthesisUtterance(" ");
-  unlock.lang="id-ID";
-  unlock.volume=0;
-  unlock.rate=1;
-  unlock.onend=()=>{try{synth.resume();}catch(e){}};
-  synth.speak(unlock);
-  setTimeout(()=>{try{synth.resume();}catch(e){}},300);
-  log("Mesin suara Chrome disiapkan untuk suara LIVE.");
- }catch(e){
-  log("Gagal menyiapkan suara Chrome: "+(e.message||e));
- }
-}
-
 // KONEKSI LIVE
 function connectLive(){
  if(!socket||!socket.connected){
@@ -1003,7 +1001,6 @@ function connectLive(){
  }
 
  saveSettings(false);
- bangunkanSuaraChrome();
  setStatusKoneksi("Menghubungkan ke TikTok LIVE @"+handle+"...",false);
  updateOverlayStatus(false,"Menghubungkan ke @"+handle);
  socket.emit("connect-live",{handle:handle});
