@@ -42,38 +42,20 @@ function send(channel, data) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
 }
 
-// Koneksi LIVE langsung dari overlay; Chrome tidak diperlukan.
-ipcMain.handle("overlay-connect", async (_event, handle) => {
-  const username = String(handle || "").trim().replace(/^@/, "").slice(0, 40);
-  if (!username) return { ok: false, message: "Masukkan username akun TikTok yang sedang LIVE." };
+// Overlay hanya mengikuti sesi LIVE yang sudah dihubungkan dari Chrome.
+function followChromeLive() {
   if (socket) { socket.disconnect(); socket = null; }
-  activeUsername = username;
-  socket = io(SERVER_URL, {
-    transports: ["websocket", "polling"],
-    reconnection: true, reconnectionAttempts: Infinity, timeout: 20000
-  });
-  socket.on("connect", () => {
-    send("overlay-status", { message: "Memulai koneksi LIVE @" + activeUsername + "…", connected: false });
-    socket.emit("connect-live", { handle: activeUsername });
+  socket = io(SERVER_URL, { transports: ["websocket", "polling"], reconnection: true, reconnectionAttempts: Infinity, timeout: 20000 });
+  socket.on("connect", () => socket.emit("overlay-follow"));
+  socket.on("overlay-live-start", data => {
+    activeUsername = String(data?.username || "");
+    if (activeUsername) socket.emit("listen-live", { handle: activeUsername });
   });
   socket.on("status", data => send("overlay-status", data));
   socket.on("live-event", data => send("overlay-event", data));
-  socket.on("connect_error", err => send("overlay-status", {
-    message: "Gagal tersambung ke server: " + err.message, connected: false
-  }));
-  socket.on("disconnect", () => send("overlay-status", {
-    message: "Koneksi server terputus.", connected: false
-  }));
-  return { ok: true, message: "Menghubungkan LIVE @" + username + " dari UNYIL OVERLAY…" };
-});
-
-ipcMain.handle("overlay-disconnect", () => {
-  if (socket) { socket.disconnect(); socket = null; }
-  activeUsername = "";
-  send("overlay-status", { message: "Koneksi overlay diputus.", connected: false });
-  return { ok: true };
-});
-
+  socket.on("connect_error", err => send("overlay-status", { message: "Server belum tersambung: " + err.message, connected: false }));
+  socket.on("disconnect", () => send("overlay-status", { message: "Koneksi server terputus.", connected: false }));
+}
 ipcMain.handle("overlay-speak", async (_event, options = {}) => {
   const text = String(options.text || "").trim();
   if (!text) return { ok: false };
@@ -112,5 +94,5 @@ ipcMain.on("overlay-stop-speech", () => {
 ipcMain.handle("overlay-toggle-lock", () => ({ locked: setOverlayLocked(!overlayLocked) }));
 ipcMain.on("overlay-minimize", () => { if (win && !overlayLocked) win.minimize(); });
 ipcMain.on("overlay-close", () => { app.quit(); });
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { createWindow(); followChromeLive(); });
 app.on("window-all-closed", () => app.quit());
