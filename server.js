@@ -510,6 +510,18 @@ io.on("connection", (socket) => {
     const key = username.toLowerCase();
     const room = roomUsername(username);
 
+    // Jika Chrome mengganti username, hentikan sesi milik socket ini
+    // dan lepaskan room lama agar overlay tidak menerima event akun sebelumnya.
+    const previousKey = socket.data.liveKey;
+    const previousUsername = socket.data.liveUsername;
+    if (previousKey && previousKey !== key) {
+      const previousSession = liveSessions.get(previousKey);
+      if (previousSession && previousSession.ownerSocketId === socket.id) {
+        hentikanSession(previousSession);
+      }
+      if (previousUsername) socket.leave(roomUsername(previousUsername));
+    }
+
     socket.join(room);
     socket.data.liveKey = key;
     socket.data.liveUsername = username;
@@ -554,6 +566,7 @@ io.on("connection", (socket) => {
     socket.join("desktop-overlay");
     const session = [...liveSessions.values()].find(item => item.connected || item.connecting);
     if (session) {
+      socket.emit("overlay-live-start", { username: session.username, message: session.message });
       socket.join(session.room);
       socket.emit("status", { message: session.message, connected: session.connected, connectedAt: session.connectedAt, at: Date.now() });
     } else {
@@ -579,6 +592,11 @@ io.on("connection", (socket) => {
 
     const key = username.toLowerCase();
     const room = roomUsername(username);
+
+    // Overlay hanya boleh mendengarkan satu username aktif pada satu waktu.
+    if (socket.data.listenUsername) {
+      socket.leave(roomUsername(socket.data.listenUsername));
+    }
     socket.join(room);
     socket.data.listenKey = key;
     socket.data.listenUsername = username;
