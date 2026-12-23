@@ -62,6 +62,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 #joinPhotoToast img,#joinPhotoFallback{width:var(--photo-size);height:var(--photo-size);flex:0 0 var(--photo-size);border-radius:50%;object-fit:cover;border:3px solid #55dfff;background:#173c60}
 #joinPhotoFallback{display:none;align-items:center;justify-content:center;font-size:42px;font-weight:bold;color:#fff}
 #joinPhotoName{font-size:17px;font-weight:bold;color:#fff;overflow-wrap:anywhere}
+#joinPhotoComment{display:none;max-width:min(82vw,340px);margin-top:3px;padding:7px 10px;border-radius:10px;background:rgba(4,20,38,.88);border:1px solid rgba(85,223,255,.35);color:#fff;font-size:14px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
 #joinPhotoLabel{font-size:11px;color:#9edfff;margin-bottom:1px}
 #joinPhotoControls{display:flex;gap:6px;width:100%;justify-content:center}
 #joinPhotoControls button{width:auto;min-width:36px;margin:0;padding:5px 10px;border-radius:7px;font-size:13px;line-height:1}
@@ -78,7 +79,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 </head>
 
 <body>
-<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
+<div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div><div id="joinPhotoComment"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
 <div id="photoBubbleLayer" aria-hidden="true"></div>
 <main>
 
@@ -366,6 +367,10 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  const labels={join:"👋 PENONTON BARU MASUK",comment:"💬 PENONTON BERKOMENTAR",chat:"💬 PENONTON BERKOMENTAR",gift:"🎁 PENGIRIM HADIAH",follow:"❤️ PENGIKUT BARU",share:"🔄 MEMBAGIKAN LIVE"};
  $("joinPhotoLabel").textContent=labels[tipo]||"👋 AKTIVITAS PENONTON";
  $("joinPhotoName").textContent=nama||"Penonton baru";
+ const komentar=String(event.comment||event.text||event.message||"").trim();
+ const komentarEl=$("joinPhotoComment");
+ komentarEl.textContent=(tipo==="comment"||tipo==="chat")?komentar:"";
+ komentarEl.style.display=(tipo==="comment"||tipo==="chat")&&komentar?"block":"none";
  img.style.display=safeUrl?"block":"none";
  fallback.style.display=safeUrl?"none":"flex";
  img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
