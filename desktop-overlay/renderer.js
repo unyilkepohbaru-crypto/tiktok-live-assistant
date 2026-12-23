@@ -475,11 +475,6 @@ function showEvent(data){
  }
 
 }
-$("connect").addEventListener("click",async()=>{
- try{const result=await window.unyilOverlay.connect($("username").value);status(result.message,false);}
- catch(error){status("Gagal menghubungkan: "+error.message,false);}
-});
-$("min").addEventListener("click",()=>window.unyilOverlay.minimize());
 $("lockToggle").addEventListener("click",async()=>{await window.unyilOverlay.toggleLock();});
 window.unyilOverlay.onLockState(data=>{
  const locked=!!data.locked;
@@ -489,11 +484,9 @@ window.unyilOverlay.onLockState(data=>{
  $("lockNote").textContent=locked?"🔒 Terkunci • Tekan tombol KUNCI untuk membuka":"UNYIL OVERLAY • Selalu di atas aplikasi lain";
  $("shell").classList.toggle("is-locked",locked);
 });
-$("close").addEventListener("click",()=>window.unyilOverlay.close());
 $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
 $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
 $("hide").addEventListener("click",hidePhoto);
-$("settingsToggle").addEventListener("click",()=> $("settings").classList.toggle("open"));
 window.unyilOverlay.onStatus(data=>{
  const wasConnected=liveConnected;
  liveConnected=!!data.connected;
@@ -522,21 +515,4 @@ $("testAI").addEventListener("click",()=>{
  $("eventMessage").textContent=result;speechQueue.push(result);playNextSpeech();
 });
 
-applySettings();
-Object.keys(defaults).forEach(key=>{
- const el=$(key);if(!el)return;
- el.addEventListener("change",()=>{
-  settings[key]=el.type==="checkbox"?el.checked:(el.type==="range"?Number(el.value):el.value);
-  saveSettings();updateRangeLabels();
-  if(key==="voiceLanguage"||key==="voiceName"){
-  if(key==="voiceLanguage"){settings.voiceName="";$("voiceName").value="";}
-  if(window.speechSynthesis)window.speechSynthesis.cancel();
-  speechQueue=[];speaking=false;refreshVoiceList();
- }
- });
-});
-["voiceRate","voicePitch","voiceVolume"].forEach(key=>{
- $(key).addEventListener("input",()=>{
-  settings[key]=Number($(key).value);updateRangeLabels();saveSettings();
- });
-});
+// Pengaturan overlay dikelola dari Chrome; tidak ada panel pengaturan lokal.
