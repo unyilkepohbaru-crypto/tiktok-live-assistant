@@ -17,7 +17,7 @@
 .event-card{display:none;margin:9px 0 10px;padding:11px 13px;border-radius:13px;background:rgba(13,52,83,.94);border:1px solid rgba(116,194,255,.65);box-shadow:0 5px 18px #0005;max-height:130px;overflow:auto}
 .event-card .kind{font-size:10px;letter-spacing:1px;color:#8fd4ff;font-weight:800;margin-bottom:5px}.event-card .message{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .bottom{display:flex;gap:7px;justify-content:center;-webkit-app-region:no-drag;flex-wrap:wrap}.bottom button{background:#234d72}
-.note{text-align:center;color:#9bb7d0;font-size:10px;margin-top:8px}
+.note{text-align:center;color:#9bb7d0;font-size:10px;margin-top:8px}.settings{display:none;margin:8px 0;padding:10px;background:#102b49;border:1px solid #6594bd;border-radius:12px;overflow:auto;max-height:230px}.settings.open{display:block}.settings h3{margin:0 0 8px;font-size:14px;color:#b9e3ff}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px;border-bottom:1px solid #ffffff18}.setting-row input[type=checkbox]{width:18px;height:18px;accent-color:#1684d6}.setting-row input[type=range]{width:110px}
 </style></head><body>
 <div class="shell">
  <div class="top"><div class="brand">🔵 UNYIL OVERLAY</div><button class="winbtn" id="min">−</button><button class="winbtn" id="close">×</button></div>
@@ -26,6 +26,6 @@
  <div class="photo-wrap"><img id="avatar" class="avatar" alt="Foto profil penonton"><div id="fallback" class="fallback">👤</div></div>
  <div class="who" id="who">Menunggu penonton…</div><div class="event" id="event"></div>
  <div class="event-card" id="eventCard"><div class="kind" id="eventKind"></div><div class="message" id="eventMessage"></div></div>
- <div class="bottom"><button class="action" id="smaller">− Kecil</button><button class="action" id="bigger">＋ Besar</button><button class="action" id="hide">Sembunyikan foto</button></div>
+ <div class="settings" id="settings"><h3>⚙ PENGATURAN LIVE</h3><label class="setting-row">Tampilkan komentar <input type="checkbox" id="showComment" checked></label><label class="setting-row">Bacakan komentar <input type="checkbox" id="speakComment" checked></label><label class="setting-row">Penonton masuk <input type="checkbox" id="joinEnabled" checked></label><label class="setting-row">Follow <input type="checkbox" id="followEnabled" checked></label><label class="setting-row">Hadiah <input type="checkbox" id="giftEnabled" checked></label><label class="setting-row">Bagikan LIVE <input type="checkbox" id="shareEnabled" checked></label><label class="setting-row">Tampilkan foto profil <input type="checkbox" id="photoEnabled" checked></label><label class="setting-row">Suara notifikasi <input type="checkbox" id="soundEnabled" checked></label><label class="setting-row">Volume suara <input type="range" id="voiceVolume" min="0" max="100" value="80"></label></div><div class="bottom"><button class="action" id="settingsToggle">⚙ Pengaturan</button><button class="action" id="smaller">− Kecil</button><button class="action" id="bigger">＋ Besar</button><button class="action" id="hide">Sembunyikan foto</button></div>
  <div class="note">Terhubung langsung ke LIVE tanpa Chrome • Suara notifikasi aktif</div>
 </div><script src="./renderer.js"></script></body></html>
