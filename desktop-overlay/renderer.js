@@ -45,7 +45,8 @@ function status(message, connected) {
 }
 function availableVoices(){ return window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
 function refreshVoiceList(){
- const select=$("voiceName"), voices=availableVoices(), previous=settings.voiceName;
+ const select=$("voiceName"); if(!select)return;
+ const voices=availableVoices(), previous=settings.voiceName;
  select.innerHTML='<option value="">Otomatis (suara sistem)</option>';
  voices.forEach((voice,index)=>{
   const option=document.createElement("option");
@@ -484,9 +485,6 @@ window.unyilOverlay.onLockState(data=>{
  $("lockNote").textContent=locked?"🔒 Terkunci • Tekan tombol KUNCI untuk membuka":"UNYIL OVERLAY • Selalu di atas aplikasi lain";
  $("shell").classList.toggle("is-locked",locked);
 });
-$("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
-$("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
-$("hide").addEventListener("click",hidePhoto);
 window.unyilOverlay.onStatus(data=>{
  const wasConnected=liveConnected;
  liveConnected=!!data.connected;
