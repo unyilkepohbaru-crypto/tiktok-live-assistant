@@ -548,6 +548,47 @@ io.on("connection", (socket) => {
   });
 
 
+  // DESKTOP OVERLAY: hanya ikut mendengarkan room, tidak mengambil alih sesi LIVE.
+  socket.on("listen-live", (data) => {
+    const username = String(data?.handle || "")
+      .trim()
+      .replace(/^@/, "")
+      .slice(0, 40);
+
+    if (!username) {
+      socket.emit("status", {
+        message: "Masukkan username TikTok terlebih dahulu",
+        connected: false,
+        connectedAt: 0
+      });
+      return;
+    }
+
+    const key = username.toLowerCase();
+    const room = roomUsername(username);
+    socket.join(room);
+    socket.data.listenKey = key;
+    socket.data.listenUsername = username;
+
+    const session = liveSessions.get(key);
+    if (session) {
+      socket.emit("status", {
+        message: session.message,
+        connected: session.connected,
+        connectedAt: session.connectedAt,
+        at: Date.now()
+      });
+    } else {
+      socket.emit("status", {
+        message: "Menunggu UNYIL ASISTEN menghubungkan LIVE @" + username,
+        connected: false,
+        connectedAt: 0,
+        at: Date.now()
+      });
+    }
+  });
+
+
   // NGOBROL AI UNYIL - permintaan hanya dari klien web yang tersambung ke LIVE
   socket.on("ai-chat-request", async (data) => {
     const key = socket.data.liveKey;
