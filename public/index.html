@@ -684,11 +684,14 @@ function speak(message,photoInfo=null){
  if(!message)return;
 
  queue.push({text:message,pitch:0.95,photoInfo});
+ if(photoInfo?.event?.eventId && socket?.connected){
+  socket.emit("overlay-speech-queued",{eventId:String(photoInfo.event.eventId)});
+ }
  log("Masuk antrean suara: "+message);
  playQueue();
 }
 
-function ucapChrome(message){
+function ucapChrome(message,onStart=null){
  return new Promise(resolve=>{
   if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
    log("Mesin suara Chrome tidak tersedia.");
@@ -724,6 +727,7 @@ function ucapChrome(message){
     if(pilihan)u.voice=pilihan;
     u.onstart=()=>{
      clearTimeout(mulaiTimer);
+     if(typeof onStart==="function")onStart();
      log("Suara otomatis Chrome mulai diputar.");
     };
     u.onend=beres;
@@ -764,12 +768,6 @@ async function playQueue(){
  const message=typeof item==="string"?item:item.text;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
  try{
-  // Jangan panggil fungsi foto yang tidak tersedia; tampilan foto tidak boleh
-  // menghentikan antrean suara LIVE.
-  if(photoInfo?.event && typeof tampilkanFotoPenonton==="function"){
-   tampilkanFotoPenonton(photoInfo.event,photoInfo.name,photoInfo.type,true);
-  }
-
   const native=window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS;
   if(native){
    await Promise.race([
@@ -784,7 +782,10 @@ async function playQueue(){
     new Promise(resolve=>setTimeout(resolve,20000))
    ]);
   }else{
-   await ucapChrome(message);
+   await ucapChrome(message,()=>{
+    const eventId=photoInfo?.event?.eventId;
+    if(eventId && socket?.connected)socket.emit("overlay-speech-start",{eventId:String(eventId)});
+   });
   }
  }catch(e){
   console.error(e);
