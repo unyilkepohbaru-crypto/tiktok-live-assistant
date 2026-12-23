@@ -55,7 +55,7 @@ function followChromeLive() {
 }
 
 ipcMain.handle("overlay-toggle-lock", () => ({ locked: setOverlayLocked(!overlayLocked) }));
-ipcMain.on("overlay-minimize", () => { if (win && !overlayLocked) win.minimize(); });
+ipcMain.on("overlay-minimize", () => { if (win && !win.isDestroyed()) win.minimize(); });
 ipcMain.on("overlay-close", () => { app.quit(); });
 app.whenReady().then(createWindow);
 app.on("window-all-closed", () => app.quit());
