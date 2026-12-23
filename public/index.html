@@ -303,7 +303,7 @@ function buatGelembungFoto(event,nama){
  const layer=$("photoBubbleLayer");
  if(!layer||$("bubbleEnabled")?.checked===false)return;
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
+ const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
  const toast=$("joinPhotoToast");
  const rect=toast.getBoundingClientRect();
  const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
