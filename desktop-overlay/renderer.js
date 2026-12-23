@@ -358,6 +358,8 @@ function createFloatingBubble(data){
 }
 function showEvent(data){
  if(!liveConnected || !data)return;
+ // Komentar sepenuhnya diabaikan oleh overlay Windows; Chrome tetap memprosesnya.
+ if(data.type==="comment" || data.type==="chat")return;
  const eventId = data.eventId || data.id || data.msgId || data.messageId || data.createTime || data.timestamp;
  const fingerprint = [data.type,data.name||"",data.comment||data.text||"",data.giftName||"",data.repeatCount||""].join("|");
  const dedupeKey = eventId ? "id:"+String(eventId) : "fp:"+fingerprint;
