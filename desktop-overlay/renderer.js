@@ -52,14 +52,18 @@ function refreshVoiceList(){
   option.value=voice.name; option.textContent=voice.name+" ("+voice.lang+")";
   select.appendChild(option);
  });
- if(previous && voices.some(v=>v.name===previous))select.value=previous;
- else select.value="";
+ const selectedLanguage=String(settings.voiceLanguage||"id-ID").toLowerCase().split("-")[0];
+ if(previous && voices.some(v=>v.name===previous && String(v.lang||"").toLowerCase().startsWith(selectedLanguage+"-")))select.value=previous;
+ else { select.value=""; settings.voiceName=""; saveSettings(); }
 }
 function getVoice(){
  const voices=availableVoices();
- if(settings.voiceName){const chosen=voices.find(v=>v.name===settings.voiceName);if(chosen)return chosen;}
  const lang=String(settings.voiceLanguage||"id-ID").toLowerCase();
  const prefix=lang.split("-")[0];
+ if(settings.voiceName){
+  const chosen=voices.find(v=>v.name===settings.voiceName && String(v.lang||"").toLowerCase().startsWith(prefix+"-"));
+  if(chosen)return chosen;
+ }
  return voices.find(v=>String(v.lang||"").toLowerCase()===lang)
   || voices.find(v=>String(v.lang||"").toLowerCase().startsWith(prefix+"-"))
   || (prefix==="jv" ? voices.find(v=>/^id([_-]|$)/i.test(v.lang||"")) : null)
@@ -178,7 +182,11 @@ Object.keys(defaults).forEach(key=>{
  el.addEventListener("change",()=>{
   settings[key]=el.type==="checkbox"?el.checked:(el.type==="range"?Number(el.value):el.value);
   saveSettings();updateRangeLabels();
-  if(key==="voiceLanguage"||key==="voiceName"){if(window.speechSynthesis)window.speechSynthesis.cancel();speechQueue=[];speaking=false;}
+  if(key==="voiceLanguage"||key==="voiceName"){
+  if(key==="voiceLanguage"){settings.voiceName="";$("voiceName").value="";}
+  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  speechQueue=[];speaking=false;refreshVoiceList();
+ }
  });
 });
 ["voiceRate","voicePitch","voiceVolume"].forEach(key=>{
