@@ -6,7 +6,7 @@ let liveConnected = false;
 const seenLiveEvents = new Map();
 const defaults = {
  showComment:true,speakComment:true,sayCommentName:true,joinEnabled:true,followEnabled:true,
- giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80,
+ giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,zodiacAutoEnabled:true,giftMeaningEnabled:false,voiceVolume:80,
  voiceLanguage:"id-ID",voiceName:"",voiceRate:0.92,voicePitch:1.08,bubbleDuration:60,
  joinText:"Selamat bergabung, {nama}",
  followText:"Terima kasih {nama} sudah follow UNYIL ASISTEN",
@@ -110,11 +110,11 @@ function hidePhoto(){
  $("eventCard").style.display="none";
 }
 function createFloatingBubble(data){
- if(!settings.photoEnabled||!["join","comment"].includes(data.type))return;
+ if(!settings.photoEnabled||!["join","comment","gift"].includes(data.type))return;
  const layer=$("bubbleLayer"); if(!layer)return;
  const bubble=document.createElement("div");
  bubble.className="photo-bubble"+(data.type==="comment"?" comment-bubble":"");
- const bubbleSize=data.type==="comment"?58:78;
+ const bubbleSize=data.type==="comment"?58:(data.type==="gift"?68:78);
  const maxX=Math.max(8,layer.clientWidth-bubbleSize),maxY=Math.max(90,layer.clientHeight-bubbleSize-8);
  bubble.style.left=(12+Math.random()*Math.max(0,maxX-12))+"px";
  bubble.style.top=(72+Math.random()*Math.max(0,maxY-72))+"px";
@@ -141,11 +141,11 @@ function showEvent(data){
  if(data.type==="comment" || eventEnabled(data.type))createFloatingBubble(data);
  if(!eventEnabled(data.type))return;
  const name=data.name||"Penonton";
- const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
+ const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"PENGIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
  $("who").textContent=name;$("event").textContent=labels[data.type]||"AKTIVITAS LIVE";
  let message="";
- if(data.type==="comment")message=data.comment||data.text||"Mengirim komentar";
- else if(data.type==="gift")message="Mengirim "+(data.giftName||"hadiah")+(Number(data.repeatCount)>1?" × "+data.repeatCount:"");
+ if(data.type==="comment")message=(settings.sayCommentName?name+" berkomentar: ":"")+(data.comment||data.text||"Mengirim komentar");
+ else if(data.type==="gift")message=name+" mengirim "+(data.giftName||"hadiah")+(Number(data.repeatCount)>1?" × "+data.repeatCount:"");
  else if(data.type==="join")message="Baru saja bergabung ke LIVE";
  else if(data.type==="follow")message="Mulai mengikuti akun ini";
  else if(data.type==="share")message="Membagikan LIVE ini";
@@ -154,6 +154,41 @@ function showEvent(data){
  if(url){$("avatar").onerror=()=>{$("avatar").style.display="none";$("fallback").style.display="block";};$("avatar").src=url;$("avatar").style.display="block";$("fallback").style.display="none";}
  else{$("avatar").style.display="none";$("fallback").style.display="block";}
  clearTimeout(hideTimer);hideTimer=setTimeout(hidePhoto,7000);
+ if(data.type==="comment"||data.type==="chat"){
+  const comment=String(data.comment||data.text||"").trim();
+  const birth=comment.match(/^\\s*(.*?)\\s*(\\d{1,2})[\\s\\-\\/.]+(\\d{1,2})[\\s\\-\\/.]+(\\d{2}|19\\d{2}|20\\d{2})\\s*$/);
+  if(settings.zodiacAutoEnabled&&birth){
+   const day=Number(birth[2]),month=Number(birth[3]),year=Number(birth[4]);
+   const signs=["Capricorn","Aquarius","Pisces","Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius"];
+   const ranges=[[1,20],[2,19],[3,21],[4,20],[5,21],[6,21],[7,23],[8,23],[9,23],[10,23],[11,22],[12,22]];
+   let sign="Capricorn";
+   for(let i=0;i<ranges.length;i++){const [m,start]=ranges[i];if(month===m&&day>=start)sign=signs[i];else if(month===m&&day<start)sign=signs[(i+11)%12];}
+   const zodiacText="Nama "+(birth[1].trim().split(/\\s+/)[0]||name)+". Tanggal lahir "+day+" "+month+" "+year+". Zodiak kamu "+sign+". Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
+   $("eventMessage").textContent=zodiacText;
+   if(settings.zodiacAutoEnabled){speechQueue.push(zodiacText);playNextSpeech();}
+   return;
+  }
+  if(comment.startsWith("#")){
+   const requested=comment.slice(1).trim().split(/\\s+/)[0];
+   if(requested&&requested.length>=2){
+    const meanings=["bijaksana dan tenang","berani dan pantang menyerah","penyayang serta peduli","ceria dan membawa semangat","tekun dan sabar","cerdas dan gemar belajar"];
+    let hash=0;for(const ch of requested.toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
+    const meaning="Nama "+requested+". Makna inspiratif nama ini adalah "+meanings[hash%meanings.length]+".";
+    $("eventMessage").textContent=meaning;
+    speechQueue.push(meaning,"Kalau ingin membaca zodiak, tulis nama dan tanggal lahir di komentar.");
+    playNextSpeech();return;
+   }
+  }
+ }
+ if(data.type==="gift"&&settings.giftMeaningEnabled){
+  const giftName=String(data.name||"Teman").trim().split(/\\s+/)[0];
+  const meanings=["bijaksana dan tenang","berani dan pantang menyerah","penyayang serta peduli","ceria dan membawa semangat","tekun dan sabar","cerdas dan gemar belajar"];
+  let hash=0;for(const ch of giftName.toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
+  const aiText="Terima kasih "+giftName+" sudah mengirim "+(data.giftName||"hadiah")+". Arti nama kamu memiliki makna inspiratif: "+meanings[hash%meanings.length]+".";
+  $("eventMessage").textContent=aiText;
+  speechQueue.push(aiText,"Kalau ingin dibacakan arti nama, komentar dengan tanda pagar lalu nama kamu.");
+  playNextSpeech();return;
+ }
  speakEvent(data);
 }
 $("connect").addEventListener("click",async()=>{
