@@ -441,6 +441,11 @@ function markSpeechQueued(data){
  if(!pending)return;
  pending.queued=true;
  clearTimeout(pending.timer);
+ // Pengaman: bila mesin suara gagal memulai, foto tetap ditampilkan.
+ pending.timer=setTimeout(()=>{
+  pendingSpeechEvents.delete(id);
+  showEvent(pending.data);
+ },30000);
 }
 function showAtSpeechStart(data){
  const id=String(data?.eventId||"");
