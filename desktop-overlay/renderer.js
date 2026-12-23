@@ -337,16 +337,22 @@ function speakEvent(data){
  speechQueue.push(phrase); if(speechQueue.length>5)speechQueue.shift(); playNextSpeech();
 }
 function playNextSpeech(){
- if(speaking||!speechQueue.length||!window.speechSynthesis)return;
+ if(speaking||!speechQueue.length||!window.unyilOverlay?.speak)return;
  speaking=true;
- const phrase=speechQueue.shift(), utterance=new SpeechSynthesisUtterance(phrase);
- utterance.lang=settings.voiceLanguage||"id-ID";
- const voice=getVoice(); if(voice)utterance.voice=voice;
- utterance.volume=Math.max(0,Math.min(1,Number(settings.voiceVolume)/100));
- utterance.rate=Number(settings.voiceRate)||0.92;
- utterance.pitch=Number(settings.voicePitch)||1.08;
- utterance.onend=utterance.onerror=()=>{speaking=false;setTimeout(playNextSpeech,180);};
- window.speechSynthesis.speak(utterance);
+ const phrase=speechQueue.shift();
+ window.unyilOverlay.speak({
+  text:phrase,
+  language:settings.voiceLanguage||"id-ID",
+  volume:Number(settings.voiceVolume ?? 80),
+  rate:Number(settings.voiceRate)||0.92
+ }).then(result=>{
+  speaking=false;
+  if(result && result.ok===false) $("eventMessage").textContent="Suara Windows gagal: "+(result.error||"periksa perangkat audio dan suara Windows");
+  setTimeout(playNextSpeech,180);
+ }).catch(error=>{
+  speaking=false;
+  $("eventMessage").textContent="Suara Windows gagal: "+error.message;
+ });
 }
 if(window.speechSynthesis){
  refreshVoiceList();
