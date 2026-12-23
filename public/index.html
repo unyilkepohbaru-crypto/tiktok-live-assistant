@@ -205,7 +205,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 </main>
 
 <script src="https://tiktok-live-assistant-production-ba932767.up.railway.app/socket.io/socket.io.js"></script>
-<script src="./tts-bridge.js"></script>
+<!-- Chrome TTS uses the browser speech engine independently of the Windows overlay. -->
 
 <script>
 "use strict";
@@ -740,8 +740,14 @@ async function playQueue(){
 
     u.onend=done;
     u.onerror=done;
-    speechSynthesis.resume();
-    speechSynthesis.speak(u);
+    // Chrome speaks locally; no TTS message is sent to the Windows overlay.
+    try {
+     if (speechSynthesis.paused) speechSynthesis.resume();
+     speechSynthesis.speak(u);
+    } catch(error) {
+     console.error("Chrome TTS:", error);
+     done();
+    }
     setTimeout(done,30000);
    });
   }else{
@@ -845,9 +851,18 @@ function testVoice(){
   u.onstart=()=>{status.textContent="Mesin suara aktif. Sedang berbicara...";};
   u.onend=()=>{status.textContent="Tes selesai. Jika tidak terdengar, periksa volume media dan mesin Google Text-to-Speech.";};
   u.onerror=(e)=>{status.textContent="Suara gagal: "+(e.error||"kesalahan browser")+". Periksa Google Text-to-Speech.";log("TES SUARA ERROR: "+(e.error||"unknown"));};
+  // Tes suara langsung di Chrome, terpisah dari overlay.
+  speechSynthesis.cancel();
   speechSynthesis.resume();
-  speechSynthesis.speak(u);
-  log("Tes suara Bahasa Indonesia dimulai.");
+  setTimeout(() => {
+   try {
+    speechSynthesis.speak(u);
+    log("Tes suara Chrome dimulai.");
+   } catch(error) {
+    status.textContent = "Chrome gagal memulai suara: " + (error.message || error);
+    log("TES SUARA ERROR: " + (error.message || error));
+   }
+  }, 120);
  }catch(e){
   status.textContent="Gagal menjalankan suara: "+(e.message||e);
   log("TES SUARA ERROR: "+(e.message||e));
