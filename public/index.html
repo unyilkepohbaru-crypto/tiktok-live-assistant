@@ -14,7 +14,7 @@ body{
  background:radial-gradient(ellipse at top,#123d68,#101c35 48%,#070d1b);
 }
 main{max-width:650px;margin:auto}
-.username-dock{position:sticky;top:6px;z-index:100010;isolation:isolate;pointer-events:auto;}margin:4px 0 12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center;background:linear-gradient(145deg,rgba(24,65,101,.99),rgba(10,29,53,.99));box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 12px rgba(0,153,255,.14)}
+.username-dock{position:relative;z-index:100010;isolation:isolate;pointer-events:auto;margin:4px 0 12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center;background:linear-gradient(145deg,rgba(24,65,101,.99),rgba(10,29,53,.99));box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 12px rgba(0,153,255,.14)}
 .username-dock label{grid-column:1/-1;margin:0;font-size:12px;font-weight:bold}
 .username-dock input{min-width:0;margin:0;padding:9px 10px;font-size:14px;height:38px}
 .username-dock button[onclick="connectLive()"]{width:auto;min-width:104px;margin:0;padding:9px 12px;font-size:13px;height:38px}
@@ -30,9 +30,10 @@ main{max-width:650px;margin:auto}
  padding:16px;border-radius:16px;margin:14px 0;
 }
 .logo{
- display:block;width:140px;height:140px;object-fit:contain;
+ display:block;width:112px;height:112px;object-fit:contain;
  margin:5px auto;filter:drop-shadow(0 0 15px #00bfff);
 }
+.brand-header{text-align:center;margin:0 auto 14px;padding:4px 0 8px}.brand-header h1{margin:4px 0;font-size:25px}.brand-header .sub{font-size:13px}
 h1{text-align:center;color:#55dfff;text-shadow:0 0 15px #008cff}
 h3{color:#55dfff}
 .sub{text-align:center;color:#b7d9f5}
@@ -70,7 +71,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
-#photoBubbleLayer{position:fixed;z-index:99980;pointer-events:none!important;top:180px;left:0;transform:none;display:none;width:100vw;height:72vh;margin:0;pointer-events:none;overflow:visible}
+#photoBubbleLayer{display:none!important;visibility:hidden!important;pointer-events:none!important}#photoBubbleLayer.has-bubbles{display:none!important}
 #photoBubbleLayer.has-bubbles{display:block}
 .photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 14px rgba(0,180,255,.65);animation:photoBubbleDrift var(--bubble-speed,3.6s) ease-in-out infinite alternate;opacity:.97;will-change:transform}
 @keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.82}25%{transform:translate(calc(var(--bubble-dx)*.38),calc(var(--bubble-dy)*-.45)) scale(1.08);opacity:1}60%{transform:translate(calc(var(--bubble-dx)*-.22),calc(var(--bubble-dy)*.55)) scale(.9);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.02);opacity:.82}}
@@ -82,6 +83,7 @@ label{display:block;margin-top:12px;color:#dcecff}
 <div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div><div id="joinPhotoComment"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
 <div id="photoBubbleLayer" aria-hidden="true"></div>
 <main>
+<header class="brand-header"><img class="logo" src="/logo.png" alt="Logo Unyil Asisten"><h1>UNYIL ASISTEN</h1><div class="sub">TikTok LIVE Assistant</div></header>
 
 <div class="username-dock panel">
 <label for="username">Username TikTok (tanpa @)</label>
@@ -1053,8 +1055,8 @@ function pasangEventSocket(){
   const name=event.name||event.username||"Teman";
   const type=String(event.type||"").toLowerCase();
 
-  // Foto kecil langsung muncul dan mengikuti durasi di pengaturan.
-  buatGelembungFoto(event,name);
+  // Foto kecil hanya untuk overlay Android.
+  // Gelembung kecil hanya ditampilkan pada overlay Android.
 
   if(type==="join"){
    const key="join:"+String(event.username||name).toLowerCase();
