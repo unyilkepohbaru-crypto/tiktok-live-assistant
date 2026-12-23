@@ -50,6 +50,8 @@ function followChromeLive() {
   });
   socket.on("status", data => send("overlay-status", data));
   socket.on("live-event", data => send("overlay-event", data));
+  socket.on("overlay-speech-queued", data => send("overlay-speech-queued", data));
+  socket.on("overlay-speech-start", data => send("overlay-speech-start", data));
   socket.on("connect_error", err => send("overlay-status", { message: "Server belum tersambung: " + err.message, connected: false }));
   socket.on("disconnect", () => send("overlay-status", { message: "Koneksi server terputus.", connected: false }));
 }
