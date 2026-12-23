@@ -36,6 +36,7 @@ function createWindow() {
   });
   win.setAlwaysOnTop(true, "screen-saver");
   win.loadFile(path.join(__dirname, "index.html"));
+  win.webContents.once("did-finish-load", followChromeLive);
   win.on("closed", () => { win = null; });
 }
 function send(channel, data) {
@@ -94,5 +95,5 @@ ipcMain.on("overlay-stop-speech", () => {
 ipcMain.handle("overlay-toggle-lock", () => ({ locked: setOverlayLocked(!overlayLocked) }));
 ipcMain.on("overlay-minimize", () => { if (win && !overlayLocked) win.minimize(); });
 ipcMain.on("overlay-close", () => { app.quit(); });
-app.whenReady().then(() => { createWindow(); followChromeLive(); });
+app.whenReady().then(createWindow);
 app.on("window-all-closed", () => app.quit());
