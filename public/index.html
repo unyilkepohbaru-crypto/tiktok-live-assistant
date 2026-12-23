@@ -355,7 +355,10 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  toast.classList.add("show");
  buatGelembungFoto(event,nama);
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
- if(!ikutiSuara)joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
+ if(!ikutiSuara){
+  const lamaGelembung=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
+  joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),lamaGelembung*1000);
+ }
 }
 
 function togglePengaturan(){
