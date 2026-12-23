@@ -69,6 +69,255 @@ function getVoice(){
   || (prefix==="jv" ? voices.find(v=>/^id([_-]|$)/i.test(v.lang||"")) : null)
   || null;
 }
+function deteksiTanggalLahir(teks){
+ const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[\s\-\/.]+([01]?\d)[\s\-\/.]+(\d{2}|19\d{2}|20\d{2})(?:$|\D)/);
+ if(!m)return null;
+ const day=Number(m[1]),month=Number(m[2]),rawYear=String(m[3]);
+ const year=rawYear.length===2?(Number(rawYear)<=29?2000+Number(rawYear):1900+Number(rawYear)):Number(rawYear);
+ const d=new Date(year,month-1,day);
+ if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
+ return {day,month,year};
+}
+function zodiakDariTanggal(day,month){
+ const x=month*100+day;
+ if(x>=321&&x<=419)return "Aries"; if(x>=420&&x<=520)return "Taurus";
+ if(x>=521&&x<=620)return "Gemini"; if(x>=621&&x<=722)return "Cancer";
+ if(x>=723&&x<=822)return "Leo"; if(x>=823&&x<=922)return "Virgo";
+ if(x>=923&&x<=1022)return "Libra"; if(x>=1023&&x<=1121)return "Scorpio";
+ if(x>=1122&&x<=1221)return "Sagittarius"; if(x>=1222||x<=119)return "Capricorn";
+ if(x>=120&&x<=218)return "Aquarius"; return "Pisces";
+}
+const artiNamaUnyil={
+ budi:"berakal baik, bijaksana, dan berbudi luhur",
+ adi:"unggul, utama, dan mulia",
+ agus:"baik dan terpuji",
+ joko:"pemuda atau laki-laki muda",
+ satria:"kesatria yang berani dan melindungi",
+ putra:"anak laki-laki",
+ putri:"anak perempuan",
+ dewi:"perempuan yang anggun dan mulia",
+ ayu:"cantik dan elok",
+ bagus:"baik, tampan, dan terpuji",
+ rizky:"rezeki atau karunia",
+ rizki:"rezeki atau karunia",
+ rizq:"rezeki dan pemberian",
+ muhammad:"yang terpuji",
+ ahmad:"yang banyak dipuji",
+ ali:"tinggi, luhur, dan mulia",
+ hasan:"baik dan tampan",
+ husain:"baik dan elok",
+ abdullah:"hamba Allah",
+ abdurrahman:"hamba Allah Yang Maha Pengasih",
+ amir:"pemimpin atau penguasa",
+ farhan:"gembira dan penuh kebahagiaan",
+ faiz:"berhasil dan memperoleh kemenangan",
+ fajar:"cahaya awal pagi",
+ nur:"cahaya",
+ nisa:"perempuan",
+ aisyah:"hidup dan penuh kehidupan",
+ siti:"perempuan yang dihormati",
+ zahra:"bersinar dan cemerlang",
+ hana:"kebahagiaan atau bunga",
+ zahira:"bercahaya dan bersinar",
+ salma:"selamat dan damai",
+ salman:"selamat dan sejahtera",
+ fitri:"suci dan bersih",
+ fitriya:"kesucian",
+ rahma:"kasih sayang",
+ rahman:"Maha Pengasih",
+ rahmat:"kasih sayang dan anugerah",
+ joko:"pemuda",
+ wahyu:"petunjuk atau pesan",
+ joko:"pemuda",
+ eka:"satu atau pertama",
+ dwi:"dua",
+ tri:"tiga",
+ candra:"bulan",
+ surya:"matahari",
+ satria:"kesatria pemberani",
+ melati:"bunga melati yang harum",
+ mawar:"bunga mawar",
+ intan:"permata yang berharga",
+ permata:"batu mulia yang berharga",
+ cinta:"kasih sayang",
+ kasih:"sayang dan cinta",
+ dewi:"perempuan yang mulia",
+ wulan:"bulan",
+ lestari:"abadi dan terjaga",
+ joko:"pemuda",
+ abimanyu:"tokoh pemberani dan pantang menyerah",
+ aditya:"matahari atau cahaya yang bersinar",
+ agung:"besar, luhur, dan mulia",
+ alif:"huruf pertama hijaiyah; lambang awal yang baik",
+ andika:"bangsawan atau sosok yang dihormati",
+ angga:"tubuh atau sosok yang kuat",
+ anggun:"elok, sopan, dan berwibawa",
+ anisa:"perempuan yang ramah",
+ anindya:"sempurna, unggul, dan tanpa cela",
+ aris:"bijaksana dan memiliki kehormatan",
+ arya:"bangsawan atau sosok mulia",
+ aziz:"mulia, kuat, dan dihormati",
+ azka:"suci, bersih, dan berkembang dalam kebaikan",
+ bagas:"kuat dan sehat",
+ bambang:"ksatria atau pemuda",
+ bayu:"angin; lambang kekuatan dan kehidupan",
+ bella:"cantik dan menawan",
+ bintang:"benda langit yang bercahaya",
+ cahya:"cahaya atau sinar",
+ cahyo:"cahaya yang menerangi",
+ citra:"gambaran, rupa, atau kesan yang baik",
+ danang:"sosok yang teguh dan berwibawa",
+ danar:"cahaya atau penerang",
+ daniel:"Tuhan adalah hakimku",
+ deva:"bersifat ilahi atau mulia",
+ dhika:"anak yang baik dan bijaksana",
+ dimas:"adik laki-laki atau panggilan penuh kasih",
+ dita:"anugerah atau pemberian",
+ donny:"pemimpin yang berani",
+ endra:"pemimpin atau penguasa",
+ erlina:"perempuan yang berharga",
+ fauzan:"kemenangan dan keberhasilan",
+ fauzi:"kemenangan atau keberuntungan",
+ febri:"lahir pada bulan Februari",
+ firman:"perkataan atau petunjuk",
+ galih:"inti atau bagian yang paling dalam",
+ galang:"menghimpun dan menyatukan",
+ gilang:"berkilau dan bercahaya",
+ gina:"perempuan yang anggun",
+ habib:"orang yang dicintai",
+ hafiz:"penjaga atau penghafal",
+ haikal:"bangunan yang tinggi dan kokoh",
+ hanif:"lurus dan teguh dalam kebaikan",
+ haris:"penjaga atau pelindung",
+ hasna:"baik, indah, dan cantik",
+ ibrahim:"nama nabi; teladan keteguhan iman",
+ ilham:"inspirasi atau bisikan kebaikan",
+ imam:"pemimpin atau panutan",
+ indah:"elok dan menyenangkan dipandang",
+ indri:"perempuan yang cantik",
+ irma:"perempuan yang baik dan terhormat",
+ ismail:"nama nabi; dikaitkan dengan ketaatan",
+ jihan:"dunia atau alam kehidupan",
+ kevin:"tampan dan baik hati",
+ lala:"perempuan yang ceria",
+ laras:"selaras, seimbang, dan harmonis",
+ latif:"lembut dan baik",
+ mahesa:"agung dan perkasa",
+ maulana:"pelindung atau pemimpin",
+ mega:"awan di langit",
+ mentari:"matahari yang memberi cahaya",
+ mira:"menawan dan mengagumkan",
+ nadia:"harapan",
+ naila:"yang berhasil atau memperoleh karunia",
+ najwa:"bisikan atau percakapan rahasia",
+ nanda:"anak atau keturunan",
+ naufal:"dermawan dan murah hati",
+ nayla:"yang meraih keberhasilan",
+ nazwa:"bisikan hati",
+ nyoman:"nama urutan ketiga dalam tradisi Bali",
+ oktavia:"nama yang berkaitan dengan urutan kedelapan",
+ panji:"lambang kehormatan atau gelar bangsawan",
+ pratama:"yang pertama atau utama",
+ prasetyo:"setia dan teguh pada janji",
+ raden:"gelar kehormatan dalam tradisi Jawa",
+ rahayu:"selamat, tenteram, dan sejahtera",
+ rama:"ayah atau sosok yang dihormati",
+ rangga:"ksatria atau sosok bangsawan",
+ ratna:"permata yang berharga",
+ reza:"kerelaan atau kepuasan hati",
+ ridwan:"keridaan dan kerelaan",
+ rio:"sungai; lambang aliran kehidupan",
+ risma:"perempuan yang lembut",
+ rudi:"kemasyhuran atau kehormatan",
+ rully:"pemimpin yang terkenal",
+ sabrina:"nama yang dikaitkan dengan kesabaran",
+ salwa:"ketenangan dan penghiburan",
+ sandi:"rahasia atau tanda",
+ saputra:"anak laki-laki",
+ sekarsari:"bunga yang indah dan utama",
+ sekartaji:"bunga yang indah; nama tokoh dalam kisah Jawa",
+ shafa:"kejernihan dan ketulusan",
+ sholeh:"baik dan taat",
+ sholehah:"perempuan yang baik dan taat",
+ sinta:"nama tokoh perempuan dalam kisah Ramayana",
+ syifa:"kesembuhan atau penawar",
+ taufik:"petunjuk dan pertolongan untuk berbuat baik",
+ teguh:"kuat pendirian dan tidak mudah menyerah",
+ widya:"ilmu pengetahuan",
+ wijaya:"kemenangan dan kejayaan",
+ winda:"perempuan yang penuh harapan",
+ wira:"pahlawan atau sosok pemberani",
+ yoga:"pengendalian diri dan ketenangan",
+ yudha:"pejuang atau perjuangan",
+ yuni:"nama yang sering dikaitkan dengan bulan Juni",
+ yusuf:"nama nabi; dikaitkan dengan ketampanan dan kesabaran",
+ zaki:"suci, cerdas, dan baik",
+ zakiya:"perempuan yang suci dan baik",
+ zain:"keindahan atau perhiasan",
+ zainal:"hiasan atau keindahan",
+ zulfikar:"nama pedang yang dikenal dalam tradisi Islam"
+};
+function artiNamaDepan(nama){
+ const k=String(nama||"").toLowerCase().replace(/[^a-z]/g,"");
+ if(artiNamaUnyil[k])return artiNamaUnyil[k];
+ // Makna inspiratif untuk nama yang belum ada di kamus; dibuat stabil
+ // berdasarkan ejaan nama agar tidak memakai satu arti cadangan untuk semua.
+ const sifat=[
+  "bijaksana dan tenang dalam mengambil keputusan",
+  "berani, teguh, dan pantang menyerah",
+  "penyayang, tulus, serta peduli kepada sesama",
+  "ceria dan membawa semangat bagi lingkungan",
+  "tekun, sabar, dan rajin berusaha",
+  "cerdas, ingin tahu, dan gemar belajar",
+  "adil, bertanggung jawab, dan berjiwa pemimpin",
+  "rendah hati serta menghargai orang lain",
+  "kreatif dan penuh gagasan yang bermanfaat",
+  "damai serta mengutamakan kerukunan",
+  "mandiri, percaya diri, dan dapat diandalkan",
+  "dermawan dan senang membantu sesama",
+  "kuat, tabah, dan penuh harapan",
+  "ramah serta mudah menjalin persahabatan",
+  "jujur dan selalu menjaga kepercayaan",
+  "mengutamakan keluarga dan kasih sayang"
+ ];
+ const harapan=[
+  "menjadi penerang bagi orang di sekitarnya",
+  "membawa kebahagiaan dan ketenteraman",
+  "meraih cita-cita dengan usaha yang baik",
+  "menebarkan manfaat di mana pun berada",
+  "menjadi pribadi yang dihormati dan dipercaya",
+  "menjalani hidup dengan hati yang lapang",
+  "mendapat ilmu dan pengalaman yang berharga",
+  "membangun hubungan yang penuh kebaikan",
+  "menjadi sumber semangat bagi keluarga",
+  "selalu tumbuh menjadi lebih baik"
+ ];
+ let h1=2166156261,h2=2246822519;
+ for(let i=0;i<k.length;i++){
+  const c=k.charCodeAt(i);
+  h1=Math.imul(h1^c,16777619)>>>0;
+  h2=Math.imul(h2^c,3266489917)>>>0;
+ }
+ const a=sifat[h1%sifat.length],b=harapan[h2%harapan.length];
+ return "makna inspiratif: "+a+", dengan harapan "+b;
+}
+function ramalanAcakDariTanggal(teks){
+ const lahir=deteksiTanggalLahir(teks); if(!lahir)return null;
+ const cocok=String(teks||"").match(/^\s*(.*?)\s*(?:[0-3]?\d)[\s\-\/.]+(?:[01]?\d)[\s\-\/.]+(?:\d{2}|19\d{2}|20\d{2})\s*$/);
+ const calonNama=(cocok&&cocok[1]?cocok[1].trim().split(/\s+/)[0]:"");
+ const nama=(calonNama.startsWith("@")||calonNama.toLowerCase().startsWith("assa"))?"":calonNama;
+ const sign=zodiakDariTanggal(lahir.day,lahir.month);
+ const keys=Object.keys(zodiacTopics);
+ const topic=keys[Math.floor(Math.random()*keys.length)];
+ const pilihan=zodiacTopics[topic];
+ const isi=pilihan[Math.floor(Math.random()*pilihan.length)];
+ const identitas="Tanggal "+lahir.day+" "+String(lahir.month).padStart(2,"0")+" "+String(lahir.year).slice(-2)+". Zodiak "+sign+". ";
+ const ramalan="Ramalan "+(zodiacTopicNames[topic]||topic)+". "+isi+" Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan."; 
+ const arti=(nama?" Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".":"");
+ return identitas+ramalan+arti;
+}
+
+
 function makePhrase(data){
  const name=String(data.name||"Teman").trim().slice(0,50);
  const gift=String(data.giftName||"hadiah").slice(0,50);
@@ -155,41 +404,44 @@ function showEvent(data){
  else{$("avatar").style.display="none";$("fallback").style.display="block";}
  clearTimeout(hideTimer);hideTimer=setTimeout(hidePhoto,7000);
  if(data.type==="comment"||data.type==="chat"){
-  const comment=String(data.comment||data.text||"").trim();
-  const birth=comment.match(/^\\s*(.*?)\\s*(\\d{1,2})[\\s\\-\\/.]+(\\d{1,2})[\\s\\-\\/.]+(\\d{2}|19\\d{2}|20\\d{2})\\s*$/);
-  if(settings.zodiacAutoEnabled&&birth){
-   const day=Number(birth[2]),month=Number(birth[3]),year=Number(birth[4]);
-   const signs=["Capricorn","Aquarius","Pisces","Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius"];
-   const ranges=[[1,20],[2,19],[3,21],[4,20],[5,21],[6,21],[7,23],[8,23],[9,23],[10,23],[11,22],[12,22]];
-   let sign="Capricorn";
-   for(let i=0;i<ranges.length;i++){const [m,start]=ranges[i];if(month===m&&day>=start)sign=signs[i];else if(month===m&&day<start)sign=signs[(i+11)%12];}
-   const zodiacText="Nama "+(birth[1].trim().split(/\\s+/)[0]||name)+". Tanggal lahir "+day+" "+month+" "+year+". Zodiak kamu "+sign+". Ramalan ini untuk hiburan dan refleksi, bukan kepastian masa depan.";
-   $("eventMessage").textContent=zodiacText;
-   if(settings.zodiacAutoEnabled){speechQueue.push(zodiacText);playNextSpeech();}
-   return;
-  }
-  if(comment.startsWith("#")){
-   const requested=comment.slice(1).trim().split(/\\s+/)[0];
-   if(requested&&requested.length>=2){
-    const meanings=["bijaksana dan tenang","berani dan pantang menyerah","penyayang serta peduli","ceria dan membawa semangat","tekun dan sabar","cerdas dan gemar belajar"];
-    let hash=0;for(const ch of requested.toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
-    const meaning="Nama "+requested+". Makna inspiratif nama ini adalah "+meanings[hash%meanings.length]+".";
-    $("eventMessage").textContent=meaning;
-    speechQueue.push(meaning,"Kalau ingin membaca zodiak, tulis nama dan tanggal lahir di komentar.");
-    playNextSpeech();return;
+  const comment=String(data.comment||data.text||data.message||"").trim();
+  if(comment){
+   let khusus=false;
+   if(settings.zodiacAutoEnabled){
+    const ramalan=ramalanAcakDariTanggal(comment);
+    if(ramalan){
+     khusus=true;$("eventMessage").textContent=ramalan;
+     speechQueue.push(ramalan);playNextSpeech();
+    }
    }
+   if(!khusus&&comment.startsWith("#")){
+    const nama=comment.slice(1).trim().split(/\s+/)[0]||"";
+    if(nama&&!nama.startsWith("@")&&nama.length>=2){
+     khusus=true;
+     const arti="Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".";
+     $("eventMessage").textContent=arti;
+     speechQueue.push(arti,"Kalau mau dibacakan arti nama, komen tanda pagar lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen nama dan tanggal, bulan, tahun lahir.");
+     playNextSpeech();
+    }
+   }
+   if(!khusus)speakEvent(data);
   }
  }
  if(data.type==="gift"&&settings.giftMeaningEnabled){
-  const giftName=String(data.name||"Teman").trim().split(/\\s+/)[0];
-  const meanings=["bijaksana dan tenang","berani dan pantang menyerah","penyayang serta peduli","ceria dan membawa semangat","tekun dan sabar","cerdas dan gemar belajar"];
-  let hash=0;for(const ch of giftName.toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
-  const aiText="Terima kasih "+giftName+" sudah mengirim "+(data.giftName||"hadiah")+". Arti nama kamu memiliki makna inspiratif: "+meanings[hash%meanings.length]+".";
-  $("eventMessage").textContent=aiText;
-  speechQueue.push(aiText,"Kalau ingin dibacakan arti nama, komentar dengan tanda pagar lalu nama kamu.");
-  playNextSpeech();return;
+  const nama=String(data.name||"Teman").trim().split(/\s+/)[0];
+  const gift=String(data.giftName||"hadiah");
+  const count=Number(data.repeatCount||data.count||1);
+  if(nama&&!nama.startsWith("@")){
+   const arti="Terima kasih, "+nama+", sudah mengirim "+count+" "+gift+". Arti nama kamu adalah "+artiNamaDepan(nama)+".";
+   $("eventMessage").textContent=arti;
+   speechQueue.push(arti,"Kalau mau dibacakan arti nama, komen tanda pagar lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen nama dan tanggal lahir.");
+   speechQueue.push("Ingat, bacaan arti nama dan zodiak ini hanya hiburan, bukan kepastian masa depan.");
+   playNextSpeech();
+  }
+ }else{
+  speakEvent(data);
  }
- speakEvent(data);
+
 }
 $("connect").addEventListener("click",async()=>{
  try{const result=await window.unyilOverlay.connect($("username").value);status(result.message,false);}
@@ -214,6 +466,21 @@ window.unyilOverlay.onStatus(data=>{
  status(data.message+(data.connected?" ✓":""),data.connected);
 });
 window.unyilOverlay.onEvent(showEvent);
+
+$("testZodiac").addEventListener("click",()=>{
+ const result=ramalanAcakDariTanggal("Budi 17-08-1995");
+ $("eventMessage").textContent=result||"Format tanggal belum benar.";
+ speechQueue.push(result||"Format tanggal belum benar.");playNextSpeech();
+});
+$("testName").addEventListener("click",()=>{
+ const result="Nama Budi. Arti nama Budi adalah "+artiNamaDepan("Budi")+".";
+ $("eventMessage").textContent=result;speechQueue.push(result);playNextSpeech();
+});
+$("testAI").addEventListener("click",()=>{
+ const result="Terima kasih, Budi, sudah mengirim Mawar. Arti nama kamu adalah "+artiNamaDepan("Budi")+".";
+ $("eventMessage").textContent=result;speechQueue.push(result);playNextSpeech();
+});
+
 applySettings();
 Object.keys(defaults).forEach(key=>{
  const el=$(key);if(!el)return;
