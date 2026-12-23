@@ -948,8 +948,8 @@ function testGiftMeaning(){
  const arti="Terima kasih, "+nama+", sudah mengirim hadiah. Arti nama kamu adalah "+artiNamaDepan(nama)+".";
  $("giftMeaningStatus").textContent="Tes: "+arti;
  speak(arti);
- speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.");
- speak("Ingat, bacaan arti nama dan zodiak ini hanya hiburan. Jangan dianggap sebagai kepastian atau penentu masa depan.");
+ speak("Kalau mau dibacakan arti nama asli, komen tanda pagar, lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen tanggal, bulan, dan tahun lahir kamu.",{event,name,type});
+ speak("Ingat, bacaan arti nama dan zodiak ini hanya hiburan. Jangan dianggap sebagai kepastian atau penentu masa depan.",{event,name,type});
 }
 
 function testGift(){
