@@ -1,7 +1,6 @@
 const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
 const activeBubbles = new Set();
-let speechQueue = [], speaking = false;
 let liveConnected = false;
 const seenLiveEvents = new Map();
 const defaults = {
@@ -42,33 +41,6 @@ function status(message, connected) {
  el.textContent = text; el.classList.remove("is-connected", "is-connecting");
  if (connected === true) el.classList.add("is-connected");
  else if (/menghubungkan|memulai koneksi|connecting|mencoba menyambung/i.test(text)) el.classList.add("is-connecting");
-}
-function availableVoices(){ return window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
-function refreshVoiceList(){
- const select=$("voiceName"); if(!select)return;
- const voices=availableVoices(), previous=settings.voiceName;
- select.innerHTML='<option value="">Otomatis (suara sistem)</option>';
- voices.forEach((voice,index)=>{
-  const option=document.createElement("option");
-  option.value=voice.name; option.textContent=voice.name+" ("+voice.lang+")";
-  select.appendChild(option);
- });
- const selectedLanguage=String(settings.voiceLanguage||"id-ID").toLowerCase().split("-")[0];
- if(previous && voices.some(v=>v.name===previous && String(v.lang||"").toLowerCase().startsWith(selectedLanguage+"-")))select.value=previous;
- else { select.value=""; settings.voiceName=""; saveSettings(); }
-}
-function getVoice(){
- const voices=availableVoices();
- const lang=String(settings.voiceLanguage||"id-ID").toLowerCase();
- const prefix=lang.split("-")[0];
- if(settings.voiceName){
-  const chosen=voices.find(v=>v.name===settings.voiceName && String(v.lang||"").toLowerCase().startsWith(prefix+"-"));
-  if(chosen)return chosen;
- }
- return voices.find(v=>String(v.lang||"").toLowerCase()===lang)
-  || voices.find(v=>String(v.lang||"").toLowerCase().startsWith(prefix+"-"))
-  || (prefix==="jv" ? voices.find(v=>/^id([_-]|$)/i.test(v.lang||"")) : null)
-  || null;
 }
 function deteksiTanggalLahir(teks){
  const m=String(teks||"").match(/(?:^|\D)([0-3]?\d)[\s\-\/.]+([01]?\d)[\s\-\/.]+(\d{2}|19\d{2}|20\d{2})(?:$|\D)/);
@@ -332,20 +304,7 @@ function makePhrase(data){
  return "";
 }
 // Audio komentar dan ucapan hanya diputar dari Chrome. Overlay Windows tetap visual saja.
-function speakEvent(_data){
- speechQueue=[];
- speaking=false;
- $("photoWrap")?.classList.remove("voice-active");
-}
-function playNextSpeech(){
- speechQueue=[];
- speaking=false;
- $("photoWrap")?.classList.remove("voice-active");
-}
-if(window.speechSynthesis){
- refreshVoiceList();
- window.speechSynthesis.onvoiceschanged=refreshVoiceList;
-}
+// Windows overlay hanya menampilkan visual; Chrome menangani seluruh suara.
 function setSize(){ $("avatar").style.width=photoSize+"px"; }
 function hidePhoto(){
  $("avatar").style.display="none";$("fallback").style.display="none";
@@ -431,7 +390,7 @@ function showEvent(data){
     const ramalan=ramalanAcakDariTanggal(comment);
     if(ramalan){
      khusus=true;$("eventMessage").textContent=ramalan;
-     speechQueue.push(ramalan);playNextSpeech();
+     
     }
    }
    if(!khusus&&comment.startsWith("#")){
@@ -440,11 +399,11 @@ function showEvent(data){
      khusus=true;
      const arti="Nama "+nama+". Arti nama "+nama+" adalah "+artiNamaDepan(nama)+".";
      $("eventMessage").textContent=arti;
-     speechQueue.push(arti,"Kalau mau dibacakan arti nama, komen tanda pagar lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen nama dan tanggal, bulan, tahun lahir.");
-     playNextSpeech();
+     
+     
     }
    }
-   if(!khusus)speakEvent(data);
+   
   }
  }
  if(data.type==="gift"&&settings.giftMeaningEnabled){
@@ -454,12 +413,12 @@ function showEvent(data){
   if(nama&&!nama.startsWith("@")){
    const arti="Terima kasih, "+nama+", sudah mengirim "+count+" "+gift+". Arti nama kamu adalah "+artiNamaDepan(nama)+".";
    $("eventMessage").textContent=arti;
-   speechQueue.push(arti,"Kalau mau dibacakan arti nama, komen tanda pagar lalu nama panggilan kamu. Kalau mau dibacakan zodiak, komen nama dan tanggal lahir.");
-   speechQueue.push("Ingat, bacaan arti nama dan zodiak ini hanya hiburan, bukan kepastian masa depan.");
-   playNextSpeech();
+   
+   
+   
   }
  }else{
-  speakEvent(data);
+  
  }
 
 }
@@ -475,14 +434,7 @@ window.unyilOverlay.onLockState(data=>{
 window.unyilOverlay.onStatus(data=>{
  const wasConnected=liveConnected;
  liveConnected=!!data.connected;
- if(!liveConnected){
-  speechQueue=[];
-  $("photoWrap")?.classList.remove("voice-active");
-  if(window.speechSynthesis)window.speechSynthesis.cancel();
-  speaking=false;
- }else if(!wasConnected){
-  speechQueue=[];
- }
+ if(!liveConnected){ $("photoWrap")?.classList.remove("voice-active"); }
  status(data.message+(data.connected?" ✓":""),data.connected);
 });
 window.unyilOverlay.onEvent(showEvent);
