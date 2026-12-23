@@ -70,10 +70,10 @@ label{display:block;margin-top:12px;color:#dcecff}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
-#photoBubbleLayer{position:fixed;z-index:100001;top:180px;left:50%;transform:translateX(-50%);display:none;width:min(88vw,360px);height:124px;margin:0;pointer-events:none;overflow:visible}
+#photoBubbleLayer{position:fixed;z-index:99998;top:180px;left:0;transform:none;display:none;width:100vw;height:72vh;margin:0;pointer-events:none;overflow:visible}
 #photoBubbleLayer.has-bubbles{display:block}
 .photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 14px rgba(0,180,255,.65);animation:photoBubbleDrift var(--bubble-speed,3.6s) ease-in-out infinite alternate;opacity:.97;will-change:transform}
-@keyframes photoBubbleDrift{0%{transform:translate(0,18px) scale(.78);opacity:.88}50%{transform:translate(calc(var(--bubble-dx)*.55),-24px) scale(1.04);opacity:1}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(.9);opacity:.82}}
+@keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.82}25%{transform:translate(calc(var(--bubble-dx)*.38),calc(var(--bubble-dy)*-.45)) scale(1.08);opacity:1}60%{transform:translate(calc(var(--bubble-dx)*-.22),calc(var(--bubble-dy)*.55)) scale(.9);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.02);opacity:.82}}
 
 </style>
 </head>
@@ -308,29 +308,29 @@ bacaLayoutFoto();
 
 function buatGelembungFoto(event,nama){
  const layer=$("photoBubbleLayer");
- if(!layer||$("bubbleEnabled")?.checked===false)return;
- layer.replaceChildren();
- layer.classList.remove("has-bubbles");
+ if(!layer)return;
+ if($("bubbleEnabled")?.checked===false)return;
  const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
- const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
+ const safeUrl=/^https?:\\/\\//i.test(raw)?raw:"";
  const jumlah=Math.max(1,Math.min(6,Number($("bubbleCount")?.value||3)));
  const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
  const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
  const warna=$("bubbleColor")?.value||"#55dfff";
- const lebar=Math.min(window.innerWidth*.88,360);
- const tinggi=124;
+ const lebar=window.innerWidth;
+ const tinggi=Math.max(220,window.innerHeight*.72);
  const dock=$(".username-dock");
- const toast=$("joinPhotoToast");
  const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
- const bawahFoto=toast&&toast.classList.contains("show")?toast.getBoundingClientRect().bottom:0;
- layer.style.top=(Math.max(bawahDock,bawahFoto)+10)+"px";
- layer.style.left="50%";
- layer.style.transform="translateX(-50%)";
- const ukuranTampil=Math.min(ukuran,Math.max(28,Math.floor((lebar-8)/jumlah)-6),64);
+ layer.style.top=(Math.max(bawahDock,150)+10)+"px";
+ layer.style.left="0";
+ layer.style.width="100vw";
+ layer.style.height=tinggi+"px";
+ layer.style.transform="none";
+ const ukuranTampil=Math.min(ukuran,80);
  layer.style.setProperty("--bubble-size",ukuranTampil+"px");
- layer.style.setProperty("--bubble-duration",durasi+"s");
  layer.style.setProperty("--bubble-color",warna);
  layer.classList.add("has-bubbles");
+ // Batasi jumlah elemen agar event LIVE yang ramai tidak membebani Chrome.
+ while(layer.children.length>18)layer.firstElementChild.remove();
  for(let i=0;i<jumlah;i++){
   const b=document.createElement(safeUrl?"img":"div");
   b.className="photo-float-bubble";
@@ -340,24 +340,24 @@ function buatGelembungFoto(event,nama){
   const maxY=Math.max(0,tinggi-ukuranTampil);
   const x=Math.random()*maxX;
   const y=Math.random()*maxY;
-  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*Math.min(130,lebar*.38)));
-  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*Math.min(75,maxY)));
+  const jarakX=Math.min(lebar*.72,Math.max(150,lebar*.55));
+  const jarakY=Math.min(tinggi*.72,Math.max(130,tinggi*.55));
+  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*jarakX));
+  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*jarakY));
   b.style.left=x+"px";
   b.style.top=y+"px";
   b.style.setProperty("--bubble-dx",dx+"px");
   b.style.setProperty("--bubble-dy",dy+"px");
-  b.style.setProperty("--bubble-speed",(2.6+Math.random()*2)+"s");
-  b.style.animationDelay=(-Math.random()*3)+"s";
+  b.style.setProperty("--bubble-speed",(2.2+Math.random()*1.8)+"s");
+  b.style.animationDelay=(-Math.random()*2)+"s";
   layer.appendChild(b);
+  // Setiap gelembung punya waktu sendiri; tidak dihapus saat suara/foto besar selesai.
+  setTimeout(()=>{
+   b.remove();
+   if(!layer.children.length)layer.classList.remove("has-bubbles");
+  },durasi*1000);
  }
- if(photoBubbleTimer)clearTimeout(photoBubbleTimer);
- photoBubbleTimer=setTimeout(()=>{
-  layer.replaceChildren();
-  layer.classList.remove("has-bubbles");
-  photoBubbleTimer=null;
- },durasi*1000);
 }
-
 function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  const toast=$("joinPhotoToast");
  const img=$("joinPhotoAvatar");
@@ -376,9 +376,7 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
- // Munculkan ulang gelembung kecil saat foto besar mulai mengikuti suara.
- // Timer gelembung kecil berdiri sendiri, jadi tetap melayang setelah foto besar hilang.
- buatGelembungFoto(event,nama);
+ // Gelembung kecil dibuat saat event datang dan tidak dihapus saat foto besar ditutup.
  const dock=$(".username-dock");
  const layer=$("photoBubbleLayer");
  if(layer&&layer.classList.contains("has-bubbles")){
