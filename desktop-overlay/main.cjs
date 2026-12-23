@@ -26,7 +26,7 @@ function send(channel, data) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
 }
 
-// Overlay kini menjadi koneksi utama LIVE. Chrome tidak perlu dibuka.
+// Koneksi LIVE langsung dari overlay; Chrome tidak diperlukan.
 ipcMain.handle("overlay-connect", async (_event, handle) => {
   const username = String(handle || "").trim().replace(/^@/, "").slice(0, 40);
   if (!username) return { ok: false, message: "Masukkan username akun TikTok yang sedang LIVE." };
@@ -46,7 +46,7 @@ ipcMain.handle("overlay-connect", async (_event, handle) => {
     message: "Gagal tersambung ke server: " + err.message, connected: false
   }));
   socket.on("disconnect", () => send("overlay-status", {
-    message: "Koneksi server terputus. Mencoba menyambung kembali…", connected: false
+    message: "Koneksi server terputus.", connected: false
   }));
   return { ok: true, message: "Menghubungkan LIVE @" + username + " dari UNYIL OVERLAY…" };
 });
