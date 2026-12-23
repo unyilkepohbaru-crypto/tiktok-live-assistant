@@ -331,32 +331,16 @@ function makePhrase(data){
  }
  return "";
 }
-function speakEvent(data){
- if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
- if(!settings.soundEnabled || (data.type==="comment"&&!settings.speakComment))return;
- const phrase=makePhrase(data); if(!phrase)return;
- speechQueue.push(phrase); if(speechQueue.length>5)speechQueue.shift(); playNextSpeech();
+// Audio komentar dan ucapan hanya diputar dari Chrome. Overlay Windows tetap visual saja.
+function speakEvent(_data){
+ speechQueue=[];
+ speaking=false;
+ $("photoWrap")?.classList.remove("voice-active");
 }
 function playNextSpeech(){
- if(speaking||!speechQueue.length||!window.unyilOverlay?.speak)return;
- speaking=true;
- $("photoWrap")?.classList.add("voice-active");
- const phrase=speechQueue.shift();
- window.unyilOverlay.speak({
-  text:phrase,
-  language:settings.voiceLanguage||"id-ID",
-  volume:Number(settings.voiceVolume ?? 80),
-  rate:Number(settings.voiceRate)||0.92
- }).then(result=>{
-  speaking=false;
-  if(!speechQueue.length)$("photoWrap")?.classList.remove("voice-active");
-  if(result && result.ok===false) $("eventMessage").textContent="Suara Windows gagal: "+(result.error||"periksa perangkat audio dan suara Windows");
-  setTimeout(playNextSpeech,180);
- }).catch(error=>{
-  speaking=false;
-  $("photoWrap")?.classList.remove("voice-active");
-  $("eventMessage").textContent="Suara Windows gagal: "+error.message;
- });
+ speechQueue=[];
+ speaking=false;
+ $("photoWrap")?.classList.remove("voice-active");
 }
 if(window.speechSynthesis){
  refreshVoiceList();
