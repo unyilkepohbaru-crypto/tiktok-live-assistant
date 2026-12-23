@@ -424,6 +424,7 @@ function showEvent(data){
 
 }
 $("lockToggle").addEventListener("click",async()=>{await window.unyilOverlay.toggleLock();});
+$("hideOverlay").addEventListener("click",()=>{window.unyilOverlay.minimize();});
 window.unyilOverlay.onLockState(data=>{
  const locked=!!data.locked;
  $("lockToggle").textContent=locked?"🔒 TERKUNCI":"🔓 KUNCI";
