@@ -485,8 +485,9 @@ window.unyilOverlay.onLockState(data=>{
  const locked=!!data.locked;
  $("lockToggle").textContent=locked?"🔒 TERKUNCI":"🔓 KUNCI";
  $("lockToggle").classList.toggle("is-locked",locked);
- $("lockToggle").title=locked?"Overlay terkunci. Tekan Ctrl + Shift + L untuk membuka kunci.":"Kunci posisi dan klik overlay";
- $("lockNote").textContent=locked?"🔒 Overlay terkunci • Ctrl + Shift + L untuk membuka kunci":"UNYIL OVERLAY • Selalu di atas aplikasi lain • Ctrl + Shift + L untuk kunci/buka kunci";
+ $("lockToggle").title=locked?"Tekan tombol ini untuk membuka kunci overlay.":"Kunci posisi overlay";
+ $("lockNote").textContent=locked?"🔒 Terkunci • Tekan tombol KUNCI untuk membuka":"UNYIL OVERLAY • Selalu di atas aplikasi lain";
+ $("shell").classList.toggle("is-locked",locked);
 });
 $("close").addEventListener("click",()=>window.unyilOverlay.close());
 $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
