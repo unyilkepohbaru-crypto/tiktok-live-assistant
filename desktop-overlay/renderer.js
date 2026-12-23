@@ -340,6 +340,7 @@ function speakEvent(data){
 function playNextSpeech(){
  if(speaking||!speechQueue.length||!window.unyilOverlay?.speak)return;
  speaking=true;
+ $("photoWrap")?.classList.add("voice-active");
  const phrase=speechQueue.shift();
  window.unyilOverlay.speak({
   text:phrase,
@@ -348,10 +349,12 @@ function playNextSpeech(){
   rate:Number(settings.voiceRate)||0.92
  }).then(result=>{
   speaking=false;
+  if(!speechQueue.length)$("photoWrap")?.classList.remove("voice-active");
   if(result && result.ok===false) $("eventMessage").textContent="Suara Windows gagal: "+(result.error||"periksa perangkat audio dan suara Windows");
   setTimeout(playNextSpeech,180);
  }).catch(error=>{
   speaking=false;
+  $("photoWrap")?.classList.remove("voice-active");
   $("eventMessage").textContent="Suara Windows gagal: "+error.message;
  });
 }
@@ -490,6 +493,7 @@ window.unyilOverlay.onStatus(data=>{
  liveConnected=!!data.connected;
  if(!liveConnected){
   speechQueue=[];
+  $("photoWrap")?.classList.remove("voice-active");
   if(window.speechSynthesis)window.speechSynthesis.cancel();
   speaking=false;
  }else if(!wasConnected){
