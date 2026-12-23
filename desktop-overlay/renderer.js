@@ -2,12 +2,30 @@ const $ = id => document.getElementById(id);
 let photoSize = 230, hideTimer;
 const activeBubbles = new Set();
 let speechQueue = [], speaking = false;
-const defaults = {showComment:true,speakComment:true,joinEnabled:true,followEnabled:true,giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80};
+const defaults = {
+ showComment:true,speakComment:true,sayCommentName:true,joinEnabled:true,followEnabled:true,
+ giftEnabled:true,shareEnabled:true,photoEnabled:true,soundEnabled:true,voiceVolume:80,
+ voiceLanguage:"id-ID",voiceName:"",voiceRate:0.92,voicePitch:1.08,bubbleDuration:60,
+ joinText:"Selamat bergabung, {nama}",
+ followText:"Terima kasih {nama} sudah follow UNYIL ASISTEN",
+ shareText:"Terima kasih {nama} sudah membagikan LIVE ini",
+ giftText:"Terima kasih {nama} sudah mengirim {gift}"
+};
 let settings = {...defaults};
 try { settings = {...defaults, ...JSON.parse(localStorage.getItem("unyilOverlaySettings") || "{}")}; } catch {}
 function saveSettings(){ localStorage.setItem("unyilOverlaySettings", JSON.stringify(settings)); }
 function applySettings(){
- Object.keys(defaults).forEach(key=>{const el=$(key); if(!el)return; if(el.type==="checkbox")el.checked=!!settings[key]; else el.value=settings[key];});
+ Object.keys(defaults).forEach(key=>{
+  const el=$(key); if(!el)return;
+  if(el.type==="checkbox")el.checked=!!settings[key];
+  else if(el.tagName==="SELECT" || el.type==="text" || el.type==="range")el.value=settings[key];
+ });
+ updateRangeLabels();
+}
+function updateRangeLabels(){
+ $("rateValue").textContent=Number(settings.voiceRate).toFixed(2);
+ $("pitchValue").textContent=Number(settings.voicePitch).toFixed(2);
+ $("volumeValue").textContent=settings.voiceVolume+"%";
 }
 function eventEnabled(type){
  if(type==="comment") return settings.showComment;
@@ -17,54 +35,67 @@ function eventEnabled(type){
  if(type==="share") return settings.shareEnabled;
  return true;
 }
-
-
-function getIndonesianVoice() {
- const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
- return voices.find(voice => /^id([_-]|$)/i.test(String(voice.lang || ""))) || null;
-}
-
 function status(message, connected) {
- const el = $("status");
- const text = String(message || "");
- el.textContent = text;
- el.classList.remove("is-connected", "is-connecting");
+ const el = $("status"), text = String(message || "");
+ el.textContent = text; el.classList.remove("is-connected", "is-connecting");
  if (connected === true) el.classList.add("is-connected");
  else if (/menghubungkan|memulai koneksi|connecting|mencoba menyambung/i.test(text)) el.classList.add("is-connecting");
 }
-function speakEvent(data) {
- if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
- const name = String(data.name || "Teman").trim().slice(0, 50);
- let phrase = "";
- if (data.type === "join") phrase = "Selamat bergabung, " + name;
- else if (data.type === "comment") {
-   const comment = String(data.comment || data.text || "").trim().slice(0, 160);
-   if (comment) phrase = name + " berkomentar, " + comment;
- }
- else if (data.type === "follow") phrase = "Terima kasih " + name + " sudah mengikuti UNYIL ASISTEN";
- else if (data.type === "share") phrase = "Terima kasih " + name + " sudah membagikan siaran langsung ini";
- else if (data.type === "gift") phrase = "Terima kasih " + name + " sudah mengirim " + String(data.giftName || "hadiah").slice(0, 50);
- if (!phrase || !settings.soundEnabled || (data.type==="comment" && !settings.speakComment)) return;
- speechQueue.push(phrase);
- if (speechQueue.length > 5) speechQueue.shift();
- playNextSpeech();
+function availableVoices(){ return window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
+function refreshVoiceList(){
+ const select=$("voiceName"), voices=availableVoices(), previous=settings.voiceName;
+ select.innerHTML='<option value="">Otomatis (suara sistem)</option>';
+ voices.forEach((voice,index)=>{
+  const option=document.createElement("option");
+  option.value=voice.name; option.textContent=voice.name+" ("+voice.lang+")";
+  select.appendChild(option);
+ });
+ if(previous && voices.some(v=>v.name===previous))select.value=previous;
+ else select.value="";
 }
-function playNextSpeech() {
- if (speaking || !speechQueue.length || !window.speechSynthesis) return;
- speaking = true;
- const phrase = speechQueue.shift();
- const utterance = new SpeechSynthesisUtterance(phrase);
- utterance.lang = "id-ID";
- const indonesianVoice = getIndonesianVoice();
- if (indonesianVoice) utterance.voice = indonesianVoice;
- utterance.volume = Math.max(0, Math.min(1, Number(settings.voiceVolume)/100));
- utterance.rate = 0.92;
- utterance.pitch = 1.08;
- utterance.onend = utterance.onerror = () => { speaking = false; setTimeout(playNextSpeech, 180); };
+function getVoice(){
+ const voices=availableVoices();
+ if(settings.voiceName){const chosen=voices.find(v=>v.name===settings.voiceName);if(chosen)return chosen;}
+ const lang=String(settings.voiceLanguage||"id-ID").toLowerCase();
+ const prefix=lang.split("-")[0];
+ return voices.find(v=>String(v.lang||"").toLowerCase()===lang)
+  || voices.find(v=>String(v.lang||"").toLowerCase().startsWith(prefix+"-"))
+  || (prefix==="jv" ? voices.find(v=>/^id([_-]|$)/i.test(v.lang||"")) : null)
+  || null;
+}
+function makePhrase(data){
+ const name=String(data.name||"Teman").trim().slice(0,50);
+ const gift=String(data.giftName||"hadiah").slice(0,50);
+ const templates={join:settings.joinText,follow:settings.followText,share:settings.shareText,gift:settings.giftText};
+ if(templates[data.type])return String(templates[data.type]).replaceAll("{nama}",name).replaceAll("{gift}",gift);
+ if(data.type==="comment"){
+  const comment=String(data.comment||data.text||"").trim().slice(0,160);
+  if(!comment)return "";
+  return (settings.sayCommentName ? name+" berkomentar, " : "")+comment;
+ }
+ return "";
+}
+function speakEvent(data){
+ if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
+ if(!settings.soundEnabled || (data.type==="comment"&&!settings.speakComment))return;
+ const phrase=makePhrase(data); if(!phrase)return;
+ speechQueue.push(phrase); if(speechQueue.length>5)speechQueue.shift(); playNextSpeech();
+}
+function playNextSpeech(){
+ if(speaking||!speechQueue.length||!window.speechSynthesis)return;
+ speaking=true;
+ const phrase=speechQueue.shift(), utterance=new SpeechSynthesisUtterance(phrase);
+ utterance.lang=settings.voiceLanguage||"id-ID";
+ const voice=getVoice(); if(voice)utterance.voice=voice;
+ utterance.volume=Math.max(0,Math.min(1,Number(settings.voiceVolume)/100));
+ utterance.rate=Number(settings.voiceRate)||0.92;
+ utterance.pitch=Number(settings.voicePitch)||1.08;
+ utterance.onend=utterance.onerror=()=>{speaking=false;setTimeout(playNextSpeech,180);};
  window.speechSynthesis.speak(utterance);
 }
-if ("speechSynthesis" in window) {
- window.speechSynthesis.onvoiceschanged = () => {};
+if(window.speechSynthesis){
+ refreshVoiceList();
+ window.speechSynthesis.onvoiceschanged=refreshVoiceList;
 }
 function setSize(){ $("avatar").style.width=photoSize+"px"; }
 function hidePhoto(){
@@ -73,57 +104,64 @@ function hidePhoto(){
  $("eventCard").style.display="none";
 }
 function createFloatingBubble(data){
- if(!settings.photoEnabled || data.type!=="join") return;
- const layer=$("bubbleLayer");
- if(!layer) return;
- const bubble=document.createElement("div");
- bubble.className="photo-bubble";
- const maxX=Math.max(8,layer.clientWidth-78), maxY=Math.max(90,layer.clientHeight-86);
+ if(!settings.photoEnabled||data.type!=="join")return;
+ const layer=$("bubbleLayer"); if(!layer)return;
+ const bubble=document.createElement("div"); bubble.className="photo-bubble";
+ const maxX=Math.max(8,layer.clientWidth-78),maxY=Math.max(90,layer.clientHeight-86);
  bubble.style.left=(12+Math.random()*Math.max(0,maxX-12))+"px";
  bubble.style.top=(72+Math.random()*Math.max(0,maxY-72))+"px";
- const url=String(data.profilePictureUrl||"");
+ const url=String(data.profilePictureUrl||data.profilePicture||"");
  if(url){
   const img=document.createElement("img");img.alt="Foto profil "+String(data.name||"penonton");img.src=url;
   img.onerror=()=>{img.remove();const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);};
   bubble.appendChild(img);
  }else{const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);}
  layer.appendChild(bubble);activeBubbles.add(bubble);
- setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},60000);
+ const duration=Math.max(10,Number(settings.bubbleDuration)||60)*1000;
+ setTimeout(()=>{bubble.style.transition="opacity .7s ease";bubble.style.opacity="0";setTimeout(()=>{bubble.remove();activeBubbles.delete(bubble);},750);},duration);
 }
 function showEvent(data){
- if(!eventEnabled(data.type)) return;
+ if(!eventEnabled(data.type))return;
  createFloatingBubble(data);
  const name=data.name||"Penonton";
  const labels={join:"PENONTON BARU MASUK",comment:"KOMENTAR LIVE",gift:"KIRIM HADIAH",follow:"FOLLOW BARU",share:"BAGIKAN LIVE"};
  $("who").textContent=name;$("event").textContent=labels[data.type]||"AKTIVITAS LIVE";
  let message="";
- if(data.type==="comment") message=data.comment||data.text||"Mengirim komentar";
- else if(data.type==="gift") message="Mengirim "+(data.giftName||"hadiah")+(Number(data.repeatCount)>1?" × "+data.repeatCount:"");
- else if(data.type==="join") message="Baru saja bergabung ke LIVE";
- else if(data.type==="follow") message="Mulai mengikuti akun ini";
- else if(data.type==="share") message="Membagikan LIVE ini";
- $("eventKind").textContent=labels[data.type]||"AKTIVITAS LIVE";
- $("eventMessage").textContent=message;
- $("eventCard").style.display="block";
- const url=data.profilePictureUrl;
- if(url){
-  $("avatar").onerror=()=>{$("avatar").style.display="none";$("fallback").style.display="block";};
-  $("avatar").src=url;$("avatar").style.display="block";$("fallback").style.display="none";
- }else{$("avatar").style.display="none";$("fallback").style.display="block";}
+ if(data.type==="comment")message=data.comment||data.text||"Mengirim komentar";
+ else if(data.type==="gift")message="Mengirim "+(data.giftName||"hadiah")+(Number(data.repeatCount)>1?" × "+data.repeatCount:"");
+ else if(data.type==="join")message="Baru saja bergabung ke LIVE";
+ else if(data.type==="follow")message="Mulai mengikuti akun ini";
+ else if(data.type==="share")message="Membagikan LIVE ini";
+ $("eventKind").textContent=labels[data.type]||"AKTIVITAS LIVE";$("eventMessage").textContent=message;$("eventCard").style.display="block";
+ const url=data.profilePictureUrl||data.profilePicture;
+ if(url){$("avatar").onerror=()=>{$("avatar").style.display="none";$("fallback").style.display="block";};$("avatar").src=url;$("avatar").style.display="block";$("fallback").style.display="none";}
+ else{$("avatar").style.display="none";$("fallback").style.display="block";}
  clearTimeout(hideTimer);hideTimer=setTimeout(hidePhoto,7000);
  speakEvent(data);
 }
 $("connect").addEventListener("click",async()=>{
- const result=await window.unyilOverlay.connect($("username").value);
- status(result.message, false);
+ try{const result=await window.unyilOverlay.connect($("username").value);status(result.message,false);}
+ catch(error){status("Gagal menghubungkan: "+error.message,false);}
 });
 $("min").addEventListener("click",()=>window.unyilOverlay.minimize());
 $("close").addEventListener("click",()=>window.unyilOverlay.close());
 $("smaller").addEventListener("click",()=>{photoSize=Math.max(90,photoSize-20);setSize();});
 $("bigger").addEventListener("click",()=>{photoSize=Math.min(320,photoSize+20);setSize();});
 $("hide").addEventListener("click",hidePhoto);
+$("settingsToggle").addEventListener("click",()=> $("settings").classList.toggle("open"));
 window.unyilOverlay.onStatus(data=>status(data.message+(data.connected?" ✓":""),data.connected));
 window.unyilOverlay.onEvent(showEvent);
-$("settingsToggle").addEventListener("click",()=> $("settings").classList.toggle("open"));
 applySettings();
-Object.keys(defaults).forEach(key=>{const el=$(key); if(!el)return; el.addEventListener("change",()=>{settings[key]=el.type==="checkbox"?el.checked:Number(el.value);saveSettings();});});
+Object.keys(defaults).forEach(key=>{
+ const el=$(key);if(!el)return;
+ el.addEventListener("change",()=>{
+  settings[key]=el.type==="checkbox"?el.checked:(el.type==="range"?Number(el.value):el.value);
+  saveSettings();updateRangeLabels();
+  if(key==="voiceLanguage"||key==="voiceName"){if(window.speechSynthesis)window.speechSynthesis.cancel();speechQueue=[];speaking=false;}
+ });
+});
+["voiceRate","voicePitch","voiceVolume"].forEach(key=>{
+ $(key).addEventListener("input",()=>{
+  settings[key]=Number($(key).value);updateRangeLabels();saveSettings();
+ });
+});
