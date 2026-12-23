@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, globalShortcut } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
 const { spawn } = require("child_process");
 const { io } = require("socket.io-client");
@@ -13,7 +13,9 @@ let overlayLocked = false;
 function setOverlayLocked(locked) {
   overlayLocked = !!locked;
   if (!win || win.isDestroyed()) return overlayLocked;
-  win.setIgnoreMouseEvents(overlayLocked, { forward: true });
+  // Mouse tetap diterima agar tombol KUNCI bisa dipakai untuk membuka kunci.
+  // Renderer menonaktifkan semua bagian lain saat terkunci.
+  win.setIgnoreMouseEvents(false);
   win.setMovable(!overlayLocked);
   win.setResizable(!overlayLocked);
   win.setAlwaysOnTop(true, "screen-saver");
@@ -110,9 +112,5 @@ ipcMain.on("overlay-stop-speech", () => {
 ipcMain.handle("overlay-toggle-lock", () => ({ locked: setOverlayLocked(!overlayLocked) }));
 ipcMain.on("overlay-minimize", () => { if (win && !overlayLocked) win.minimize(); });
 ipcMain.on("overlay-close", () => { app.quit(); });
-app.whenReady().then(() => {
-  createWindow();
-  globalShortcut.register("CommandOrControl+Shift+L", () => setOverlayLocked(!overlayLocked));
-});
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.whenReady().then(createWindow);
 app.on("window-all-closed", () => app.quit());
