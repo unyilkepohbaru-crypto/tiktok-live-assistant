@@ -70,10 +70,10 @@ label{display:block;margin-top:12px;color:#dcecff}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* Gelembung kecil ditempatkan di bawah tulisan nama, tidak menutupi foto atau teks. */
-#photoBubbleLayer{position:fixed;z-index:100001;top:180px;left:50%;transform:translateX(-50%);display:none;width:min(82vw,320px);height:76px;margin:0;pointer-events:none;overflow:hidden}
+#photoBubbleLayer{position:fixed;z-index:100001;top:180px;left:50%;transform:translateX(-50%);display:none;width:min(88vw,360px);height:124px;margin:0;pointer-events:none;overflow:visible}
 #photoBubbleLayer.has-bubbles{display:block}
-.photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift var(--bubble-speed,12s) ease-in-out infinite alternate;opacity:.96;will-change:transform}
-@keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:.95}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(1.08);opacity:.78}}
+.photo-float-bubble{position:absolute;width:var(--bubble-size,48px);height:var(--bubble-size,48px);border-radius:50%;object-fit:cover;border:3px solid var(--bubble-color,#55dfff);background:#173c60;box-shadow:0 0 14px rgba(0,180,255,.65);animation:photoBubbleDrift var(--bubble-speed,3.6s) ease-in-out infinite alternate;opacity:.97;will-change:transform}
+@keyframes photoBubbleDrift{0%{transform:translate(0,18px) scale(.78);opacity:.88}50%{transform:translate(calc(var(--bubble-dx)*.55),-24px) scale(1.04);opacity:1}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(.9);opacity:.82}}
 
 </style>
 </head>
@@ -317,8 +317,8 @@ function buatGelembungFoto(event,nama){
  const ukuran=Math.max(28,Math.min(80,Number($("bubbleSize")?.value||48)));
  const durasi=Math.max(10,Math.min(120,Number($("bubbleDuration")?.value||60)));
  const warna=$("bubbleColor")?.value||"#55dfff";
- const lebar=Math.min(window.innerWidth*.82,320);
- const tinggi=76;
+ const lebar=Math.min(window.innerWidth*.88,360);
+ const tinggi=124;
  const dock=$(".username-dock");
  const toast=$("joinPhotoToast");
  const bawahDock=dock?dock.getBoundingClientRect().bottom:0;
@@ -340,13 +340,13 @@ function buatGelembungFoto(event,nama){
   const maxY=Math.max(0,tinggi-ukuranTampil);
   const x=Math.random()*maxX;
   const y=Math.random()*maxY;
-  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*Math.min(70,lebar*.22)));
-  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*Math.min(12,maxY)));
+  const dx=Math.max(-x,Math.min(maxX-x,(Math.random()*2-1)*Math.min(130,lebar*.38)));
+  const dy=Math.max(-y,Math.min(maxY-y,(Math.random()*2-1)*Math.min(75,maxY)));
   b.style.left=x+"px";
   b.style.top=y+"px";
   b.style.setProperty("--bubble-dx",dx+"px");
   b.style.setProperty("--bubble-dy",dy+"px");
-  b.style.setProperty("--bubble-speed",(4+Math.random()*4)+"s");
+  b.style.setProperty("--bubble-speed",(2.6+Math.random()*2)+"s");
   b.style.animationDelay=(-Math.random()*3)+"s";
   layer.appendChild(b);
  }
@@ -376,6 +376,9 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
+ // Munculkan ulang gelembung kecil saat foto besar mulai mengikuti suara.
+ // Timer gelembung kecil berdiri sendiri, jadi tetap melayang setelah foto besar hilang.
+ buatGelembungFoto(event,nama);
  const dock=$(".username-dock");
  const layer=$("photoBubbleLayer");
  if(layer&&layer.classList.contains("has-bubbles")){
