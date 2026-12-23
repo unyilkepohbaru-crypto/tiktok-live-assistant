@@ -683,7 +683,21 @@ function speak(message,photoInfo=null){
  message=String(message||"").trim();
  if(!message)return;
 
- queue.push({text:message,pitch:0.95,photoInfo});
+ const item={text:message,pitch:0.95,photoInfo};
+ const isJoin=String(photoInfo?.type||photoInfo?.event?.type||"").toLowerCase()==="join"
+  || String(photoInfo?.type||photoInfo?.event?.type||"").toLowerCase()==="member";
+ if(isJoin){
+  // Prioritaskan orang bergabung di depan antrean yang belum diputar.
+  // Suara yang sedang berjalan tidak disentuh, jadi tidak akan terpotong.
+  const index=queue.findIndex(q=>{
+   const t=String(q?.photoInfo?.type||q?.photoInfo?.event?.type||"").toLowerCase();
+   return t!=="join"&&t!=="member";
+  });
+  if(index<0)queue.push(item);
+  else queue.splice(index,0,item);
+ }else{
+  queue.push(item);
+ }
  if(photoInfo?.event?.eventId && socket?.connected){
   socket.emit("overlay-speech-queued",{eventId:String(photoInfo.event.eventId)});
  }
