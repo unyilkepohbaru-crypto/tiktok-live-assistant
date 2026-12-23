@@ -379,6 +379,15 @@ function createFloatingBubble(data){
   img.onerror=()=>{img.remove();const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);};
   bubble.appendChild(img);
  }else{const fallback=document.createElement("div");fallback.className="bubble-fallback";fallback.textContent="👤";bubble.appendChild(fallback);}
+ if(data.type==="comment"){
+  const commentText=String(data.comment||data.text||data.message||"").trim();
+  if(commentText){
+   const caption=document.createElement("div");caption.className="bubble-comment";
+   const author=document.createElement("strong");author.textContent=String(data.name||"Penonton");
+   const message=document.createElement("span");message.textContent=commentText.slice(0,110);
+   caption.appendChild(author);caption.appendChild(message);bubble.appendChild(caption);
+  }
+ }
  layer.appendChild(bubble);activeBubbles.add(bubble);
  // Each photo bubble wanders independently across the whole overlay, staying inside its edges.
  let x=parseFloat(bubble.style.left)||12, y=parseFloat(bubble.style.top)||72;
