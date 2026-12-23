@@ -57,11 +57,18 @@ label{display:block;margin-top:12px;color:#dcecff}
 #joinPhotoControls button{width:auto;min-width:36px;margin:0;padding:5px 10px;border-radius:7px;font-size:13px;line-height:1}
 #joinPhotoControls .photo-reset{background:#344d6c}
 @keyframes joinToastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Gelembung foto kecil berada di belakang foto utama; tidak mengubah menu pengaturan. */
+#photoBubbleLayer{position:fixed;inset:0;z-index:99998;pointer-events:none;overflow:hidden}
+.photo-float-bubble{position:absolute;width:48px;height:48px;border-radius:50%;object-fit:cover;border:3px solid #55dfff;background:#173c60;box-shadow:0 0 12px rgba(0,180,255,.55);animation:photoBubbleDrift 60s linear forwards;opacity:.96}
+@keyframes photoBubbleDrift{0%{transform:translate(0,0) scale(.72);opacity:0}4%{opacity:1}100%{transform:translate(var(--bubble-dx),var(--bubble-dy)) scale(.82);opacity:.15}}
+
 </style>
 </head>
 
 <body>
 <div id="joinPhotoToast" aria-live="polite"><img id="joinPhotoAvatar" alt="Foto profil penonton" referrerpolicy="no-referrer" loading="eager" decoding="async"><div id="joinPhotoFallback">👤</div><div><div id="joinPhotoLabel">👋 PENONTON BARU MASUK</div><div id="joinPhotoName"></div></div><div id="joinPhotoControls"><button type="button" onclick="ubahUkuranFoto(-12,event)" aria-label="Perkecil foto">−</button><button type="button" onclick="ubahUkuranFoto(12,event)" aria-label="Perbesar foto">+</button><button type="button" class="photo-reset" onclick="resetPosisiFoto(event)">ATUR ULANG</button></div></div>
+<div id="photoBubbleLayer" aria-hidden="true"></div>
 <main>
 
 <img src="https://tiktok-live-assistant-production-ba932767.up.railway.app/logo.png"
@@ -272,6 +279,33 @@ function aktifkanGeserFoto(){
  toast.addEventListener("pointercancel",selesai);
 }
 bacaLayoutFoto();
+
+function buatGelembungFoto(event,nama){
+ const layer=$("photoBubbleLayer");
+ if(!layer)return;
+ const raw=String(event.profilePictureUrl||event.avatarUrl||"").trim();
+ const safeUrl=/^https?:\/\//i.test(raw)?raw:"";
+ const toast=$("joinPhotoToast");
+ const rect=toast.getBoundingClientRect();
+ const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+ const jumlah=safeUrl?3:2;
+ for(let i=0;i<jumlah;i++){
+  const b=document.createElement(safeUrl?"img":"div");
+  b.className="photo-float-bubble";
+  if(safeUrl){b.src=safeUrl;b.alt="Foto "+nama;b.referrerPolicy="no-referrer";}
+  else{b.textContent="👤";b.style.display="flex";b.style.alignItems="center";b.style.justifyContent="center";b.style.fontSize="24px";}
+  const angle=(Math.PI*2*i/jumlah)+(Math.random()*.55);
+  const radius=55+Math.random()*35;
+  b.style.left=(cx+Math.cos(angle)*radius-24)+"px";
+  b.style.top=(cy+Math.sin(angle)*radius-24)+"px";
+  b.style.setProperty("--bubble-dx",(Math.random()*2-1)*Math.min(innerWidth*.42,260)+"px");
+  b.style.setProperty("--bubble-dy",(Math.random()*2-1)*Math.min(innerHeight*.42,220)+"px");
+  b.style.animationDelay=(i*.12)+"s";
+  layer.appendChild(b);
+  setTimeout(()=>b.remove(),61000);
+ }
+}
+
 function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  const toast=$("joinPhotoToast");
  const img=$("joinPhotoAvatar");
@@ -286,6 +320,7 @@ function tampilkanFotoPenonton(event,nama,tipo,ikutiSuara=false){
  img.onerror=()=>{img.style.display="none";fallback.style.display="flex";};
  if(safeUrl)img.src=safeUrl;else img.removeAttribute("src");
  toast.classList.add("show");
+ buatGelembungFoto(event,nama);
  if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
  if(!ikutiSuara)joinPhotoTimer=setTimeout(()=>toast.classList.remove("show"),7000);
 }
