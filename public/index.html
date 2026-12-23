@@ -679,6 +679,28 @@ function ramalanAcakDariTanggal(teks){
 }
 
 // SUARA
+let speechGeneration=0;
+function bersihkanAntreanSuara(alasan){
+ speechGeneration++;
+ queue=[];
+ try{
+  if("speechSynthesis" in window){
+   speechSynthesis.cancel();
+   speechSynthesis.resume();
+  }
+ }catch(e){}
+ try{
+  if(window.Capacitor?.isNativePlatform?.()&&window.UnyilTTS?.stop){
+   window.UnyilTTS.stop();
+  }
+ }catch(e){}
+ speaking=false;
+ if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
+ const toast=$("joinPhotoToast");
+ if(toast)toast.classList.remove("show");
+ log("Antrean suara lama dibersihkan: "+alasan);
+}
+
 function speak(message,photoInfo=null){
  message=String(message||"").trim();
  if(!message)return;
@@ -778,6 +800,7 @@ function ucapChrome(message,onStart=null){
 async function playQueue(){
  if(speaking||!queue.length)return;
  speaking=true;
+ const generation=speechGeneration;
  const item=queue.shift();
  const message=typeof item==="string"?item:item.text;
  const photoInfo=typeof item==="object"?item.photoInfo:null;
@@ -805,6 +828,7 @@ async function playQueue(){
   console.error(e);
   log("ERROR SUARA: "+(e.message||e));
  }finally{
+  if(generation!==speechGeneration)return;
   speaking=false;
   if(photoInfo){
    if(joinPhotoTimer)clearTimeout(joinPhotoTimer);
@@ -816,7 +840,7 @@ async function playQueue(){
 }
 
 async function stopSpeech(){
- queue=[];
+ bersihkanAntreanSuara("dihentikan oleh pengguna");
 
  if("speechSynthesis" in window){
   speechSynthesis.cancel();
@@ -1008,6 +1032,7 @@ function testShare(){
 
 // KONEKSI LIVE
 function connectLive(){
+ bersihkanAntreanSuara("memulai koneksi LIVE baru");
  if(!socket||!socket.connected){
   alert("Server belum terhubung.");
   return;
@@ -1027,6 +1052,7 @@ function connectLive(){
 }
 
 function disconnectLive(){
+ bersihkanAntreanSuara("LIVE diputuskan manual");
  if(!socket)return;
 
  socket.emit("disconnect-live");
@@ -1046,6 +1072,7 @@ function pasangEventSocket(){
 
 
  socket.on("disconnect",reason=>{
+  bersihkanAntreanSuara("server terputus");
   setStatusKoneksi("SERVER TERPUTUS: "+reason,false);
   updateOverlayStatus(false,"SERVER TERPUTUS");
   log("Server terputus: "+reason);
@@ -1064,6 +1091,8 @@ function pasangEventSocket(){
    /berhasil terhubung ke @/i.test(message) ||
    /terhubung.*@[\w.]+/i.test(message);
 
+  const terminal=/TikTok LIVE diputuskan|Siaran TikTok telah berakhir|terputus dari TikTok|koneksi TikTok terputus/i.test(message);
+  if(terminal)bersihkanAntreanSuara("LIVE selesai atau terputus");
   setStatusKoneksi(message,connected);
   updateOverlayStatus(connected,message);
   log(message);
