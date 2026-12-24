@@ -868,10 +868,10 @@ public class FloatingService extends Service {
 
                 String type = data.optString("type", "");
 
-                String name = data.optString(
-                    "name",
-                    data.optString("username", "Teman")
-                );
+                String name = data.optString("name", "").trim();
+                if (name.isEmpty()) name = data.optString("nickname", "").trim();
+                if (name.isEmpty()) name = data.optString("username", "").trim();
+                if (name.isEmpty()) name = "Teman";
 
                 if (type.equals("join")) {
                     if (settings.optBoolean("joinEnabled", false)) {
@@ -936,15 +936,11 @@ public class FloatingService extends Service {
                     }
 
                     // Ramalan arti nama otomatis untuk pengirim Gift, seperti versi Chrome.
-                    if (settings.optBoolean("giftNameMeaningEnabled", true)) {
-                        String artiNama = ramalArtiNamaGift(name);
-                        String key = "gift-name:" + name.toLowerCase(Locale.ROOT);
-                        long now = System.currentTimeMillis();
-                        Long last = zodiacCooldowns.get(key);
-                        if (artiNama != null && (last == null || now - last >= 600000L)) {
-                            zodiacCooldowns.put(key, now);
-                            speakLive(artiNama, eventSession);
-                        }
+                    // Selalu bacakan arti nama setiap ada pengirim Gift.
+                    // Jangan bergantung pada checkbox lama atau cooldown nama.
+                    String artiNamaGift = ramalArtiNamaGift(name);
+                    if (artiNamaGift != null) {
+                        speakLive(artiNamaGift, eventSession);
                     }
 
                 } else if (type.equals("follow")) {
