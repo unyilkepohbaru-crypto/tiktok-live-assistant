@@ -683,6 +683,54 @@ public class FloatingService extends Service {
         }
     }
 
+    // RAMALAN ARTI NAMA PENGIRIM GIFT (disamakan dengan versi Chrome)
+    private String ramalArtiNamaGift(String nama) {
+        String name = nama == null ? "" : nama.trim();
+        if (name.isEmpty()) return null;
+        String key = name.toLowerCase(new java.util.Locale("id", "ID"));
+        String makna = null;
+        switch (key) {
+            case "budi": makna = "pribadi yang berbudi baik, suka menolong, dan dapat dipercaya"; break;
+            case "sinta": makna = "sosok penyayang, lembut hati, dan setia kepada orang yang dicintai"; break;
+            case "agus": makna = "pribadi yang hangat, membawa semangat, dan mudah menjalin pertemanan"; break;
+            case "joko": makna = "sosok sederhana, tekun, dan kuat menghadapi tantangan"; break;
+            case "siti": makna = "pribadi yang sabar, teliti, dan memiliki kepedulian tinggi"; break;
+            case "dewi": makna = "sosok anggun, percaya diri, dan mampu memberi inspirasi"; break;
+            case "rina": makna = "pribadi ceria, ramah, dan pandai mencairkan suasana"; break;
+            case "andi": makna = "pribadi berani, mandiri, dan senang mencari jalan keluar"; break;
+            case "rizki": makna = "sosok optimis, penuh harapan, dan gigih mengejar cita-cita"; break;
+            case "putri": makna = "pribadi lembut, kreatif, dan menghargai keharmonisan"; break;
+            case "ayu": makna = "sosok ramah, tulus, dan mampu membuat orang nyaman"; break;
+            case "dwi": makna = "pribadi seimbang, mudah bekerja sama, dan bijak mempertimbangkan pilihan"; break;
+            case "eka": makna = "sosok mandiri, berpendirian, dan berani memulai hal baru"; break;
+            case "wahyu": makna = "pribadi penuh rasa ingin tahu, berpikiran terbuka, dan suka berbagi ilmu"; break;
+            case "nur": makna = "sosok menenangkan, tulus, dan senang memberi dukungan"; break;
+            case "rahma": makna = "pribadi penuh empati, penyabar, dan perhatian kepada sesama"; break;
+            case "arif": makna = "pribadi bijaksana, tenang, dan mempertimbangkan akibat sebelum bertindak"; break;
+            case "dina": makna = "sosok ceria, cekatan, dan mudah membangun hubungan baik"; break;
+            case "fajar": makna = "pribadi penuh semangat, berani mencoba, dan menyukai awal yang baru"; break;
+            case "lina": makna = "sosok lembut, telaten, dan menghargai hal-hal kecil"; break;
+        }
+        String[] variasi = {
+            "pribadi yang tekun, dapat diandalkan, dan pantang menyerah",
+            "sosok ramah, mudah bergaul, dan senang menebarkan kebaikan",
+            "pribadi kreatif, berani mencoba, dan penuh ide baru",
+            "sosok penyabar, teliti, dan mampu menjaga kepercayaan",
+            "pribadi mandiri, optimis, dan bersemangat meraih tujuan",
+            "sosok penyayang, peduli, dan menghargai keluarga serta sahabat",
+            "pribadi tenang, bijaksana, dan tidak mudah mengambil keputusan",
+            "sosok ceria, percaya diri, dan mampu menyemangati orang sekitar",
+            "pribadi pekerja keras, disiplin, dan menghargai proses",
+            "sosok tulus, rendah hati, dan suka membantu tanpa pamrih"
+        };
+        if (makna == null) {
+            int hash = 0;
+            for (int i = 0; i < key.length(); i++) hash = hash * 31 + key.charAt(i);
+            makna = variasi[(hash & 0x7fffffff) % variasi.length];
+        }
+        return "Ramalan arti nama " + name + ": " + makna + ". Ini gambaran makna nama untuk hiburan.";
+    }
+
     // RAMALAN ZODIAK OTOMATIS DARI KOMENTAR TANGGAL LAHIR
     private String ramalKomentarTanggal(String comment, String name) {
         java.util.regex.Matcher matcher = java.util.regex.Pattern
@@ -885,6 +933,18 @@ public class FloatingService extends Service {
                         text = text.replace("{jumlah}", String.valueOf(count));
 
                         speakLive(text, eventSession);
+                    }
+
+                    // Ramalan arti nama otomatis untuk pengirim Gift, seperti versi Chrome.
+                    if (settings.optBoolean("giftNameMeaningEnabled", true)) {
+                        String artiNama = ramalArtiNamaGift(name);
+                        String key = "gift-name:" + name.toLowerCase(Locale.ROOT);
+                        long now = System.currentTimeMillis();
+                        Long last = zodiacCooldowns.get(key);
+                        if (artiNama != null && (last == null || now - last >= 600000L)) {
+                            zodiacCooldowns.put(key, now);
+                            speakLive(artiNama, eventSession);
+                        }
                     }
 
                 } else if (type.equals("follow")) {
@@ -2258,7 +2318,6 @@ public class FloatingService extends Service {
         zodiacHint.setPadding(0, dp(2), 0, dp(8));
         content.addView(zodiacHint);
 
-        buildMediaPlayer(content);
 
         content.addView(title("👋 UCAPAN ORANG MASUK"));
 
@@ -2519,7 +2578,6 @@ public class FloatingService extends Service {
         content.addView(stopVoice);
         stopVoice.setOnClickListener(v -> stopSpeech());
 
-        buildSoundBoard(content);
 
         Button save = makeButton(
             "SIMPAN SEMUA PENGATURAN",
