@@ -1,188 +1,146 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UNYIL PRINTING | UNYIL ASISTEN</title>
-
+<meta name="theme-color" content="#07135b">
+<title>UNYIL ASISTEN | TikTok LIVE Assistant</title>
 <style>
+:root{--navy:#071052;--blue:#075bff;--cyan:#00eaff;--pink:#ff28cf;--gold:#ffcf19}
 *{box-sizing:border-box}
-
-body{
-  margin:0;
-  background:#101827;
-  color:white;
-  font-family:Arial,sans-serif;
-}
-
-header{
-  text-align:center;
-  padding:35px 15px;
-  background:#172b46;
-}
-
-header h1{
-  color:#36d399;
-  margin:0;
-  font-size:30px;
-}
-
-main{
-  max-width:600px;
-  margin:auto;
-  padding:18px;
-}
-
-.card{
-  background:#1d293b;
-  padding:22px;
-  border-radius:18px;
-  margin:18px 0;
-  text-align:center;
-}
-
-.logo{
-  font-size:65px;
-}
-
-h2{
-  color:#52d9ff;
-}
-
-p{
-  color:#c4d1e0;
-  line-height:1.6;
-}
-
-.btn{
-  display:block;
-  text-decoration:none;
-  padding:16px;
-  border-radius:12px;
-  margin-top:15px;
-  font-weight:bold;
-  color:white;
-  border:0;
-  width:100%;
-  font-size:16px;
-  cursor:pointer;
-}
-
-.download{
-  background:#16a34a;
-}
-
-.donasi{
-  background:#0878df;
-}
-
-.qris{
-  display:none;
-  margin-top:20px;
-}
-
-.qris img{
-  width:100%;
-  max-width:260px;
-  background:white;
-  padding:8px;
-  border-radius:12px;
-}
-
-footer{
-  text-align:center;
-  padding:25px;
-  color:#9aabc0;
-}
+html{scroll-behavior:smooth}
+body{margin:0;color:#fff;font-family:Arial,Helvetica,sans-serif;background:#07134e}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px clamp(14px,4vw,48px);background:linear-gradient(90deg,#080b53,#071b87,#08084b);border-bottom:2px solid #168cff;box-shadow:0 5px 24px #00104c}
+.brand{display:flex;align-items:center;gap:10px;min-width:max-content}
+.brandmark{width:52px;height:52px;border:3px solid #00eaff;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#1639c8,#03082f);box-shadow:0 0 15px #00dfff;color:#fff;font-weight:1000;font-size:29px;position:relative;text-shadow:0 2px 4px #000}
+.brandmark:before{content:"♛";position:absolute;top:-13px;color:#ffd21d;font-size:24px;text-shadow:0 2px 3px #8a3500}
+.brandname{font-size:clamp(17px,2vw,25px);font-weight:1000;font-style:italic;white-space:nowrap}
+.brandname span{color:#ffdc18}
+.brandname small{display:block;font-size:11px;color:#dceaff;font-style:normal;letter-spacing:.5px}
+nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,2vw,26px);flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:10px 12px;border-radius:12px}
+nav a:hover,nav a.active{background:#075bff;box-shadow:0 0 15px #00aaff}
+.online{white-space:nowrap;border:1px solid #147dff;border-radius:30px;padding:8px 13px;font-size:12px;font-weight:bold}
+.online:before{content:"";display:inline-block;width:10px;height:10px;background:#13ed54;border-radius:50%;margin-right:7px;box-shadow:0 0 8px #13ed54}
+.hero{position:relative;overflow:hidden;text-align:center;padding:38px 18px 24px;background:radial-gradient(ellipse at 50% 15%,#13caff 0,#0873ec 30%,#1722a8 65%,#10075c 100%);border-bottom:3px solid #00eaff}
+.hero:before,.hero:after{content:"";position:absolute;top:0;bottom:0;width:12px;background:linear-gradient(transparent,#ff27db,#fff, #00eaff,transparent);box-shadow:0 0 24px #ff27db}
+.hero:before{left:10px}.hero:after{right:10px}
+.hero-inner{max-width:1180px;margin:auto;position:relative;z-index:1}
+.hero-logo{width:clamp(115px,18vw,185px);height:clamp(115px,18vw,185px);margin:0 auto 14px;border-radius:50%;border:5px solid #00edff;background:radial-gradient(circle at 35% 25%,#245bff,#070a54 65%);display:grid;place-items:center;box-shadow:0 0 0 7px #0928a8,0 0 35px #00eaff}
+.hero-logo b{font-size:clamp(76px,11vw,130px);font-style:italic;text-shadow:4px 5px 0 #05052c;color:white;line-height:1}
+.crown{font-size:clamp(30px,5vw,50px);color:#ffd21b;line-height:.7;text-shadow:0 3px 2px #8e3d00}
+.hero h1{font-size:clamp(38px,7vw,82px);line-height:.95;margin:10px 0 6px;font-weight:1000;font-style:italic;letter-spacing:-2px;text-shadow:4px 5px 0 #11105b,-2px -2px 0 #00eaff,0 0 20px #fff}
+.hero h1 span{display:block;color:#ffd21b;text-shadow:4px 5px 0 #79164b,-2px -2px 0 #fff}
+.subtitle{display:inline-block;margin:10px 0 22px;padding:9px 26px;border:3px solid #ff2bd4;border-radius:40px;background:#090c3c;font-size:clamp(18px,3vw,30px);font-weight:900;box-shadow:0 0 18px #ff2bd4}
+.welcome{display:inline-block;margin:0 auto 24px;padding:12px 28px;border:3px solid #ff36dd;border-radius:18px;background:linear-gradient(120deg,#130b72,#0a1fbd);font-size:clamp(25px,4vw,42px);font-weight:1000;font-style:italic;text-shadow:3px 3px #05052c;box-shadow:0 0 22px #ff35d9}
+.welcome span{color:#ffdf23}
+.features{max-width:1180px;margin:0 auto;padding:20px 16px 10px;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;background:#101b82}
+.feature{border:3px solid #00eaff;border-radius:20px;background:linear-gradient(145deg,#1128c7,#050c5a);padding:12px 7px;text-align:center;font-weight:900;font-size:clamp(12px,1.5vw,17px);box-shadow:0 0 12px #00bfff;text-shadow:1px 2px #05052c}
+.feature strong{display:block;font-size:clamp(23px,3vw,34px);margin-bottom:4px}
+.zodiac{display:block;width:max-content;max-width:95%;margin:14px auto 18px;padding:10px 26px;border:3px solid #00eaff;border-radius:30px;background:linear-gradient(90deg,#101b86,#030c50);font-size:clamp(16px,2.5vw,24px);font-weight:900;box-shadow:0 0 18px #00cfff}
+.promo{max-width:1180px;margin:10px auto 24px;padding:18px 22px;border:4px solid #ffce24;border-radius:26px;background:linear-gradient(100deg,#150b72,#090b43 65%,#14106f);box-shadow:0 0 20px #ff31d2;display:grid;grid-template-columns:130px 1fr 300px;align-items:center;gap:16px;text-align:center}
+.gift{font-size:86px;filter:drop-shadow(0 5px 4px #000)}
+.promo h2{margin:0;font-size:clamp(22px,3.8vw,42px);font-style:italic;text-shadow:3px 4px #05052c}
+.promo h2 span{color:#ffd21b}
+.promo h3{margin:5px 0 0;color:#ff8ae7;font-size:clamp(17px,2.8vw,30px);font-style:italic;text-shadow:2px 3px #350052}
+.checks{text-align:left;font-weight:800;line-height:1.55;font-size:clamp(12px,1.5vw,17px)}
+.checks div:before{content:"✓";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;border-radius:50%;background:#08db50;color:#fff}
+.panels{max-width:1180px;margin:0 auto 28px;padding:0 16px;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px}
+.panel{border:4px solid #00eaff;border-radius:24px;padding:20px 16px;text-align:center;background:linear-gradient(145deg,#1044eb,#070d64);box-shadow:0 0 17px #00cfff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.panel h2{font-size:clamp(20px,2.5vw,30px);margin:8px 0;color:#fff;text-shadow:2px 3px #060642}
+.panel p{color:#e4edff;line-height:1.5;margin:8px 0}
+.panel .bigicon{font-size:54px}
+.panel.qris-panel{background:#fff;color:#090d28;border-color:#e93aff;box-shadow:0 0 18px #ff2ad7}
+.qris-panel h2{color:#ffbf00;text-shadow:2px 2px #141044}
+.qris-panel img{width:min(100%,190px);height:auto;background:#fff;padding:5px;border-radius:8px}
+.qris-panel p{color:#1b2440;font-weight:bold}
+.panel.thanks{background:linear-gradient(145deg,#e800c5,#7900b8);border-color:#ffb6f2;box-shadow:0 0 18px #ff27d4}
+.panel.thanks h2{font-size:clamp(23px,3vw,34px);color:#fff}
+.btn{display:inline-block;text-decoration:none;border:0;border-radius:30px;padding:13px 22px;margin-top:10px;background:linear-gradient(#ffe52c,#ff9e00);color:#15102b;font-size:16px;font-weight:1000;box-shadow:0 4px 0 #9a4900;cursor:pointer}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.download-audio{margin-top:12px;background:linear-gradient(#8df2ff,#168bff);box-shadow:0 4px 0 #07509b}
+footer{text-align:center;padding:22px 12px;background:#050936;color:#aebce7;border-top:1px solid #1678ff}
+@media(max-width:850px){.topbar{flex-wrap:wrap}.brand{margin:auto}nav{justify-content:center;width:100%}.online{display:none}.features{grid-template-columns:repeat(3,1fr)}.promo{grid-template-columns:75px 1fr}.gift{font-size:60px}.checks{grid-column:1/-1;text-align:center}.panels{grid-template-columns:1fr 1fr}.panel:last-child{grid-column:1/-1}}
+@media(max-width:520px){.topbar{padding:9px}.brandmark{width:44px;height:44px}.brandname{font-size:18px}nav{gap:3px}nav a{font-size:12px;padding:8px 7px}.hero{padding-top:25px}.features{gap:7px;padding:14px 9px 8px}.feature{padding:10px 4px;border-radius:14px}.promo{margin:10px 10px 20px;padding:13px 9px;gap:5px;grid-template-columns:52px 1fr}.gift{font-size:48px}.checks{font-size:12px}.panels{grid-template-columns:1fr;padding:0 10px}.panel:last-child{grid-column:auto}.panel{min-height:180px}.qris-panel img{width:160px}}
 </style>
 </head>
-
 <body>
-
-<header>
-  <h1>UNYIL PRINTING</h1>
-  <p>Website Resmi UNYIL</p>
+<header class="topbar">
+  <a class="brand" href="#beranda" style="color:inherit;text-decoration:none">
+    <div class="brandmark">U</div>
+    <div class="brandname">UNYIL <span>ASISTEN</span><small>TikTok LIVE Assistant</small></div>
+  </a>
+  <nav aria-label="Navigasi utama">
+    <a class="active" href="#beranda">⌂ Beranda</a>
+    <a href="#fitur">🎁 Fitur</a>
+    <a href="#download">⬇ Download APK</a>
+    <a href="#donasi">💗 Donasi</a>
+    <a href="#tentang">ⓘ Tentang</a>
+  </nav>
+  <div class="online">Online</div>
 </header>
 
-<main>
-
-  <!-- DONASI DI ATAS -->
-
-  <div class="card">
-    <div class="logo">❤️</div>
-    <h2>❤️ DUKUNG UNYIL ASISTEN</h2>
-    <h3>BANTU PENGEMBANGAN APLIKASI</h3>
-
-    <p>
-      Mari dukung pengembangan UNYIL ASISTEN agar
-      terus berkembang dan menghadirkan fitur-fitur baru.
-      Dukungan sekecil apa pun sangat berarti bagi kami. Donasi Anda membantu pengembangan UNYIL ASISTEN agar terus menghadirkan fitur-fitur baru.
-    </p>
-
-    <button class="btn donasi"
-      onclick="document.getElementById('qris').style.display =
-      document.getElementById('qris').style.display === 'block'
-      ? 'none' : 'block'">
-      ❤️ DONASI SEKARANG — DUKUNG KAMI
-    </button>
-
-    <div class="qris" id="qris">
-      <h3>SCAN QRIS DANA UNTUK DONASI</h3>
-      <img src="qris.png" alt="QRIS DANA">
-      <p>
-        Terima kasih telah berdonasi dan atas kebaikan serta dukungan Anda.
-        Semoga selalu diberikan kelancaran rezeki ❤️
-      </p>
-    </div>
+<section class="hero" id="beranda">
+  <div class="hero-inner">
+    <div class="hero-logo"><div><div class="crown">♛</div><b>U</b></div></div>
+    <div class="welcome">♡ Selamat <span>Bergabung</span> ♡</div>
+    <h1>UNYIL <span>ASISTEN</span></h1>
+    <div class="subtitle">♪ TikTok LIVE Assistant</div>
   </div>
+</section>
 
-  <!-- DOWNLOAD DI BAWAH -->
+<section id="fitur" class="features" aria-label="Fitur UNYIL ASISTEN">
+  <div class="feature"><strong>💬</strong>Baca Komentar</div>
+  <div class="feature"><strong>🎁</strong>Terima Kasih</div>
+  <div class="feature"><strong>⭐</strong>Give</div>
+  <div class="feature"><strong>👤</strong>Follow</div>
+  <div class="feature"><strong>➦</strong>Share</div>
+  <div class="feature"><strong>❤️</strong>Like</div>
+</section>
 
-  <div class="card">
-    <div class="logo">🎵</div>
-    <h2>DOWNLOAD UNYIL AUDIO</h2>
-    <p>
-      Unduh UNYIL AUDIO untuk menikmati fitur pengaturan
-      audio, equalizer, dan penguat suara di perangkat Android.
-    </p>
-    <a class="btn download"
-       href="./unyilaudio.apk"
-       download="unyilaudio.apk">
-       ⬇ DOWNLOAD APK UNYIL AUDIO
-    </a>
+<div class="zodiac">🔮 Cek Arti Nama &amp; Zodiak</div>
+
+<section class="promo">
+  <div class="gift">🎁</div>
+  <div><h2>Kirim Hadiah <span>Otomatis</span></h2><h3>Bacakan Arti Nama Pengirim</h3></div>
+  <div class="checks">
+    <div>Terima kasih sudah kirim hadiah</div>
+    <div>Arti nama kamu adalah ...</div>
+    <div>Komentar #nama</div>
+    <div>atau tanggal lahir untuk zodiak</div>
+  </div>
+</section>
+
+<main class="panels" id="download">
+  <section class="panel">
+    <div class="bigicon">🤖</div>
+    <h2>Download APK Terbaru</h2>
+    <p>UNYIL ASISTEN untuk membantu aktivitas TikTok LIVE.</p>
+    <a class="btn" href="./unyil-asisten.apk" download="unyil-asisten.apk">⬇ Klik Download</a>
     <p>Untuk perangkat Android</p>
-  </div>
+  </section>
 
+  <section class="panel qris-panel" id="donasi">
+    <h2>QRIS Donasi</h2>
+    <img src="qris.png" alt="QRIS donasi UNYIL ASISTEN">
+    <p>Scan QRIS untuk mendukung pengembangan portal ini.</p>
+    <a class="btn" href="#donasi" onclick="return false" aria-label="QRIS donasi ditampilkan di atas">❤️ Terima kasih</a>
+  </section>
 
+  <section class="panel thanks" id="tentang">
+    <div class="bigicon">💗</div>
+    <h2>Baca Komentar<br>Terima Kasih</h2>
+    <p>Untuk yang sudah memberikan dukungan saat LIVE.</p>
+  </section>
 
-  <div class="card">
-    <div class="logo">🤖</div>
-    <h2>DOWNLOAD UNYIL ASISTEN</h2>
-
-    <p>
-      Gunakan UNYIL ASISTEN untuk membantu membaca
-      komentar, menyapa penonton yang bergabung,
-      dan mengucapkan terima kasih atas gift secara
-      otomatis saat TikTok LIVE.
-    </p>
-
-    <a class="btn download"
-       href="./unyil-asisten.apk"
-       download="unyil-asisten.apk">
-       ⬇ DOWNLOAD APK TERBARU
-    </a>
-
-    <p>Untuk perangkat Android</p>
-  </div>
-
+  <section class="panel" style="grid-column:1/-1">
+    <div class="bigicon">🎵</div>
+    <h2>UNYIL AUDIO</h2>
+    <p>Aplikasi pendamping audio untuk perangkat Android.</p>
+    <a class="btn download-audio" href="./unyilaudio.apk" download="unyilaudio.apk">⬇ Download APK UNYIL AUDIO</a>
+  </section>
 </main>
 
-<footer>
-  © 2026 UNYIL PRINTING
-  <p>Terima kasih telah menggunakan UNYIL ASISTEN ❤️</p>
-</footer>
-
-<!-- UNYIL PRINTING download and donation page: publish from website folder -->
+<footer>© 2026 UNYIL ASISTEN · TikTok LIVE Assistant<br><span>Terima kasih telah menggunakan UNYIL ASISTEN 💙</span></footer>
 </body>
 </html>
